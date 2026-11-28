@@ -6,6 +6,7 @@
     <LangVersion>9</LangVersion> <!--Lang version must be 9 because unity3d does not support anything higher-->
     <AssemblyName>ManualDi.Sync</AssemblyName>
     <RootNamespace>ManualDi.Sync</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RepositoryUrl>https://github.com/PereViader/ManualDi</RepositoryUrl>
     <Product>ManualDi.Sync</Product>
     <PackageProjectUrl>https://github.com/PereViader/ManualDi</PackageProjectUrl>

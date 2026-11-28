@@ -6,6 +6,7 @@
     <LangVersion>9</LangVersion> <!--Lang version must be 9 because unity3d does not support anything higher-->
     <AssemblyName>ManualDi.Async</AssemblyName>
     <RootNamespace>ManualDi.Async</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RepositoryUrl>https://github.com/PereViader/ManualDi</RepositoryUrl>
     <Product>ManualDi.Async</Product>
     <PackageProjectUrl>https://github.com/PereViader/ManualDi</PackageProjectUrl>

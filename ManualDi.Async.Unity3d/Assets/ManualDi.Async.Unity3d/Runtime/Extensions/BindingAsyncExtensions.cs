@@ -74,37 +74,116 @@ namespace ManualDi.Async.Unity3d
             CancellationToken ct)
             where T : Object
         {
-            var tcs = new TaskCompletionSource<T[]>();
-            using var ctr = ct.Register(() =>
+            var mainThreadId = Environment.CurrentManagedThreadId;
+            var syncContext = SynchronizationContext.Current;
+            var tcs = new TaskCompletionSource<T[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var disposed = false;
+            var destroyed = false;
+
+            void CancelOperation()
             {
-                asyncInstantiateOperation.Cancel();
-                tcs.TrySetCanceled();
-            });
-            
+                if (Environment.CurrentManagedThreadId == mainThreadId)
+                {
+                    if (!asyncInstantiateOperation.isDone)
+                    {
+                        asyncInstantiateOperation.Cancel();
+                    }
+                }
+                else if (syncContext is not null)
+                {
+                    syncContext.Post(static state =>
+                    {
+                        var op = (AsyncInstantiateOperation)state;
+                        if (!op.isDone)
+                        {
+                            op.Cancel();
+                        }
+                    }, asyncInstantiateOperation);
+                }
+            }
+
+            void DestroyOnce(Object[]? result)
+            {
+                if (destroyed || result is null)
+                {
+                    return;
+                }
+
+                destroyed = true;
+                DestroyInstantiatedObjects(result);
+            }
+
             if (destroyResultOnDispose)
             {
                 container.QueueDispose(() =>
                 {
+                    disposed = true;
                     if (!asyncInstantiateOperation.isDone)
                     {
+                        CancelOperation();
                         return;
                     }
 
-                    foreach (var o in asyncInstantiateOperation.Result)
-                    {
-                        Object.Destroy(o);
-                    }
+                    DestroyOnce(asyncInstantiateOperation.Result);
                 });
             }
 
             asyncInstantiateOperation.completed += operation =>
             {
                 //Snippet below taken from AsyncInstantiateOperation<T>.Result
-                Object[] result = ((AsyncInstantiateOperation)operation).Result;
+                Object[]? result = ((AsyncInstantiateOperation)operation).Result;
+                if (disposed)
+                {
+                    if (destroyResultOnDispose)
+                    {
+                        DestroyOnce(result);
+                    }
+
+                    tcs.TrySetCanceled();
+                    return;
+                }
+
+                if (result is null)
+                {
+                    tcs.TrySetResult(Array.Empty<T>());
+                    return;
+                }
+
                 tcs.TrySetResult(UnsafeUtility.As<Object[], T[]>(ref result));
             };
 
+            using var ctr = ct.Register(() =>
+            {
+                CancelOperation();
+                tcs.TrySetCanceled(ct);
+            });
+
             return await tcs.Task;
+        }
+
+        private static void DestroyInstantiatedObjects(Object[]? result)
+        {
+            if (result is null)
+            {
+                return;
+            }
+
+            foreach (var o in result)
+            {
+                if (o == null)
+                {
+                    continue;
+                }
+
+                if (o is Component component)
+                {
+                    Object.Destroy(component.gameObject);
+                }
+                else
+                {
+                    Object.Destroy(o);
+                }
+            }
         }
         
         #endregion

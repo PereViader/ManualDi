@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
+using System.Text.RegularExpressions;
 using System.Threading;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -164,6 +166,114 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 {
                 }
             });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsync_InvalidKey_ThrowsAndDisposesProperly()
+        {
+            LogAssert.Expect(LogType.Error, new Regex(".*InvalidKeyException.*"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<GameObject>().FromAddressablesLoadAssetAsync("NonExistentAddressablesKey");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidKeyException to be thrown");
+                }
+                catch (InvalidKeyException)
+                {
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponent_InvalidKey_ThrowsAndDisposesProperly()
+        {
+            LogAssert.Expect(LogType.Error, new Regex(".*InvalidKeyException.*"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromAddressablesLoadSceneAsyncGetComponent("NonExistentAddressablesSceneKey");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidKeyException to be thrown");
+                }
+                catch (InvalidKeyException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponent_AlreadyUnloadedScene_DisposesProperly()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAddressablesLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneAssetReference);
+                }).Build(ct))
+                {
+                    var image = container.Resolve<Image>();
+                    Assert.IsNotNull(image);
+
+                    await UnloadSceneAsync(image.gameObject.scene);
+                    Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponentInChildren_Cancelled_DisposesProperly()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        var binding = b.Bind<CanvasGroup>()
+                            .FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
+
+                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        binding.FromMethodAsync((c, token) =>
+                        {
+                            var task = fromDelegate(c, token);
+                            cts.Cancel();
+                            return task;
+                        });
+                    }).Build(cts.Token);
+
+                    Assert.Fail("Because it is cancelled during loading, this should never happen");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        private static System.Threading.Tasks.Task UnloadSceneAsync(Scene scene)
+        {
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<bool>();
+            var operation = SceneManager.UnloadSceneAsync(scene)!;
+            operation.completed += _ => tcs.TrySetResult(true);
+            return tcs.Task;
         }
     }
 }

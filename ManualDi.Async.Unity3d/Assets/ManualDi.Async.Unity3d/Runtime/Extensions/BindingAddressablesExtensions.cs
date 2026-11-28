@@ -1,5 +1,6 @@
 #if USE_ADDRESSABLE
 
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -59,12 +60,18 @@ namespace ManualDi.Async.Unity3d
             where TConcrete : UnityEngine.Object
         {
             AsyncOperationHandle<TConcrete> load = Addressables.LoadAssetAsync<TConcrete>(key);
-            c.QueueDispose(() => Addressables.Release(load));
+            c.QueueDispose(() =>
+            {
+                if (load.IsValid())
+                {
+                    Addressables.Release(load);
+                }
+            });
             
             var asset = await load.Task.WithCancellation(ct);
-            if (load.Status == AsyncOperationStatus.Failed)
+            if (load.Status != AsyncOperationStatus.Succeeded)
             {
-                throw load.OperationException;
+                throw load.OperationException ?? new InvalidOperationException($"Failed to load addressable asset with key '{key}'");
             }
 
             return asset;
@@ -127,12 +134,37 @@ namespace ManualDi.Async.Unity3d
         )
         {
             AsyncOperationHandle<SceneInstance> load = Addressables.LoadSceneAsync(key, LoadSceneMode.Additive);
-            c.QueueAsyncDispose(async () => await Addressables.UnloadSceneAsync(load).Task);
+            c.QueueAsyncDispose(async () =>
+            {
+                if (!load.IsValid())
+                {
+                    return;
+                }
+
+                if (!load.IsDone)
+                {
+                    await load.Task;
+                }
+
+                if (!load.IsValid())
+                {
+                    return;
+                }
+
+                if (load.Status == AsyncOperationStatus.Succeeded && load.Result.Scene.isLoaded)
+                {
+                    await Addressables.UnloadSceneAsync(load).Task;
+                }
+                else
+                {
+                    Addressables.Release(load);
+                }
+            });
             
             var sceneInstance = await load.Task.WithCancellation(ct);
-            if (load.Status == AsyncOperationStatus.Failed)
+            if (load.Status != AsyncOperationStatus.Succeeded)
             {
-                throw load.OperationException;
+                throw load.OperationException ?? new InvalidOperationException($"Failed to load addressable scene with key '{key}'");
             }
 
             return sceneInstance;

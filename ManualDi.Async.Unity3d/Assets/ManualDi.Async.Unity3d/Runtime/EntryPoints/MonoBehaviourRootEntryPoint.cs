@@ -8,20 +8,27 @@ namespace ManualDi.Async.Unity3d
     public abstract class MonoBehaviourRootEntryPoint : MonoBehaviour, IInstaller, IAsyncDisposable
     {
         public bool InitializeOnStart = true;
-        
+
         public bool IsInitialized => Container is not null;
         public IDiContainer? Container { get; private set; }
-        
-        private bool _disposed;
-        
+
+        private bool _isDisposing;
+
         public async void Start()
         {
             if (!InitializeOnStart)
             {
                 return;
             }
-            
-            await Initiate(destroyCancellationToken);
+
+            var destroyCt = destroyCancellationToken;
+            try
+            {
+                await Initiate(destroyCt);
+            }
+            catch (OperationCanceledException) when (destroyCt.IsCancellationRequested)
+            {
+            }
         }
 
         public async ValueTask Initiate(CancellationToken ct)
@@ -31,9 +38,19 @@ namespace ManualDi.Async.Unity3d
                 throw new InvalidOperationException("Context is already initialized");
             }
 
-            Container = await InitiateWrapper(new DiContainerBindings()
+            var destroyCt = destroyCancellationToken;
+            var container = await InitiateWrapper(new DiContainerBindings()
                 .Install(this)
                 .Build(ct));
+
+            // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
+            if (destroyCt.IsCancellationRequested)
+            {
+                await container.DisposeAsync();
+                throw new OperationCanceledException(destroyCt);
+            }
+
+            Container = container;
         }
 
         /// <summary>
@@ -51,16 +68,20 @@ namespace ManualDi.Async.Unity3d
 
         public async ValueTask DisposeAsync()
         {
-            if (_disposed)
+            if (_isDisposing || Container is null)
             {
                 return;
             }
-            _disposed = true;
-            if (Container is not null)
+            _isDisposing = true;
+            try
             {
                 await Container.DisposeAsync();
             }
-            Container = null;
+            finally
+            {
+                Container = null;
+                _isDisposing = false;
+            }
         }
 
         public abstract void Install(DiContainerBindings b);

@@ -2,7 +2,7 @@ using System;
 
 namespace ManualDi.Async
 {
-    [AttributeUsage(AttributeTargets.Parameter)]
+    [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.Field)]
     public sealed class KeyedAttribute : Attribute
     {
         public Type KeyType { get; }

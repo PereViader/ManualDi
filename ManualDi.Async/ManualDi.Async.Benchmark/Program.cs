@@ -5,7 +5,7 @@ using ManualDi.Async.Benchmark;
 using Perfolizer.Horology;
 using Perfolizer.Metrology;
 
-BenchmarkRunner.Run<Benchmark>(ManualConfig
+var config = ManualConfig
     .Create(DefaultConfig.Instance)
     .WithSummaryStyle(new SummaryStyle(
         cultureInfo: System.Globalization.CultureInfo.InvariantCulture,
@@ -15,5 +15,6 @@ BenchmarkRunner.Run<Benchmark>(ManualConfig
         printZeroValuesInContent: true
     ))
     .WithOptions(ConfigOptions.JoinSummary)
-    .WithOptions(ConfigOptions.DisableLogFile)
-);
+    .WithOptions(ConfigOptions.DisableLogFile);
+
+BenchmarkSwitcher.FromAssembly(typeof(Benchmark).Assembly).Run(args, config);

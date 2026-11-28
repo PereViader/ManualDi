@@ -1,0 +1,52 @@
+namespace ManualDi.Sync.Generators
+{
+    public partial class ManualDiInjectableSourceGenerator
+    {
+        internal record AssemblyFlags(
+            bool HasModuleInitializer,
+            bool HasUnityPreserve,
+            bool HasUnityRuntimeInitialize
+        );
+
+        internal record ClassData(
+            string FileName,
+            string ClassName,
+            string InjectorClassName,
+            string? Namespace,
+            string Accessibility,
+            string? TypeParameters,
+            string? TypeParameterConstraints,
+            string ObsoleteText,
+            EquatableArray<Resolution> InjectMethodParameters,
+            BaseTypeCall? BaseTypeCall,
+            bool IsAbstract,
+            bool IsOpenGeneric,
+            bool HasUnityPreserve
+        );
+
+        internal record BaseTypeCall(string BaseInjectorClassName, string TypeArguments);
+
+        internal abstract record Resolution;
+
+        internal sealed record ServiceResolution(string TypeName, string ResolutionMethod, string? KeyTypeName = null) : Resolution;
+
+        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo) : Resolution;
+
+        internal sealed record OutResolution : Resolution
+        {
+            public static readonly OutResolution Instance = new();
+        }
+
+        internal sealed record CancellationTokenResolution : Resolution
+        {
+            public static readonly CancellationTokenResolution Instance = new();
+        }
+
+        internal sealed record ContainerResolution : Resolution
+        {
+            public static readonly ContainerResolution Instance = new();
+        }
+
+        internal record EnumerableInfo(bool IsListNullable, bool IsElementNullable, string ElementTypeWithNullability, bool IsArray);
+    }
+}

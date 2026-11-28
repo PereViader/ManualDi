@@ -80,9 +80,6 @@ Note: Source generator will never run on 3rd party libraries and System classes 
 
 Note: Source generation is opt-in. You must decorate your classes with `[ManualDi]` attribute for the generator to process them. This ensures better performance and avoids generating code for unrelated classes.
 
-Limitations of the source generator:
-- Does not run for classes that use the `required` keyword
-
 # Container Lifecycle
 
 - Binding Phase: Container binding configuration is defined 
@@ -377,6 +374,7 @@ This method is source generated ONLY when there is a single `public`/`internal` 
 
 The container creates the instance using the constructor of the `TConcrete` type. 
 Any dependencies necessary on the constructor will get resolved from the container.
+Accessible `required` properties and fields are also resolved from the container via an object initializer (supporting nullable, collection, and `[Keyed]` dependencies), unless the selected constructor is decorated with `[SetsRequiredMembers]`. If a `required` member cannot be set from the generated extension class, `FromConstructor` is omitted while `Default` is still generated.
 
 ```csharp
 b.Bind<T>().Default().FromConstructor();

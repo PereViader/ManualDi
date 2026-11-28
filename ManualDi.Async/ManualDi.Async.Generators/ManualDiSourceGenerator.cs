@@ -1,58 +1,25 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
 using System.Linq;
-using System.Text;
 using System.Threading;
-using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis;
 
 namespace ManualDi.Async.Generators
 {
     [Generator]
-    public class ManualDiSourceGenerator : IIncrementalGenerator
+    public partial class ManualDiSourceGenerator : IIncrementalGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             var classData = context.SyntaxProvider
                 .ForAttributeWithMetadataName(
                     "ManualDi.Async.ManualDiAttribute",
-                    IsSyntaxNodeValid,
+                    GeneratorHelpers.IsValidClassSyntax,
                     GetClassData)
                 .Where(x => x is not null);
 
             context.RegisterSourceOutput(classData, static (spc, data) => Generate(spc, data!));
-        }
-
-        private static bool IsSyntaxNodeValid(SyntaxNode node, CancellationToken ct)
-        {
-            if (node is not ClassDeclarationSyntax classDeclarationSyntax)
-            {
-                return false;
-            }
-
-            if (classDeclarationSyntax.Modifiers.Any(SyntaxKind.StaticKeyword))
-            {
-                return false;
-            }
-
-            foreach (var member in classDeclarationSyntax.Members)
-            {
-                if (member is PropertyDeclarationSyntax propertyDeclaration)
-                {
-                    foreach (var modifier in propertyDeclaration.Modifiers)
-                    {
-                        if (modifier.IsKind(SyntaxKind.RequiredKeyword))
-                        {
-                            return false;
-                        }
-                    }
-                }
-            }
-
-            return true;
         }
 
         private static ClassData? GetClassData(GeneratorAttributeSyntaxContext context, CancellationToken ct)
@@ -63,32 +30,32 @@ namespace ManualDi.Async.Generators
             }
 
             var wellKnownTypes = new WellKnownTypes(context.SemanticModel.Compilation);
-            if (!IsFirstAttributedDeclaration(symbol, context.TargetNode, wellKnownTypes.ManualDiAttribute, ct))
+            if (!GeneratorHelpers.IsFirstAttributedDeclaration(symbol, context.TargetNode, wellKnownTypes.ManualDiAttribute, ct))
             {
                 return null;
             }
 
-            var accessibility = GetSymbolAccessibility(symbol);
+            var accessibility = GeneratorHelpers.GetSymbolAccessibility(symbol);
             if (accessibility is not (Accessibility.Public or Accessibility.Internal))
             {
                 return null;
             }
 
-            var className = FullyQualifyTypeWithoutNullable(symbol);
-            string fileName = ExtensionFileName(className);
+            var className = GeneratorHelpers.FullyQualifyTypeWithoutNullable(symbol);
+            var fileName = GeneratorHelpers.FormatGeneratedTypeName(className, "_Extensions");
 
             var typeParameters = symbol.TypeParameters.Length > 0
                 ? string.Join(", ", symbol.TypeParameters.Select(x => x.Name))
                 : null;
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[System.Obsolete]\r\n" : "";
-            var constructorParameters = GetConstructorParameters(symbol, wellKnownTypes);
+            var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var hasInitializeMethod = HasInitializeMethod(symbol);
             var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
-            var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes, context.SemanticModel.Compilation, ct);
-            var typeParameterConstraints = GetTypeParameterConstraints(symbol);
+            var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
+            var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(symbol);
 
             var baseTypesAndInterfaces = new List<string>();
             baseTypesAndInterfaces.Add(symbol.ToDisplayString());
@@ -139,11 +106,12 @@ namespace ManualDi.Async.Generators
                 FileName: fileName,
                 ClassName: className,
                 Namespace: symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
-                Accessibility: GetAccessibilityString(accessibility),
+                Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,
                 ObsoleteText: obsoleteText,
                 ConstructorParameters: constructorParameters,
+                RequiredMembers: requiredMembers,
                 InjectMethodParameters: injectParameters,
                 HasInitializeMethod: hasInitializeMethod,
                 HasInitializeAsyncMethod: hasInitializeAsyncMethod,
@@ -156,80 +124,198 @@ namespace ManualDi.Async.Generators
             );
         }
 
-        private static bool IsFirstAttributedDeclaration(
-            INamedTypeSymbol symbol,
-            SyntaxNode targetNode,
-            INamedTypeSymbol? attributeSymbol,
-            CancellationToken ct)
-        {
-            foreach (var attribute in symbol.GetAttributes())
-            {
-                if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeSymbol))
-                {
-                    continue;
-                }
-
-                var declaringNode = attribute.ApplicationSyntaxReference?.GetSyntax(ct).Parent?.Parent;
-                if (declaringNode is not null)
-                {
-                    return declaringNode == targetNode;
-                }
-            }
-
-            return true;
-        }
-
-        private static string ExtensionFileName(string className)
-        {
-            var sb = new StringBuilder("ManualDi_", className.Length + 20);
-            foreach (var c in className)
-            {
-                switch (c)
-                {
-                    case '.':
-                    case '<':
-                    case ',':
-                        sb.Append('_');
-                        break;
-                    case '>':
-                    case ' ':
-                        break;
-                    default:
-                        sb.Append(c);
-                        break;
-                }
-            }
-            sb.Append("_Extensions");
-            return sb.ToString();
-        }
-
-        private static EquatableArray<Resolution> GetConstructorParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static (EquatableArray<Resolution> Parameters, EquatableArray<RequiredMember> RequiredMembers) GetConstructorData(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            Compilation compilation)
         {
             if (classSymbol.IsAbstract)
             {
-                return default;
+                return (default, default);
             }
 
-            var constructors = classSymbol
-                .Constructors
-                .Where(c => c.DeclaredAccessibility is Accessibility.Public or Accessibility.Internal)
-                .OrderByDescending(x => x.DeclaredAccessibility)
-                .ToArray();
-
-            if (constructors.Length is 0)
+            IMethodSymbol? constructor = null;
+            foreach (var c in classSymbol.Constructors)
             {
-                return default;
+                if (c.DeclaredAccessibility is Accessibility.Public)
+                {
+                    constructor = c;
+                    break;
+                }
+                if (c.DeclaredAccessibility is Accessibility.Internal && constructor is null)
+                {
+                    constructor = c;
+                }
             }
 
-            var constructor = constructors[0];
-            var parameters = new List<Resolution>();
+            if (constructor is null)
+            {
+                return (default, default);
+            }
 
+            var parameters = new List<Resolution>(constructor.Parameters.Length);
             foreach (var parameter in constructor.Parameters)
             {
                 parameters.Add(CreateResolution(parameter, types));
             }
 
-            return parameters;
+            if (constructor.GetAttributes().Length > 0 && HasSetsRequiredMembersAttribute(constructor, compilation))
+            {
+                return (parameters, default);
+            }
+
+            if (!TryGetRequiredMembers(classSymbol, types, compilation, out var requiredMembers))
+            {
+                return (default, default);
+            }
+
+            return (parameters, requiredMembers);
+        }
+
+        private static bool TryGetRequiredMembers(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            Compilation compilation,
+            out EquatableArray<RequiredMember> requiredMembers)
+        {
+            HashSet<IPropertySymbol>? overriddenProperties = null;
+            HashSet<string>? derivedMemberNames = null;
+            List<List<RequiredMember>>? membersByLevel = null;
+            INamedTypeSymbol? requiredMemberAttribute = null;
+            bool lookedUpRequiredMemberAttribute = false;
+
+            var current = classSymbol;
+            int depth = 0;
+            while (current is not null && current.SpecialType != SpecialType.System_Object && depth++ < 100)
+            {
+                if (current.DeclaringSyntaxReferences.IsEmpty)
+                {
+                    if (!lookedUpRequiredMemberAttribute)
+                    {
+                        requiredMemberAttribute = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.RequiredMemberAttribute");
+                        lookedUpRequiredMemberAttribute = true;
+                    }
+
+                    if (!GeneratorHelpers.HasAttribute(current, requiredMemberAttribute))
+                    {
+                        current = current.BaseType;
+                        continue;
+                    }
+                }
+
+                bool hasBaseType = current.BaseType is not null && current.BaseType.SpecialType != SpecialType.System_Object;
+                List<RequiredMember>? levelMembers = null;
+                List<string>? currentLevelNames = null;
+
+                foreach (var member in current.GetMembers())
+                {
+                    if (member.IsStatic)
+                    {
+                        continue;
+                    }
+
+                    if (member is IPropertySymbol prop)
+                    {
+                        if (prop.OverriddenProperty is not null)
+                        {
+                            overriddenProperties ??= new HashSet<IPropertySymbol>(SymbolEqualityComparer.Default);
+                            overriddenProperties.Add(prop.OverriddenProperty);
+                        }
+
+                        if (prop.IsRequired && (overriddenProperties is null || !overriddenProperties.Contains(prop)))
+                        {
+                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(prop.Name)) ||
+                                prop.IsIndexer ||
+                                prop.SetMethod is null ||
+                                !compilation.IsSymbolAccessibleWithin(prop, compilation.Assembly) ||
+                                !compilation.IsSymbolAccessibleWithin(prop.SetMethod, compilation.Assembly) ||
+                                !GeneratorHelpers.IsResolvableMemberType(prop.Type))
+                            {
+                                requiredMembers = default;
+                                return false;
+                            }
+
+                            levelMembers ??= new List<RequiredMember>();
+                            levelMembers.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(prop.Name), CreateResolution(prop.Type, prop.GetAttributes(), types)));
+                        }
+
+                        if (hasBaseType && !prop.IsImplicitlyDeclared && prop.DeclaredAccessibility != Accessibility.Private)
+                        {
+                            currentLevelNames ??= new List<string>();
+                            currentLevelNames.Add(prop.Name);
+                        }
+                    }
+                    else if (member is IFieldSymbol field)
+                    {
+                        if (field.IsRequired)
+                        {
+                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(field.Name)) ||
+                                field.IsReadOnly ||
+                                !compilation.IsSymbolAccessibleWithin(field, compilation.Assembly) ||
+                                !GeneratorHelpers.IsResolvableMemberType(field.Type))
+                            {
+                                requiredMembers = default;
+                                return false;
+                            }
+
+                            levelMembers ??= new List<RequiredMember>();
+                            levelMembers.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(field.Name), CreateResolution(field.Type, field.GetAttributes(), types)));
+                        }
+
+                        if (hasBaseType && !field.IsImplicitlyDeclared && field.DeclaredAccessibility != Accessibility.Private)
+                        {
+                            currentLevelNames ??= new List<string>();
+                            currentLevelNames.Add(field.Name);
+                        }
+                    }
+                    else if (hasBaseType &&
+                             !member.IsImplicitlyDeclared &&
+                             member.DeclaredAccessibility != Accessibility.Private &&
+                             member is IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
+                    {
+                        currentLevelNames ??= new List<string>();
+                        currentLevelNames.Add(member.Name);
+                    }
+                }
+
+                if (currentLevelNames is not null)
+                {
+                    derivedMemberNames ??= new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var name in currentLevelNames)
+                    {
+                        derivedMemberNames.Add(name);
+                    }
+                }
+
+                if (levelMembers is not null)
+                {
+                    membersByLevel ??= new List<List<RequiredMember>>();
+                    membersByLevel.Add(levelMembers);
+                }
+
+                current = current.BaseType;
+            }
+
+            if (membersByLevel is null)
+            {
+                requiredMembers = default;
+                return true;
+            }
+
+            var result = new List<RequiredMember>();
+            for (int i = membersByLevel.Count - 1; i >= 0; i--)
+            {
+                result.AddRange(membersByLevel[i]);
+            }
+
+            requiredMembers = result;
+            return true;
+        }
+
+        private static bool HasSetsRequiredMembersAttribute(IMethodSymbol method, Compilation compilation)
+        {
+            var attributeSymbol = compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute");
+            return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
         private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
@@ -285,7 +371,7 @@ namespace ManualDi.Async.Generators
                  && types.IsTask(x.ReturnType));
         }
 
-        private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types, Compilation compilation, CancellationToken ct)
+        private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
             var baseType = classSymbol.BaseType;
             if (baseType is null) return null;
@@ -295,7 +381,7 @@ namespace ManualDi.Async.Generators
                 return null;
             }
 
-            var accessibility = GetSymbolAccessibility(baseType);
+            var accessibility = GeneratorHelpers.GetSymbolAccessibility(baseType);
             if (accessibility is not (Accessibility.Public or Accessibility.Internal))
             {
                 return null;
@@ -306,73 +392,33 @@ namespace ManualDi.Async.Generators
                 return null;
             }
 
-            var baseClassName = FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
-            var baseExtensionsClassName = ExtensionFileName(baseClassName);
+            var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
+            var baseExtensionsClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Extensions");
             var typeArguments = new List<string>(baseType.TypeArguments.Length);
             foreach (var typeArgument in baseType.TypeArguments)
             {
-                typeArguments.Add(FullyQualifyTypeWithoutNullable(typeArgument));
+                typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeArgument));
             }
 
             return new BaseTypeCall(baseExtensionsClassName, string.Join(", ", typeArguments));
         }
 
-        private static string? GetTypeParameterConstraints(INamedTypeSymbol symbol)
-        {
-            if (symbol.TypeParameters.Length == 0)
-            {
-                return null;
-            }
-
-            var sb = new StringBuilder();
-            foreach (var typeParameter in symbol.TypeParameters)
-            {
-                var constraints = new List<string>();
-                if (typeParameter.HasReferenceTypeConstraint)
-                {
-                    constraints.Add("class");
-                }
-                if (typeParameter.HasValueTypeConstraint)
-                {
-                    constraints.Add("struct");
-                }
-                if (typeParameter.HasNotNullConstraint)
-                {
-                    constraints.Add("notnull");
-                }
-                if (typeParameter.HasUnmanagedTypeConstraint)
-                {
-                    constraints.Add("unmanaged");
-                }
-
-                foreach (var constraintType in typeParameter.ConstraintTypes)
-                {
-                    constraints.Add(constraintType.ToDisplayString());
-                }
-
-                if (typeParameter.HasConstructorConstraint)
-                {
-                    constraints.Add("new()");
-                }
-
-                if (constraints.Count > 0)
-                {
-                    sb.Append($" where {typeParameter.Name} : {string.Join(", ", constraints)}");
-                }
-            }
-
-            return sb.ToString();
-        }
-
         private static Resolution CreateResolution(IParameterSymbol parameter, WellKnownTypes types)
         {
-            var typeSymbol = parameter.Type;
-            var isOutParam = parameter.RefKind == RefKind.Out;
-            if (isOutParam)
+            if (parameter.RefKind == RefKind.Out)
             {
                 return OutResolution.Instance;
             }
 
+            return CreateResolution(parameter.Type, parameter.GetAttributes(), types, types.HasCyclicDependencyAttribute(parameter));
+        }
+
+        private static Resolution CreateResolution(
+            ITypeSymbol typeSymbol,
+            ImmutableArray<AttributeData> attributes,
+            WellKnownTypes types,
+            bool isCyclic = false)
+        {
             if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
             {
                 return CancellationTokenResolution.Instance;
@@ -383,16 +429,14 @@ namespace ManualDi.Async.Generators
                 return ContainerResolution.Instance;
             }
 
-            var keyedAttribute = parameter.GetAttributes()
+            var keyedAttribute = attributes
                 .FirstOrDefault(x => SymbolEqualityComparer.Default.Equals(x.AttributeClass, types.KeyedAttribute));
 
             string? keyTypeName = null;
             if (keyedAttribute is not null && keyedAttribute.ConstructorArguments.Length > 0 && keyedAttribute.ConstructorArguments[0].Value is ITypeSymbol keyTypeSymbol)
             {
-                keyTypeName = FullyQualifyTypeWithoutNullable(keyTypeSymbol);
+                keyTypeName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(keyTypeSymbol);
             }
-
-            bool isCyclic = types.HasCyclicDependencyAttribute(parameter);
 
             // Enumerable check
             var arraySymbol = (typeSymbol as IArrayTypeSymbol)?.ElementType;
@@ -400,10 +444,10 @@ namespace ManualDi.Async.Generators
 
             if (listGenericType is not null)
             {
-                var isListNullable = IsNullableTypeSymbol(typeSymbol); // Is the LIST itself nullable
-                var elementTypeWithNullability = FullyQualifyTypeWithNullable(listGenericType);
-                var elementTypeNoNullable = FullyQualifyTypeWithoutNullable(listGenericType);
-                var isElementNullable = IsNullableTypeSymbol(listGenericType);
+                var isListNullable = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol);
+                var elementTypeWithNullability = GeneratorHelpers.FullyQualifyTypeWithNullable(listGenericType);
+                var elementTypeNoNullable = GeneratorHelpers.FullyQualifyTypeWithoutNullable(listGenericType);
+                var isElementNullable = GeneratorHelpers.IsNullableTypeSymbol(listGenericType);
 
                 return new EnumerableResolution(
                     elementTypeNoNullable,
@@ -413,530 +457,18 @@ namespace ManualDi.Async.Generators
             }
 
             // Standard resolution
-            var typeName = FullyQualifyTypeWithoutNullable(typeSymbol);
+            var typeName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeSymbol);
             var method = "Resolve";
             if (keyTypeName is not null)
             {
-                method = IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
+                method = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
             }
-            else if (IsNullableTypeSymbol(typeSymbol))
+            else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
             {
                 method = typeSymbol.IsValueType ? "ResolveNullableValue" : "ResolveNullable";
             }
 
             return new ServiceResolution(typeName, method, isCyclic, keyTypeName);
-        }
-
-        private static void Generate(SourceProductionContext context, ClassData data)
-        {
-            var stringBuilder = new StringBuilder();
-
-            stringBuilder.AppendLine($$"""
-            // <auto-generated/>
-            #nullable enable
-            #pragma warning disable
-            using System.Runtime.CompilerServices;
-
-            namespace ManualDi.Async
-            {
-                public static class {{data.FileName}}
-                {
-            """);
-
-            var closedTypeParameters = (data.TypeParameters is not null ? "<" + data.TypeParameters + ">" : "");
-
-            // FromConstructor
-            if (data.ConstructorParameters.HasValue)
-            {
-                stringBuilder.Append($$"""
-                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                    {{data.ObsoleteText}}{{data.Accessibility}} static Binding<{{data.ClassName}}> FromConstructor{{closedTypeParameters}}(this Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
-                    {
-                        return binding
-                            .FromMethod(static c => new {{data.ClassName}}(
-            """);
-
-                bool isFirst = true;
-                foreach (var param in data.ConstructorParameters)
-                {
-                    if (!isFirst) stringBuilder.AppendLine(",");
-                    else { stringBuilder.AppendLine(); isFirst = false; }
-                    stringBuilder.Append("                    ");
-                    AppendResolution(stringBuilder, param);
-                }
-
-                stringBuilder.Append("))");
-
-                AppendMethodDependencies(stringBuilder, data.ConstructorParameters, "                ");
-
-                stringBuilder.AppendLine("""
-                ;
-                        }
-                
-                """);
-            }
-
-            // Default
-            stringBuilder.Append($$"""
-                    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                    {{data.ObsoleteText}}{{data.Accessibility}} static Binding<{{data.ClassName}}> Default{{closedTypeParameters}}(this Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
-                    {
-            
-            """);
-
-            if (data.IsSealed)
-            {
-                AppendDefaultImplBody(stringBuilder, data);
-                stringBuilder.AppendLine("""
-                        }
-                """);
-            }
-            else
-            {
-                var defaultImplTypeParameters = data.TypeParameters is not null
-                    ? $"<TDefaultImpl, {data.TypeParameters}>"
-                    : "<TDefaultImpl>";
-
-                stringBuilder.Append($$"""
-                            return DefaultImpl{{(data.TypeParameters is not null ? $"<{data.ClassName}, {data.TypeParameters}>" : "")}}(binding);
-                        }
-                        
-                        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                        {{data.ObsoleteText}}{{data.Accessibility}} static Binding<TDefaultImpl> DefaultImpl{{defaultImplTypeParameters}}(Binding<TDefaultImpl> binding) where TDefaultImpl : {{data.ClassName}}{{data.TypeParameterConstraints}}
-                        {
-
-                """);
-
-                AppendDefaultImplBody(stringBuilder, data);
-
-                stringBuilder.AppendLine("""
-                        }
-                """);
-            }
-
-            stringBuilder.AppendLine("""
-                }
-            }
-            """);
-
-            context.AddSource($"{data.FileName}.g.cs", SourceText.From(stringBuilder.ToString(), Encoding.UTF8));
-        }
-
-        private static void AppendDefaultImplBody(StringBuilder stringBuilder, ClassData data)
-        {
-            if (data.BaseTypeCall is not null)
-            {
-                var typeArguments = data.IsSealed
-                    ? $"{data.ClassName}"
-                    : "TDefaultImpl";
-
-                if (!string.IsNullOrEmpty(data.BaseTypeCall.TypeArguments))
-                {
-                    typeArguments += $", {data.BaseTypeCall.TypeArguments}";
-                }
-
-                stringBuilder.AppendLine($"            {data.BaseTypeCall.BaseExtensionsClassName}.DefaultImpl<{typeArguments}>(binding);");
-            }
-
-            stringBuilder.Append("            return binding");
-
-            if (data.HasInitializeMethod)
-            {
-                stringBuilder.Append("""
-
-                                .Initialize(static o => ((
-                """);
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.Append(")o).Initialize())");
-            }
-
-            if (data.HasInitializeAsyncMethod)
-            {
-                stringBuilder.Append("""
-
-                                .InitializeAsync(static (o, ct) => ((
-                """);
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.Append(")o).InitializeAsync(ct))");
-            }
-
-            if (data.InjectMethodParameters.HasValue)
-            {
-                stringBuilder.Append("""
-
-                                .Inject(static (o, c) =>
-                                {
-                                    var to = (
-                """);
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.Append("""
-                )o;
-                                    to.Inject(
-                """);
-
-                bool isFirst = true;
-                foreach (var param in data.InjectMethodParameters)
-                {
-                    if (!isFirst) stringBuilder.AppendLine(",");
-                    else { stringBuilder.AppendLine(); isFirst = false; }
-                    stringBuilder.Append("                        ");
-                    AppendResolution(stringBuilder, param);
-                }
-
-                stringBuilder.Append("""
-                );
-                                })
-                """);
-
-                // Inject Dependencies (DependsOn)
-                AppendMethodDependencies(stringBuilder, data.InjectMethodParameters, "                ");
-            }
-
-            if (!data.IsDisposable)
-            {
-                stringBuilder.Append("""
-
-                                .SkipDisposable()
-                """);
-            }
-
-            stringBuilder.AppendLine(";");
-        }
-
-        private static void AppendResolution(StringBuilder sb, Resolution resolution)
-        {
-            switch (resolution)
-            {
-                case OutResolution:
-                    sb.Append("out _");
-                    return;
-                case CancellationTokenResolution:
-                    sb.Append("c.CancellationToken");
-                    return;
-                case ContainerResolution:
-                    sb.Append("c");
-                    return;
-                case EnumerableResolution enumRes:
-                    var info = enumRes.EnumerableInfo;
-                    if (info.IsListNullable)
-                    {
-                        sb.Append("c.WouldResolve<");
-                        sb.Append(enumRes.TypeName);
-                        sb.Append(">() ? ");
-                    }
-
-                    sb.Append("c.ResolveAll<");
-                    sb.Append(enumRes.TypeName);
-                    sb.Append(">()");
-
-                    if (info.IsElementNullable)
-                    {
-                        sb.Append(".ConvertAll<");
-                        sb.Append(info.ElementTypeWithNullability);
-                        sb.Append(">(x => x)");
-                    }
-
-                    if (info.IsArray)
-                    {
-                        sb.Append(".ToArray()");
-                    }
-
-                    if (info.IsListNullable)
-                    {
-                        sb.Append(" : null");
-                    }
-                    return;
-                case ServiceResolution serviceRes:
-                    sb.Append("c.");
-                    sb.Append(serviceRes.ResolutionMethod); // e.g. ResolveNullable
-                    sb.Append("<");
-                    sb.Append(serviceRes.TypeName);
-                    if (serviceRes.KeyTypeName is not null)
-                    {
-                        sb.Append(", ");
-                        sb.Append(serviceRes.KeyTypeName);
-                    }
-                    sb.Append(">()");
-                    return;
-            }
-        }
-
-        private static void AppendMethodDependencies(StringBuilder sb, EquatableArray<Resolution> parameters, string tabs)
-        {
-            if (parameters.Count == 0) return;
-
-            sb.AppendLine();
-            sb.Append(tabs);
-            sb.AppendLine(".DependsOn(static d => {");
-
-            foreach (var parameter in parameters)
-            {
-                switch (parameter)
-                {
-                    case OutResolution:
-                        sb.Append(tabs);
-                        sb.AppendLine("    // Injected Out");
-                        break;
-                    case ContainerResolution:
-                        sb.Append(tabs);
-                        sb.AppendLine("    // Injected DiContainer");
-                        break;
-                    case CancellationTokenResolution:
-                        sb.Append(tabs);
-                        sb.AppendLine("    // Injected CancellationToken");
-                        break;
-                    case EnumerableResolution enumRes:
-                        sb.Append(tabs);
-                        var method = DetermineDependencyMethod(enumRes.IsCyclic, true);
-                        sb.Append($"    d.{method}<");
-                        sb.Append(enumRes.TypeName);
-                        sb.AppendLine(">();");
-                        break;
-
-                    case ServiceResolution svcRes:
-                        sb.Append(tabs);
-                        bool isNullable = svcRes.ResolutionMethod.Contains("Nullable");
-                        var methodSvc = DetermineDependencyMethod(svcRes.IsCyclic, isNullable);
-                        sb.Append($"    d.{methodSvc}<");
-                        sb.Append(svcRes.TypeName);
-                        sb.AppendLine(">();");
-                        break;
-                }
-            }
-
-            sb.Append(tabs);
-            sb.Append("})");
-        }
-
-        private static string DetermineDependencyMethod(bool isCyclic, bool isNullable)
-        {
-            if (isNullable)
-            {
-                return !isCyclic ? "NullableConstructorDependency" : "NullableInjectionDependency";
-            }
-            else
-            {
-                return !isCyclic ? "ConstructorDependency" : "InjectionDependency";
-            }
-        }
-
-        private static string FullyQualifyTypeWithoutNullable(ITypeSymbol? typeSymbol)
-        {
-            if (typeSymbol is null)
-            {
-                return string.Empty;
-            }
-
-            var nonNullableType = GetNonNullableType(typeSymbol);
-            if (nonNullableType is not null)
-            {
-                return nonNullableType.ToDisplayString();
-            }
-
-            return typeSymbol.ToDisplayString();
-        }
-
-        private static bool IsNullableTypeSymbol(ITypeSymbol? typeSymbol)
-        {
-            if (typeSymbol is null)
-            {
-                return false;
-            }
-
-            return typeSymbol.NullableAnnotation is NullableAnnotation.Annotated ||
-                   typeSymbol.OriginalDefinition.SpecialType is SpecialType.System_Nullable_T;
-        }
-
-        private static ITypeSymbol? GetNonNullableType(ITypeSymbol? typeSymbol)
-        {
-            if (typeSymbol is null)
-            {
-                return null;
-            }
-
-            if (typeSymbol.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
-                typeSymbol is INamedTypeSymbol namedTypeSymbol)
-            {
-                return namedTypeSymbol.TypeArguments[0];
-            }
-
-            if (typeSymbol.NullableAnnotation == NullableAnnotation.Annotated)
-            {
-                return typeSymbol.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
-            }
-
-            return null;
-        }
-
-        private static string FullyQualifyTypeWithNullable(ITypeSymbol typeSymbol)
-        {
-            return typeSymbol.ToDisplayString();
-        }
-
-        private static string GetAccessibilityString(Accessibility accessibility)
-        {
-            return accessibility switch
-            {
-                Accessibility.Internal => "internal",
-                Accessibility.Protected => "protected",
-                Accessibility.Private => "private",
-                Accessibility.Public => "public",
-                _ => throw new ArgumentOutOfRangeException(nameof(accessibility), accessibility, null),
-            };
-        }
-
-        private static Accessibility GetSymbolAccessibility(ISymbol symbol)
-        {
-            var visibility = symbol.DeclaredAccessibility;
-            var currentSymbol = symbol.ContainingType;
-
-            while (currentSymbol is not null)
-            {
-                var parentVisibility = currentSymbol.DeclaredAccessibility;
-                if (parentVisibility < symbol.DeclaredAccessibility)
-                {
-                    visibility = parentVisibility;
-                }
-                currentSymbol = currentSymbol.ContainingType;
-            }
-
-            return visibility;
-        }
-
-        internal record ClassData(
-            string FileName,
-            string ClassName,
-            string? Namespace,
-            string Accessibility,
-            string? TypeParameters,
-            string? TypeParameterConstraints,
-            string ObsoleteText,
-            EquatableArray<Resolution> ConstructorParameters,
-            EquatableArray<Resolution> InjectMethodParameters,
-            bool HasInitializeMethod,
-            bool HasInitializeAsyncMethod,
-            bool IsDisposable,
-            BaseTypeCall? BaseTypeCall,
-            bool IsSealed,
-            EquatableArray<string> BaseTypesAndInterfaces,
-            EquatableArray<string> BaseDiTypesAndInterfaces,
-            bool HasBaseDi
-        );
-
-        internal record BaseTypeCall(string BaseExtensionsClassName, string TypeArguments);
-
-        internal abstract record Resolution;
-
-        internal sealed record ServiceResolution(string TypeName, string ResolutionMethod, bool IsCyclic, string? KeyTypeName = null) : Resolution;
-
-        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic) : Resolution;
-
-        internal sealed record OutResolution : Resolution
-        {
-            public static readonly OutResolution Instance = new();
-        }
-
-        internal sealed record CancellationTokenResolution : Resolution
-        {
-            public static readonly CancellationTokenResolution Instance = new();
-        }
-
-        internal sealed record ContainerResolution : Resolution
-        {
-            public static readonly ContainerResolution Instance = new();
-        }
-
-        internal record EnumerableInfo(bool IsListNullable, bool IsElementNullable, string ElementTypeWithNullability, bool IsArray);
-
-        private readonly struct WellKnownTypes(Compilation compilation)
-        {
-            public readonly INamedTypeSymbol? List = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1");
-            public readonly INamedTypeSymbol? IList = compilation.GetTypeByMetadataName("System.Collections.Generic.IList`1");
-            public readonly INamedTypeSymbol? IReadOnlyList = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1");
-            public readonly INamedTypeSymbol? IEnumerable = compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1");
-            public readonly INamedTypeSymbol? IReadOnlyCollection = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyCollection`1");
-            public readonly INamedTypeSymbol? ICollection = compilation.GetTypeByMetadataName("System.Collections.Generic.ICollection`1");
-            public readonly INamedTypeSymbol? ManualDiAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.ManualDiAttribute");
-            public readonly INamedTypeSymbol? KeyedAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.KeyedAttribute");
-            public readonly INamedTypeSymbol? ObsoleteAttribute = compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
-            public readonly INamedTypeSymbol? IDisposable = compilation.GetTypeByMetadataName("System.IDisposable");
-            public readonly INamedTypeSymbol? IAsyncDisposable = compilation.GetTypeByMetadataName("System.IAsyncDisposable");
-            public readonly INamedTypeSymbol? DiContainer = compilation.GetTypeByMetadataName("ManualDi.Async.IDiContainer");
-            public readonly INamedTypeSymbol? CancellationToken = compilation.GetTypeByMetadataName("System.Threading.CancellationToken");
-            public readonly INamedTypeSymbol? Task = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-            public readonly INamedTypeSymbol? CyclicDependencyAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.CyclicDependencyAttribute");
-
-            public ITypeSymbol? TryGetEnumerableType(ITypeSymbol typeSymbol)
-            {
-                if (typeSymbol is INamedTypeSymbol namedTypeSymbol)
-                {
-                    if (SymbolEqualityComparer.Default.Equals(namedTypeSymbol.OriginalDefinition, List) ||
-                        SymbolEqualityComparer.Default.Equals(namedTypeSymbol.OriginalDefinition, IReadOnlyList) ||
-                        SymbolEqualityComparer.Default.Equals(namedTypeSymbol.OriginalDefinition, IList) ||
-                        SymbolEqualityComparer.Default.Equals(namedTypeSymbol.OriginalDefinition, ICollection) ||
-                        SymbolEqualityComparer.Default.Equals(namedTypeSymbol.OriginalDefinition, IReadOnlyCollection) ||
-                        SymbolEqualityComparer.Default.Equals(namedTypeSymbol.OriginalDefinition, IEnumerable))
-                    {
-                        return namedTypeSymbol.TypeArguments[0];
-                    }
-                }
-                return null;
-            }
-
-            public bool HasManualDiAttribute(INamedTypeSymbol symbol)
-            {
-                foreach (var attribute in symbol.GetAttributes())
-                {
-                    if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, ManualDiAttribute))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            public bool IsSymbolObsolete(ISymbol typeSymbol)
-            {
-                foreach (var attribute in typeSymbol.GetAttributes())
-                {
-                    if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, ObsoleteAttribute))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            public bool IsDisposable(INamedTypeSymbol namedTypeSymbol)
-            {
-                foreach (var implementedInterface in namedTypeSymbol.AllInterfaces)
-                {
-                    if (SymbolEqualityComparer.Default.Equals(implementedInterface, IDisposable) ||
-                        (IAsyncDisposable is not null && SymbolEqualityComparer.Default.Equals(implementedInterface, IAsyncDisposable)))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            public bool HasCyclicDependencyAttribute(IParameterSymbol parameter)
-            {
-                foreach (var attribute in parameter.GetAttributes())
-                {
-                    if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, CyclicDependencyAttribute))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            public bool IsTask(ITypeSymbol type)
-            {
-                return SymbolEqualityComparer.Default.Equals(type, Task) ||
-                       (type is INamedTypeSymbol named && SymbolEqualityComparer.Default.Equals(named.ConstructedFrom, Task));
-            }
         }
     }
 }

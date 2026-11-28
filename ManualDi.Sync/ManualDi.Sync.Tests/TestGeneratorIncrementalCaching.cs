@@ -30,9 +30,14 @@ public class TestGeneratorIncrementalCaching
     private static (string generated1, string generated2, GeneratorRunResult runResult) RunIncremental(
         IIncrementalGenerator generator,
         string initialCode,
-        string updatedCode)
+        string updatedCode,
+        LanguageVersion? languageVersion = null)
     {
-        var tree1 = CSharpSyntaxTree.ParseText(SourceText.From(initialCode, Encoding.UTF8));
+        var parseOptions = languageVersion.HasValue
+            ? CSharpParseOptions.Default.WithLanguageVersion(languageVersion.Value)
+            : CSharpParseOptions.Default;
+
+        var tree1 = CSharpSyntaxTree.ParseText(SourceText.From(initialCode, Encoding.UTF8), parseOptions);
         var compilation1 = CSharpCompilation.Create(
             "AssemblyName",
             [tree1],
@@ -42,13 +47,14 @@ public class TestGeneratorIncrementalCaching
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [generator.AsSourceGenerator()],
+            parseOptions: parseOptions,
             driverOptions: new GeneratorDriverOptions(default, trackIncrementalGeneratorSteps: true));
 
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation1, out var outputCompilation1, out var genDiag1);
         Assert.That(genDiag1, Is.Empty);
         Assert.That(outputCompilation1.GetDiagnostics(), Is.Empty);
 
-        var tree2 = CSharpSyntaxTree.ParseText(SourceText.From(updatedCode, Encoding.UTF8));
+        var tree2 = CSharpSyntaxTree.ParseText(SourceText.From(updatedCode, Encoding.UTF8), parseOptions);
         var compilation2 = compilation1.ReplaceSyntaxTree(tree1, tree2);
 
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation2, out var outputCompilation2, out var genDiag2);
@@ -389,5 +395,40 @@ public class TestGeneratorIncrementalCaching
         var reasons = GetOutputReasons(runResult);
         Assert.That(reasons, Is.Not.Empty);
         Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_RequiredMemberAdded_Regenerates()
+    {
+        const string initial = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Service
+                {
+                }
+            }
+            """;
+
+        const string updated = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public required Dep Dep { get; init; }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated, LanguageVersion.Preview);
+
+        Assert.That(gen1, Does.Not.Contain("Dep ="));
+        Assert.That(gen2, Does.Contain("Dep = c.Resolve<TestNs.Dep>()"));
+        Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
     }
 }

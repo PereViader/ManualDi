@@ -52,6 +52,25 @@ public class TestGeneratorModelEquality
             new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", false)
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
+
+        // RequiredMembers modification
+        var diffRequiredMembers = new EquatableArray<ManualDiSourceGenerator.RequiredMember>(new ManualDiSourceGenerator.RequiredMember[]
+        {
+            new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", false))
+        });
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { RequiredMembers = diffRequiredMembers }));
+    }
+
+    [Test]
+    public void Test_RequiredMember_Equality()
+    {
+        var member1 = new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", false));
+        var member2 = new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", false));
+        var member3 = new ManualDiSourceGenerator.RequiredMember("Other", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", false));
+
+        Assert.That(member1, Is.EqualTo(member2));
+        Assert.That(member1.GetHashCode(), Is.EqualTo(member2.GetHashCode()));
+        Assert.That(member1, Is.Not.EqualTo(member3));
     }
 
     [Test]
@@ -207,6 +226,7 @@ public class TestGeneratorModelEquality
             TypeParameterConstraints: "where T : class",
             ObsoleteText: "",
             ConstructorParameters: constructorParams,
+            RequiredMembers: default,
             InjectMethodParameters: injectParams,
             HasInitializeMethod: true,
             HasInitializeAsyncMethod: false,

@@ -7,6 +7,7 @@
     <AssemblyName>ManualDi.Sync</AssemblyName>
     <RootNamespace>ManualDi.Sync</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
     <RepositoryUrl>https://github.com/PereViader/ManualDi</RepositoryUrl>
     <Product>ManualDi.Sync</Product>
     <PackageProjectUrl>https://github.com/PereViader/ManualDi</PackageProjectUrl>

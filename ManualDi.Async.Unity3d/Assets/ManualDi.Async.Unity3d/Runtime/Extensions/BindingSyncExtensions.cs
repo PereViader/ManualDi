@@ -76,7 +76,14 @@ namespace ManualDi.Async.Unity3d
                 var o = Object.Instantiate(component, parent, worldPositionStays);
                 if (destroyOnDispose)
                 {
-                    c.QueueDispose(() => Object.Destroy(o.gameObject));
+                    var gameObject = o.gameObject;
+                    c.QueueDispose(() =>
+                    {
+                        if (gameObject != null)
+                        {
+                            Object.Destroy(gameObject);
+                        }
+                    });
                 }
 
                 return o;

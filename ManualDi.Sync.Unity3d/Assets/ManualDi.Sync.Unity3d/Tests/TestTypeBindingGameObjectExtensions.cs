@@ -97,5 +97,142 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
             var instance = gameObject.transform.GetChild(0).GetComponent<Image>();
             Assert.That(instance, Is.EqualTo(containerInstance));
         }
+
+        [UnityTest]
+        public IEnumerator FromInstantiateComponent_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            var prefab = new GameObject().AddComponent<Image>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<Image>().FromInstantiateComponent(prefab);
+            }).Build();
+
+            var instance = container.Resolve<Image>();
+            Object.Destroy(instance.gameObject);
+
+            yield return null;
+
+            Assert.DoesNotThrow(() => container.Dispose());
+
+            Object.Destroy(prefab.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator FromInstantiateComponent_WhenComponentAlreadyDestroyed_DestroysGameObjectAndDoesNotThrowOnDispose()
+        {
+            var prefab = new GameObject().AddComponent<Image>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<Image>().FromInstantiateComponent(prefab);
+            }).Build();
+
+            var instance = container.Resolve<Image>();
+            var instanceGo = instance.gameObject;
+            Object.Destroy(instance);
+
+            yield return null;
+
+            Assert.That(instance == null, Is.True);
+            Assert.That(instanceGo != null, Is.True);
+
+            Assert.DoesNotThrow(() => container.Dispose());
+
+            yield return null;
+
+            Assert.That(instanceGo == null, Is.True);
+
+            Object.Destroy(prefab.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkDontDestroyOnLoad_WhenTargetAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            var parent = new GameObject();
+            var child = new GameObject();
+            child.transform.SetParent(parent.transform);
+            var image = child.AddComponent<Image>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<Image>().FromInstance(image).LinkDontDestroyOnLoad();
+            }).Build();
+
+            Object.Destroy(image.gameObject);
+
+            yield return null;
+
+            Assert.DoesNotThrow(() => container.Dispose());
+
+            Object.Destroy(parent);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkDontDestroyOnLoad_WhenOriginallyRoot_DoesNotDestroyOnDispose()
+        {
+            var image = new GameObject().AddComponent<Image>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<Image>().FromInstance(image).LinkDontDestroyOnLoad(destroyIfPreviousParentDestroyed: true);
+            }).Build();
+
+            container.Dispose();
+
+            yield return null;
+
+            Assert.That(image != null, Is.True);
+            Assert.That(image.gameObject != null, Is.True);
+
+            Object.Destroy(image.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkDontDestroyOnLoad_WhenPreviousParentDestroyed_DestroysTargetOnDispose()
+        {
+            var parent = new GameObject();
+            var child = new GameObject();
+            child.transform.SetParent(parent.transform);
+            var image = child.AddComponent<Image>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<Image>().FromInstance(image).LinkDontDestroyOnLoad(destroyIfPreviousParentDestroyed: true);
+            }).Build();
+
+            Object.Destroy(parent);
+
+            yield return null;
+
+            container.Dispose();
+
+            yield return null;
+
+            Assert.That(image == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkDontDestroyOnLoad_WhenPreviousParentAlive_RestoresParentOnDispose()
+        {
+            var parent = new GameObject();
+            var child = new GameObject();
+            child.transform.SetParent(parent.transform);
+            var image = child.AddComponent<Image>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<Image>().FromInstance(image).LinkDontDestroyOnLoad();
+            }).Build();
+
+            Assert.That(image.transform.parent, Is.Null);
+
+            container.Dispose();
+
+            Assert.That(image.transform.parent, Is.EqualTo(parent.transform));
+
+            Object.Destroy(parent);
+            yield return null;
+        }
     }
 }

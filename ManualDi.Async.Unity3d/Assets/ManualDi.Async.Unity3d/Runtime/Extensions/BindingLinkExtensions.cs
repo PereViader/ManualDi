@@ -21,13 +21,18 @@ namespace ManualDi.Async.Unity3d
                 }
                 UnityEngine.Object.DontDestroyOnLoad(to);
 
-                if (keepPreviousParent)
+                if (keepPreviousParent && previousParent != null)
                 {
                     c.QueueDispose(() =>
                     {
+                        if (to == null)
+                        {
+                            return;
+                        }
+
                         if (previousParent == null)
                         {
-                            if (destroyIfPreviousParentDestroyed && to != null)
+                            if (destroyIfPreviousParentDestroyed)
                             {
                                 UnityEngine.Object.Destroy(to.gameObject);
                             }

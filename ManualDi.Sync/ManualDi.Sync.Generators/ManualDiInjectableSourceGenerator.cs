@@ -64,6 +64,10 @@ namespace ManualDi.Sync.Generators
             }
 
             var wellKnownTypes = new WellKnownTypes(context.SemanticModel.Compilation);
+            if (!IsFirstAttributedDeclaration(symbol, context.TargetNode, wellKnownTypes.ManualDiInjectableAttribute, ct))
+            {
+                return null;
+            }
 
             var accessibility = GetSymbolAccessibility(symbol);
             if (accessibility is not (Accessibility.Public or Accessibility.Internal))
@@ -100,6 +104,29 @@ namespace ManualDi.Sync.Generators
                 IsOpenGeneric: symbol.TypeParameters.Length > 0,
                 HasUnityPreserve: hasUnityPreserve
             );
+        }
+
+        private static bool IsFirstAttributedDeclaration(
+            INamedTypeSymbol symbol,
+            SyntaxNode targetNode,
+            INamedTypeSymbol? attributeSymbol,
+            CancellationToken ct)
+        {
+            foreach (var attribute in symbol.GetAttributes())
+            {
+                if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeSymbol))
+                {
+                    continue;
+                }
+
+                var declaringNode = attribute.ApplicationSyntaxReference?.GetSyntax(ct).Parent?.Parent;
+                if (declaringNode is not null)
+                {
+                    return declaringNode == targetNode;
+                }
+            }
+
+            return true;
         }
 
         private static string InjectorClassName(string className)

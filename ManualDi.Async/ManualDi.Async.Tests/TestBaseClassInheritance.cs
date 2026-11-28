@@ -272,5 +272,66 @@ namespace ManualDi.Async.Tests
             }
             Assert.That(errors, Is.Empty);
         }
+
+        [Test]
+        public void TestSkipDisposable_EmittedOnlyInFromConstructorForNonDisposable()
+        {
+            var code = @"
+using System;
+using System.Threading.Tasks;
+using ManualDi.Async;
+
+namespace ManualDi.Async.Tests
+{
+    [ManualDi]
+    public abstract class AbstractNonDisposableBase
+    {
+    }
+
+    [ManualDi]
+    public class NonSealedNonDisposableBase
+    {
+    }
+
+    [ManualDi]
+    public sealed class SealedNonDisposable
+    {
+    }
+
+    [ManualDi]
+    public sealed class SealedDisposableChild : NonSealedNonDisposableBase, IDisposable
+    {
+        public void Dispose() { }
+    }
+
+    [ManualDi]
+    public sealed class SealedAsyncDisposableChild : NonSealedNonDisposableBase, IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
+";
+            var (generatedCode, diagnostics) = GeneratorTestHelper.Generate(code);
+            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error), Is.Empty);
+
+            var abstractGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Async_Tests_AbstractNonDisposableBase_Extensions"));
+            Assert.That(abstractGenerated, Does.Not.Contain("SkipDisposable"));
+
+            var baseGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Async_Tests_NonSealedNonDisposableBase_Extensions"));
+            var baseDefaultIndex = baseGenerated.IndexOf("Default(", StringComparison.Ordinal);
+            Assert.That(baseGenerated[..baseDefaultIndex], Does.Contain(".SkipDisposable()"));
+            Assert.That(baseGenerated[baseDefaultIndex..], Does.Not.Contain("SkipDisposable"));
+
+            var sealedNonDispGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Async_Tests_SealedNonDisposable_Extensions"));
+            var sealedDefaultIndex = sealedNonDispGenerated.IndexOf("Default(", StringComparison.Ordinal);
+            Assert.That(sealedNonDispGenerated[..sealedDefaultIndex], Does.Contain(".SkipDisposable()"));
+            Assert.That(sealedNonDispGenerated[sealedDefaultIndex..], Does.Not.Contain("SkipDisposable"));
+
+            var sealedDispChildGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Async_Tests_SealedDisposableChild_Extensions"));
+            Assert.That(sealedDispChildGenerated, Does.Not.Contain("SkipDisposable"));
+
+            var sealedAsyncDispChildGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Async_Tests_SealedAsyncDisposableChild_Extensions"));
+            Assert.That(sealedAsyncDispChildGenerated, Does.Not.Contain("SkipDisposable"));
+        }
     }
 }

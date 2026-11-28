@@ -50,6 +50,14 @@ namespace ManualDi.Async.Generators
 
                 AppendMethodDependencies(stringBuilder, data.ConstructorParameters, "                ", data.RequiredMembers);
 
+                if (!data.IsDisposable)
+                {
+                    stringBuilder.Append("""
+
+                                    .SkipDisposable()
+                    """);
+                }
+
                 stringBuilder.AppendLine("""
                 ;
                         }
@@ -171,14 +179,6 @@ namespace ManualDi.Async.Generators
 
                 // Inject Dependencies (DependsOn)
                 AppendMethodDependencies(stringBuilder, data.InjectMethodParameters, "                ");
-            }
-
-            if (!data.IsDisposable)
-            {
-                stringBuilder.Append("""
-
-                                .SkipDisposable()
-                """);
             }
 
             stringBuilder.AppendLine(";");

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -109,5 +110,206 @@ public class TestDiContainerBindingsDefaultInheritance
             "GenericBase.Initialize",
             "GenericChild.Initialize"
         }));
+    }
+
+    [ManualDi]
+    public abstract class NonDisposableBase
+    {
+    }
+
+    [ManualDi]
+    public class DisposableChild : NonDisposableBase, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [ManualDi]
+    public sealed class SealedDisposableChild : NonDisposableBase, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [ManualDi]
+    public class AsyncDisposableChild : NonDisposableBase, IAsyncDisposable
+    {
+        public int DisposeAsyncCount { get; private set; }
+        public ValueTask DisposeAsync()
+        {
+            DisposeAsyncCount++;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [ManualDi]
+    public sealed class SealedAsyncDisposableChild : NonDisposableBase, IAsyncDisposable
+    {
+        public int DisposeAsyncCount { get; private set; }
+        public ValueTask DisposeAsync()
+        {
+            DisposeAsyncCount++;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [ManualDi]
+    public class NonDisposableMiddleBase : NonDisposableBase
+    {
+    }
+
+    [ManualDi]
+    public class MultiLevelDisposableChild : NonDisposableMiddleBase, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_DisposableChild_IsDisposed()
+    {
+        DisposableChild instance;
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().Default().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance = diContainer.Resolve<DisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_SealedDisposableChild_IsDisposed()
+    {
+        SealedDisposableChild instance;
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<SealedDisposableChild>().Default().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance = diContainer.Resolve<SealedDisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_AsyncDisposableChild_IsDisposed()
+    {
+        AsyncDisposableChild instance;
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<AsyncDisposableChild>().Default().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance = diContainer.Resolve<AsyncDisposableChild>();
+            Assert.That(instance.DisposeAsyncCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeAsyncCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_SealedAsyncDisposableChild_IsDisposed()
+    {
+        SealedAsyncDisposableChild instance;
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<SealedAsyncDisposableChild>().Default().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance = diContainer.Resolve<SealedAsyncDisposableChild>();
+            Assert.That(instance.DisposeAsyncCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeAsyncCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestMultiLevelNonDisposableBase_DisposableChild_IsDisposed()
+    {
+        MultiLevelDisposableChild instance;
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<MultiLevelDisposableChild>().Default().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance = diContainer.Resolve<MultiLevelDisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_PolymorphicBinding_IsDisposed()
+    {
+        var syncInstance = new DisposableChild();
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableBase>().Default().FromInstance(syncInstance);
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(diContainer.Resolve<NonDisposableBase>(), Is.SameAs(syncInstance));
+            Assert.That(syncInstance.DisposeCount, Is.EqualTo(0));
+        }
+        Assert.That(syncInstance.DisposeCount, Is.EqualTo(1));
+
+        var asyncInstance = new AsyncDisposableChild();
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableBase>().Default().FromInstance(asyncInstance);
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(diContainer.Resolve<NonDisposableBase>(), Is.SameAs(asyncInstance));
+            Assert.That(asyncInstance.DisposeAsyncCount, Is.EqualTo(0));
+        }
+        Assert.That(asyncInstance.DisposeAsyncCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_DisposableChild_ExplicitSkipDisposable_IsNotDisposed()
+    {
+        DisposableChild instance1;
+        DisposableChild instance2;
+
+        await using (var diContainer1 = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().Default().FromConstructor().SkipDisposable();
+        }).Build(CancellationToken.None))
+        {
+            instance1 = diContainer1.Resolve<DisposableChild>();
+        }
+
+        await using (var diContainer2 = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().SkipDisposable().Default().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance2 = diContainer2.Resolve<DisposableChild>();
+        }
+
+        Assert.That(instance1.DisposeCount, Is.EqualTo(0));
+        Assert.That(instance2.DisposeCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task TestNonDisposableBase_DisposableChild_FromConstructorOnly_IsDisposed()
+    {
+        DisposableChild instance;
+        await using (var diContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().FromConstructor();
+        }).Build(CancellationToken.None))
+        {
+            instance = diContainer.Resolve<DisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using NUnit.Framework.Internal;
@@ -107,5 +108,143 @@ public class TestDiContainerBindingsDefaultInheritance
             "GenericBase.Initialize",
             "GenericChild.Initialize"
         }));
+    }
+
+    [ManualDi]
+    public abstract class NonDisposableBase
+    {
+    }
+
+    [ManualDi]
+    public class DisposableChild : NonDisposableBase, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [ManualDi]
+    public sealed class SealedDisposableChild : NonDisposableBase, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [ManualDi]
+    public class NonDisposableMiddleBase : NonDisposableBase
+    {
+    }
+
+    [ManualDi]
+    public class MultiLevelDisposableChild : NonDisposableMiddleBase, IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [Test]
+    public void TestNonDisposableBase_DisposableChild_IsDisposed()
+    {
+        DisposableChild instance;
+        using (var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().Default().FromConstructor();
+        }).Build())
+        {
+            instance = diContainer.Resolve<DisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestNonDisposableBase_SealedDisposableChild_IsDisposed()
+    {
+        SealedDisposableChild instance;
+        using (var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<SealedDisposableChild>().Default().FromConstructor();
+        }).Build())
+        {
+            instance = diContainer.Resolve<SealedDisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestMultiLevelNonDisposableBase_DisposableChild_IsDisposed()
+    {
+        MultiLevelDisposableChild instance;
+        using (var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<MultiLevelDisposableChild>().Default().FromConstructor();
+        }).Build())
+        {
+            instance = diContainer.Resolve<MultiLevelDisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestNonDisposableBase_PolymorphicBinding_IsDisposed()
+    {
+        var instance = new DisposableChild();
+        using (var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableBase>().Default().FromInstance(instance);
+        }).Build())
+        {
+            var resolved = diContainer.Resolve<NonDisposableBase>();
+            Assert.That(resolved, Is.SameAs(instance));
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestNonDisposableBase_DisposableChild_ExplicitSkipDisposable_IsNotDisposed()
+    {
+        DisposableChild instance1;
+        DisposableChild instance2;
+
+        using (var diContainer1 = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().Default().FromConstructor().SkipDisposable();
+        }).Build())
+        {
+            instance1 = diContainer1.Resolve<DisposableChild>();
+        }
+
+        using (var diContainer2 = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().SkipDisposable().Default().FromConstructor();
+        }).Build())
+        {
+            instance2 = diContainer2.Resolve<DisposableChild>();
+        }
+
+        Assert.That(instance1.DisposeCount, Is.EqualTo(0));
+        Assert.That(instance2.DisposeCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TestNonDisposableBase_DisposableChild_FromConstructorOnly_IsDisposed()
+    {
+        DisposableChild instance;
+        using (var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<DisposableChild>().FromConstructor();
+        }).Build())
+        {
+            instance = diContainer.Resolve<DisposableChild>();
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+        }
+
+        Assert.That(instance.DisposeCount, Is.EqualTo(1));
     }
 }

@@ -45,8 +45,13 @@ namespace ManualDi.Sync.Generators
 
                 stringBuilder.Append(")");
                 AppendRequiredMembersInitializer(stringBuilder, data.RequiredMembers, "            ", "                ");
+                stringBuilder.Append(")");
+                if (!data.IsDisposable)
+                {
+                    stringBuilder.Append(".SkipDisposable()");
+                }
                 stringBuilder.AppendLine("""
-            );
+            ;
                     }
 
             """);
@@ -152,14 +157,6 @@ namespace ManualDi.Sync.Generators
                 stringBuilder.Append("""
                 );
                                 })
-                """);
-            }
-
-            if (!data.IsDisposable)
-            {
-                stringBuilder.Append("""
-
-                                .SkipDisposable()
                 """);
             }
 

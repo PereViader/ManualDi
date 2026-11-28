@@ -118,31 +118,7 @@ namespace ManualDi.Async.Unity3d
         {
             binding.FromMethodAsync(async (c, ct) =>
             {
-                var asyncOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
-                if (asyncOperation is null)
-                {
-                    throw new InvalidOperationException($"Could not load scene '{sceneName}' because there was no scene to load with that name");
-                }
-                
-                // scene not loaded, but already created at the last index
-                var scene = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
-                
-                c.QueueAsyncDispose(async () =>
-                {
-                    if (!asyncOperation.isDone)
-                    {
-                        await WaitAsyncOperation(asyncOperation, CancellationToken.None);
-                    }
-                    
-                    var operation = SceneManager.UnloadSceneAsync(scene);
-                    if (operation is null)
-                    {
-                        return;
-                    }
-                    await WaitAsyncOperation(operation, CancellationToken.None);
-                });
-
-                await WaitAsyncOperation(asyncOperation, ct);
+                var scene = await InternalLoadSceneAsync(sceneName, c, ct);
 
                 foreach (var gameObject in scene.GetRootGameObjects())
                 {
@@ -166,23 +142,7 @@ namespace ManualDi.Async.Unity3d
         {
             binding.FromMethodAsync(async (c, ct) =>
             {
-                var asyncOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
-                if (asyncOperation is null)
-                {
-                    throw new InvalidOperationException($"Could not load scene '{sceneName}' because there was no scene to load with that name");
-                }
-                
-                // scene not loaded, but already created
-                var scene = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
-                
-                c.QueueAsyncDispose(async () =>
-                {
-                    //TODO: Validate if we can unload this in the case of a cancellation where the scene is unloading before it has finished loading
-                    var operation = SceneManager.UnloadSceneAsync(scene)!;
-                    await WaitAsyncOperation(operation, CancellationToken.None);
-                });
-
-                await WaitAsyncOperation(asyncOperation, ct);
+                var scene = await InternalLoadSceneAsync(sceneName, c, ct);
 
                 foreach (var gameObject in scene.GetRootGameObjects())
                 {
@@ -196,6 +156,45 @@ namespace ManualDi.Async.Unity3d
                 return null;
             });
             return binding;
+        }
+
+        private static async Task<Scene> InternalLoadSceneAsync(
+            string sceneName,
+            IDiContainer c,
+            CancellationToken ct
+        )
+        {
+            var asyncOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
+            if (asyncOperation is null)
+            {
+                throw new InvalidOperationException($"Could not load scene '{sceneName}' because there was no scene to load with that name");
+            }
+            
+            // scene not loaded, but already created at the last index
+            var scene = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
+            
+            c.QueueAsyncDispose(async () =>
+            {
+                if (!asyncOperation.isDone)
+                {
+                    await WaitAsyncOperation(asyncOperation, CancellationToken.None);
+                }
+
+                if (!scene.isLoaded)
+                {
+                    return;
+                }
+                
+                var operation = SceneManager.UnloadSceneAsync(scene);
+                if (operation is null)
+                {
+                    return;
+                }
+                await WaitAsyncOperation(operation, CancellationToken.None);
+            });
+
+            await WaitAsyncOperation(asyncOperation, ct);
+            return scene;
         }
         
         private static async Task WaitAsyncOperation(AsyncOperation asyncOperation, CancellationToken ct)

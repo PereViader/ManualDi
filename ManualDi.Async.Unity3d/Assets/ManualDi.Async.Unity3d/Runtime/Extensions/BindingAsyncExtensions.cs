@@ -74,33 +74,9 @@ namespace ManualDi.Async.Unity3d
             CancellationToken ct)
             where T : Object
         {
-            var mainThreadId = Environment.CurrentManagedThreadId;
-            var syncContext = SynchronizationContext.Current;
             var tcs = new TaskCompletionSource<T[]>(TaskCreationOptions.RunContinuationsAsynchronously);
             var disposed = false;
             var destroyed = false;
-
-            void CancelOperation()
-            {
-                if (Environment.CurrentManagedThreadId == mainThreadId)
-                {
-                    if (!asyncInstantiateOperation.isDone)
-                    {
-                        asyncInstantiateOperation.Cancel();
-                    }
-                }
-                else if (syncContext is not null)
-                {
-                    syncContext.Post(static state =>
-                    {
-                        var op = (AsyncInstantiateOperation)state;
-                        if (!op.isDone)
-                        {
-                            op.Cancel();
-                        }
-                    }, asyncInstantiateOperation);
-                }
-            }
 
             void DestroyOnce(Object[]? result)
             {
@@ -120,7 +96,7 @@ namespace ManualDi.Async.Unity3d
                     disposed = true;
                     if (!asyncInstantiateOperation.isDone)
                     {
-                        CancelOperation();
+                        asyncInstantiateOperation.Cancel();
                         return;
                     }
 
@@ -154,7 +130,11 @@ namespace ManualDi.Async.Unity3d
 
             using var ctr = ct.Register(() =>
             {
-                CancelOperation();
+                if (!asyncInstantiateOperation.isDone)
+                {
+                    asyncInstantiateOperation.Cancel();
+                }
+
                 tcs.TrySetCanceled(ct);
             });
 

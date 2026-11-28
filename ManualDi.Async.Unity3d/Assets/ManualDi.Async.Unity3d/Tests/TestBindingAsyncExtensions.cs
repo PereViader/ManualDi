@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Threading;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -110,41 +109,6 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         {
                             var task = fromDelegate(c, token);
                             cts.Cancel();
-                            return task;
-                        });
-                    }).Build(cts.Token);
-
-                    Assert.Fail("Because it is cancelled during loading, this should never happen");
-                }
-                catch (OperationCanceledException)
-                {
-                }
-            });
-
-            yield return null;
-
-            Assert.IsNull(Object.FindFirstObjectByType<Image>());
-        }
-
-        [UnityTest]
-        public IEnumerator FromAsyncInstantiateOperation_CancelledFromBackgroundThread_DisposesProperly()
-        {
-            yield return TestExtensions.Async(async ct =>
-            {
-                try
-                {
-                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-
-                    await using var container = await new DiContainerBindings().Install(b =>
-                    {
-                        var binding = b.Bind<Image>().FromAsyncInstantiateOperation(() =>
-                            Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab.GetComponent<Image>()));
-
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
-                        binding.FromMethodAsync((c, token) =>
-                        {
-                            var task = fromDelegate(c, token);
-                            _ = Task.Run(() => cts.Cancel());
                             return task;
                         });
                     }).Build(cts.Token);

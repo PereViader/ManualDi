@@ -76,7 +76,7 @@ namespace ManualDi.Async.Unity3d
             this Binding<TConcrete> binding,
             object key
         )
-            where TConcrete : UnityEngine.Object
+            where TConcrete : UnityEngine.Component
         {
             binding.FromMethodAsync(async (c, ct) =>
             {
@@ -108,7 +108,7 @@ namespace ManualDi.Async.Unity3d
                 
                 foreach (var gameObject in sceneInstance.Scene.GetRootGameObjects())
                 {
-                    var component = gameObject.GetComponent<TConcrete>();
+                    var component = gameObject.GetComponentInChildren<TConcrete>();
                     if (component != null)
                     {
                         return component;

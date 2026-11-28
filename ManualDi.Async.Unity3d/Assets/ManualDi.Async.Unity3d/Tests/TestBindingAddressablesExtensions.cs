@@ -113,12 +113,24 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             {
                 await using var container = await new DiContainerBindings().Install(b =>
                 {
-                    b.Bind<Image>().FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
+                    b.Bind<CanvasGroup>().FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
                 }).Build(ct);
                 
-                var image = container.Resolve<Image>();
-                Assert.IsNotNull(image);
+                var canvasGroup = container.Resolve<CanvasGroup>();
+                Assert.IsNotNull(canvasGroup);
+                Assert.IsNotNull(canvasGroup.transform.parent);
             });
+        }
+
+        [Test]
+        public void FromAddressablesLoadSceneAsyncGetComponent_ConstrainsToComponent()
+        {
+            var method = typeof(BindingAddressablesExtensions).GetMethod(
+                nameof(BindingAddressablesExtensions.FromAddressablesLoadSceneAsyncGetComponent));
+            Assert.IsNotNull(method);
+
+            var constraints = method!.GetGenericArguments()[0].GetGenericParameterConstraints();
+            Assert.Contains(typeof(Component), constraints);
         }
         
         [UnityTest]

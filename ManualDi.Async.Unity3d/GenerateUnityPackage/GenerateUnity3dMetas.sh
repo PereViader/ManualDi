@@ -1,16 +1,26 @@
 #!/bin/bash
 set -euo pipefail
 
-# Generate a lowercase GUID in the Unity format
+# Generate a deterministic lowercase 32-hex-char GUID from the asset path
 generate_guid() {
-    # Try using uuidgen, if it fails use PowerShell
-    (uuidgen 2>/dev/null || powershell -Command "[guid]::NewGuid().ToString()") | tr '[:upper:]' '[:lower:]' | sed 's/-//g'
+    local path="$1"
+    if command -v sha256sum >/dev/null 2>&1; then
+        printf '%s' "$path" | sha256sum | cut -c1-32 | tr '[:upper:]' '[:lower:]'
+    elif command -v shasum >/dev/null 2>&1; then
+        printf '%s' "$path" | shasum -a 256 | cut -c1-32 | tr '[:upper:]' '[:lower:]'
+    elif command -v openssl >/dev/null 2>&1; then
+        printf '%s' "$path" | openssl dgst -sha256 | awk '{print $NF}' | cut -c1-32 | tr '[:upper:]' '[:lower:]'
+    else
+        echo "Error: no SHA-256 tool (sha256sum, shasum, or openssl) found" >&2
+        return 1
+    fi
 }
 
 # Function to generate a .meta file for .cs files
 generate_cs_meta() {
     local path="$1"
-    local guid=$(generate_guid)
+    local guid
+    guid=$(generate_guid "$path")
     cat <<EOF >"$path.meta"
 fileFormatVersion: 2
 guid: $guid
@@ -29,7 +39,8 @@ EOF
 # Function to generate a .meta file for other files (non-.cs)
 generate_text_meta() {
     local path="$1"
-    local guid=$(generate_guid)
+    local guid
+    guid=$(generate_guid "$path")
     cat <<EOF >"$path.meta"
 fileFormatVersion: 2
 guid: $guid
@@ -44,7 +55,8 @@ EOF
 # Function to generate a .meta file for folders
 generate_folder_meta() {
     local path="$1"
-    local guid=$(generate_guid)
+    local guid
+    guid=$(generate_guid "$path")
     cat <<EOF >"$path.meta"
 fileFormatVersion: 2
 guid: $guid
@@ -67,19 +79,21 @@ traverse_and_generate() {
             *.meta) continue ;;
         esac
 
-        # Check if a .meta file already exists, skip if it does
-        if [ -f "$item.meta" ]; then
-            continue
-        fi
-
         # Check for directories and skip those ending with ~
         if [ -d "$item" ]; then
             case "$item" in
                 *~) continue ;;
             esac
-            echo "Generating .meta for directory: $item"
-            generate_folder_meta "$item"
+            if [ ! -f "$item.meta" ]; then
+                echo "Generating .meta for directory: $item"
+                generate_folder_meta "$item"
+            fi
             traverse_and_generate "$item"  # Recursive call for subdirectories
+            continue
+        fi
+
+        # Check if a .meta file already exists, skip if it does
+        if [ -f "$item.meta" ]; then
             continue
         fi
 

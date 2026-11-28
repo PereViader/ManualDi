@@ -8,6 +8,7 @@ rm "ManualDi.Async.Unity3d.Package/ManualDi.Async/ManualDi.Async.csproj"
 rm -rf "ManualDi.Async.Unity3d.Package/ManualDi.Async/bin"
 rm -rf "ManualDi.Async.Unity3d.Package/ManualDi.Async/obj"
 rm -rf "ManualDi.Async.Unity3d.Package/ManualDi.Async/Properties"
+rm -rf "ManualDi.Async.Unity3d.Package/ManualDi.Async/.idea"
 
 echo Build generator
 dotnet build ManualDi.Async --configuration Release

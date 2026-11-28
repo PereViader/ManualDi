@@ -8,6 +8,7 @@ rm "ManualDi.Sync.Unity3d.Package/ManualDi.Sync/ManualDi.Sync.csproj"
 rm -rf "ManualDi.Sync.Unity3d.Package/ManualDi.Sync/bin"
 rm -rf "ManualDi.Sync.Unity3d.Package/ManualDi.Sync/obj"
 rm -rf "ManualDi.Sync.Unity3d.Package/ManualDi.Sync/Properties"
+rm -rf "ManualDi.Sync.Unity3d.Package/ManualDi.Sync/.idea"
 
 echo Build generator
 dotnet build ManualDi.Sync --configuration Release

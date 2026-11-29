@@ -144,9 +144,16 @@ namespace ManualDi.Sync
 
             try
             {
-                foreach (var disposeAction in disposeActions)
+                if (disposeActions.Count > 0)
                 {
-                    diContainer.QueueDispose(disposeAction);
+                    var actions = disposeActions;
+                    diContainer.QueueDispose(new ActionDisposableWrapper(() =>
+                    {
+                        for (int i = actions.Count - 1; i >= 0; i--)
+                        {
+                            actions[i].Invoke();
+                        }
+                    }));
                 }
 
                 diContainer.Initialize();

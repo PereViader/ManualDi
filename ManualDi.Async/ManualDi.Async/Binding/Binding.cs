@@ -22,6 +22,7 @@ namespace ManualDi.Async
     {
         void ConstructorDependency<T>();
         void NullableConstructorDependency<T>();
+        void AllConstructorDependency<T>();
         void InjectionDependency<T>();
         void NullableInjectionDependency<T>();
     }

@@ -202,20 +202,7 @@ namespace ManualDi.Async
                 return;
             }
             
-            if (binding.WireState == WireState.Wiring)
-            {
-                ThrowHelper.ThrowCircularDependency(typeof(T), injectedBinding);
-            }
-            else if (binding.WireState == WireState.Unwired)
-            {
-                binding.WireState = WireState.Wiring;
-                var previousInjectedBinding = injectedBinding;
-                injectedBinding = binding;
-                binding.Dependencies?.Invoke(this);
-                injectedBinding = previousInjectedBinding;
-                binding.WireState = WireState.Wired;
-                bindings.Add(binding);
-            }
+            WireDependencyBinding<T>(binding);
         }
         
         public void NullableConstructorDependency<T>()
@@ -227,6 +214,29 @@ namespace ManualDi.Async
                 return;
             }
             
+            WireDependencyBinding<T>(binding);
+        }
+
+        public void AllConstructorDependency<T>()
+        {
+            if (bindingsByType.TryGetValue(typeof(T).TypeHandle.Value, out var node))
+            {
+                WireDependencyBinding<T>(node.Binding);
+
+                var current = node.Next;
+                while (current is not null)
+                {
+                    WireDependencyBinding<T>(current.Binding);
+                    current = current.Next;
+                }
+            }
+
+            parentDiContainer?.AllConstructorDependency<T>();
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void WireDependencyBinding<T>(Binding binding)
+        {
             if (binding.WireState == WireState.Wiring)
             {
                 ThrowHelper.ThrowCircularDependency(typeof(T), injectedBinding);

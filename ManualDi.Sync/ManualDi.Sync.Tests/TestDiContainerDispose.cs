@@ -1,6 +1,7 @@
-﻿using NSubstitute;
+using NSubstitute;
 using NUnit.Framework;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace ManualDi.Sync.Tests;
 
@@ -164,5 +165,32 @@ public class TestDiContainerDispose
         container.Dispose();
 
         disposeAction.DidNotReceive().Invoke(Arg.Any<object>(), Arg.Any<IDiContainer>());
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (DiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildContainerWithDisposeAction(Action disposeAction)
+    {
+        var bindings = new DiContainerBindings();
+        bindings.QueueDispose(disposeAction);
+        var container = bindings.Build();
+        return (container, new WeakReference<DiContainerBindings>(bindings));
+    }
+
+    [Test]
+    public void TestBuildDoesNotRetainDiContainerBindings()
+    {
+        var disposed = false;
+        var (container, bindingsRef) = BuildContainerWithDisposeAction(() => disposed = true);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(bindingsRef.TryGetTarget(out _), Is.False);
+
+        container.Dispose();
+
+        Assert.That(disposed, Is.True);
+        GC.KeepAlive(container);
     }
 }

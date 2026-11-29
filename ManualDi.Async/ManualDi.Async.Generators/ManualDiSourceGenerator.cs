@@ -687,7 +687,7 @@ namespace ManualDi.Async.Generators
                         break;
                     case EnumerableResolution enumRes:
                         sb.Append(tabs);
-                        var method = DetermineDependencyMethod(enumRes.IsCyclic, true);
+                        var method = !enumRes.IsCyclic ? "AllConstructorDependency" : "NullableInjectionDependency";
                         sb.Append($"    d.{method}<");
                         sb.Append(enumRes.TypeName);
                         sb.AppendLine(">();");

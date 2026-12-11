@@ -173,15 +173,7 @@ namespace ManualDi.Sync
 
         public void Dispose()
         {
-            if (diContainerDisposer.DisposedValue)
-            {
-                return;
-            }
-            
-            cancellationTokenSource.Cancel();
-            cancellationTokenSource.Dispose();
-            
-            diContainerDisposer.Dispose();
+            diContainerDisposer.Dispose(cancellationTokenSource);
         }
     }
 }

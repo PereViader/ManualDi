@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,13 +13,25 @@ namespace ManualDi.Async
     {
         public const string FailureDebugReportKey = "ManualDi.FailureDebugReport";
 
+        private static readonly Action<object?> CancelTokenSourceCallback = static state =>
+        {
+            try
+            {
+                ((CancellationTokenSource)state!).Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        };
+
         private readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         private readonly List<Binding> bindings;
         private readonly IDiContainer? parentDiContainer;
         private Binding? injectedBinding;
         private readonly CancellationTokenSource cancellationTokenSource;
+        private CancellationTokenRegistration cancellationTokenRegistration;
         private readonly List<object> disposables;
-        private bool disposedValue;
+        private int disposedValue;
         
         public CancellationToken CancellationToken => cancellationTokenSource.Token;
         public Binding? InjectedBinding => injectedBinding;
@@ -33,13 +46,22 @@ namespace ManualDi.Async
             // for multi-interface or chained bindings, but it is good enough as an initial List<Binding> capacity hint.
             bindings = new (bindingsByType.Count);
             this.disposables = disposables;
-            disposedValue = false;
+            disposedValue = 0;
             
             this.cancellationTokenSource = cancellationTokenSource;
             
             this.bindingsByType = bindingsByType;
             this.parentDiContainer = parentDiContainer;
-            SetupBindings();
+        }
+
+        internal void RegisterCancellationToken(CancellationToken externalCancellationToken)
+        {
+            if (externalCancellationToken.CanBeCanceled)
+            {
+                cancellationTokenRegistration = externalCancellationToken.Register(
+                    CancelTokenSourceCallback,
+                    cancellationTokenSource);
+            }
         }
         
         public string GetFailureDebugReport()
@@ -158,7 +180,7 @@ namespace ManualDi.Async
             injectedBinding = null;
         }
 
-        private void SetupBindings()
+        internal void SetupBindings()
         {
             foreach (var node in bindingsByType.Values)
             {
@@ -359,39 +381,107 @@ namespace ManualDi.Async
         
         public async ValueTask DisposeAsync()
         {
-            if (disposedValue)
+            // Claim disposal before cancelling so re-entrant DisposeAsync() calls return immediately.
+            if (Interlocked.Exchange(ref disposedValue, 1) != 0)
             {
                 return;
             }
-            
-            disposedValue = true;
 
-            cancellationTokenSource.Cancel();
-            cancellationTokenSource.Dispose();
-            
-            for (int i = disposables.Count - 1; i >= 0; i--)
+            Exception? firstException = null;
+            List<Exception>? exceptions = null;
+
+            // Unregister from the external CancellationToken before disposing cancellationTokenSource
+            // so concurrent cancellation cannot call Cancel() on a disposed CancellationTokenSource.
+            try
             {
-                var disposable = disposables[i];
-                switch (disposable)
-                {
-                    case IAsyncDisposable asyncDisposableDisposable:
-                        await asyncDisposableDisposable.DisposeAsync();
-                        break;
-                    case IDisposable disposableDisposable:
-                        disposableDisposable.Dispose();
-                        break;
-                    case Action disposableAction:
-                        disposableAction();
-                        break;
-                    case Func<ValueTask> disposableFuncAsync:
-                        await disposableFuncAsync.Invoke();
-                        break;
-                    default:
-                        throw new SwitchExpressionException(disposable);
-                }
+                cancellationTokenRegistration.Dispose();
+            }
+            catch (Exception ex)
+            {
+                RecordException(ex, ref firstException, ref exceptions);
             }
 
-            disposables.Clear();
+            try
+            {
+                cancellationTokenSource.Cancel();
+            }
+            catch (Exception ex)
+            {
+                RecordException(ex, ref firstException, ref exceptions);
+            }
+
+            try
+            {
+                cancellationTokenSource.Dispose();
+            }
+            catch (Exception ex)
+            {
+                RecordException(ex, ref firstException, ref exceptions);
+            }
+
+            try
+            {
+                for (int i = disposables.Count - 1; i >= 0; i--)
+                {
+                    var disposable = disposables[i];
+                    try
+                    {
+                        switch (disposable)
+                        {
+                            case IAsyncDisposable asyncDisposableDisposable:
+                                await asyncDisposableDisposable.DisposeAsync();
+                                break;
+                            case IDisposable disposableDisposable:
+                                disposableDisposable.Dispose();
+                                break;
+                            case Action disposableAction:
+                                disposableAction();
+                                break;
+                            case Func<ValueTask> disposableFuncAsync:
+                                await disposableFuncAsync.Invoke();
+                                break;
+                            default:
+                                throw new SwitchExpressionException(disposable);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        RecordException(ex, ref firstException, ref exceptions);
+                    }
+                }
+            }
+            finally
+            {
+                disposables.Clear();
+            }
+
+            ThrowIfExceptions(firstException, exceptions);
+        }
+
+        private static void RecordException(Exception ex, ref Exception? firstException, ref List<Exception>? exceptions)
+        {
+            if (firstException is null)
+            {
+                firstException = ex;
+            }
+            else
+            {
+                exceptions ??= new List<Exception>(2) { firstException };
+                exceptions.Add(ex);
+            }
+        }
+
+        private static void ThrowIfExceptions(Exception? firstException, List<Exception>? exceptions)
+        {
+            if (exceptions is not null)
+            {
+                throw new AggregateException(exceptions);
+            }
+
+            if (firstException is not null)
+            {
+                ExceptionDispatchInfo.Capture(firstException).Throw();
+            }
         }
     }
 }

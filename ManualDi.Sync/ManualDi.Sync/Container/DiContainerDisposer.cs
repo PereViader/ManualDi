@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
+using System.Threading;
 
 namespace ManualDi.Sync
 {
@@ -8,12 +10,12 @@ namespace ManualDi.Sync
     internal struct DiContainerDisposer
     {
         public readonly List<IDisposable> Disposables;
-        public bool DisposedValue;
+        public int DisposedValue;
 
         public DiContainerDisposer(int? disposablesCount = null)
         {
             Disposables = disposablesCount.HasValue ? new(disposablesCount.Value) : new();
-            DisposedValue = false;
+            DisposedValue = 0;
         }
     }
 
@@ -31,21 +33,81 @@ namespace ManualDi.Sync
             o.Disposables.Add(new ActionDisposableWrapper(disposableAction));
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Dispose(ref this DiContainerDisposer o)
+        public static void Dispose(ref this DiContainerDisposer o, CancellationTokenSource cancellationTokenSource)
         {
-            if (o.DisposedValue)
+            // Claim disposal before cancelling so re-entrant Dispose() calls from callbacks return immediately.
+            if (Interlocked.Exchange(ref o.DisposedValue, 1) != 0)
             {
                 return;
             }
-            o.DisposedValue = true;
-            
-            for (int i = o.Disposables.Count - 1; i >= 0; i--)
+
+            Exception? firstException = null;
+            List<Exception>? exceptions = null;
+
+            try
             {
-                o.Disposables[i].Dispose();
+                cancellationTokenSource.Cancel();
+            }
+            catch (Exception ex)
+            {
+                RecordException(ex, ref firstException, ref exceptions);
             }
 
-            o.Disposables.Clear();
+            try
+            {
+                cancellationTokenSource.Dispose();
+            }
+            catch (Exception ex)
+            {
+                RecordException(ex, ref firstException, ref exceptions);
+            }
+
+            try
+            {
+                for (int i = o.Disposables.Count - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        o.Disposables[i].Dispose();
+                    }
+                    catch (Exception ex)
+                    {
+                        RecordException(ex, ref firstException, ref exceptions);
+                    }
+                }
+            }
+            finally
+            {
+                o.Disposables.Clear();
+            }
+
+            ThrowIfExceptions(firstException, exceptions);
+        }
+
+        private static void RecordException(Exception ex, ref Exception? firstException, ref List<Exception>? exceptions)
+        {
+            if (firstException is null)
+            {
+                firstException = ex;
+            }
+            else
+            {
+                exceptions ??= new List<Exception>(2) { firstException };
+                exceptions.Add(ex);
+            }
+        }
+
+        private static void ThrowIfExceptions(Exception? firstException, List<Exception>? exceptions)
+        {
+            if (exceptions is not null)
+            {
+                throw new AggregateException(exceptions);
+            }
+
+            if (firstException is not null)
+            {
+                ExceptionDispatchInfo.Capture(firstException).Throw();
+            }
         }
     }
 }

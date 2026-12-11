@@ -1,7 +1,9 @@
 using NSubstitute;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace ManualDi.Sync.Tests;
 
@@ -192,5 +194,240 @@ public class TestDiContainerDispose
 
         Assert.That(disposed, Is.True);
         GC.KeepAlive(container);
+    }
+
+    [Test]
+    public void TestDisposeContinuesWhenSingleDisposableThrows()
+    {
+        var d1 = Substitute.For<IDisposable>();
+        var d2 = Substitute.For<IDisposable>();
+        var d3 = Substitute.For<IDisposable>();
+        var expectedException = new InvalidOperationException("d2 failed");
+        d2.When(x => x.Dispose()).Do(_ => throw expectedException);
+
+        var container = new DiContainerBindings().Build();
+        container.QueueDispose(d1);
+        container.QueueDispose(d2);
+        container.QueueDispose(d3);
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => container.Dispose());
+        Assert.That(thrown, Is.SameAs(expectedException));
+
+        Received.InOrder(() =>
+        {
+            d3.Dispose();
+            d2.Dispose();
+            d1.Dispose();
+        });
+
+        Assert.DoesNotThrow(() => container.Dispose());
+        d1.Received(1).Dispose();
+        d2.Received(1).Dispose();
+        d3.Received(1).Dispose();
+    }
+
+    [Test]
+    public void TestDisposeContinuesWhenMultipleDisposablesThrow()
+    {
+        var d1 = Substitute.For<IDisposable>();
+        var d2 = Substitute.For<IDisposable>();
+        var d3 = Substitute.For<IDisposable>();
+        var ex1 = new InvalidOperationException("d1 failed");
+        var ex3 = new InvalidOperationException("d3 failed");
+        d1.When(x => x.Dispose()).Do(_ => throw ex1);
+        d3.When(x => x.Dispose()).Do(_ => throw ex3);
+
+        var container = new DiContainerBindings().Build();
+        container.QueueDispose(d1);
+        container.QueueDispose(d2);
+        container.QueueDispose(d3);
+
+        var thrown = Assert.Throws<AggregateException>(() => container.Dispose())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(2));
+        Assert.That(thrown.InnerExceptions[0], Is.SameAs(ex3));
+        Assert.That(thrown.InnerExceptions[1], Is.SameAs(ex1));
+
+        Received.InOrder(() =>
+        {
+            d3.Dispose();
+            d2.Dispose();
+            d1.Dispose();
+        });
+
+        Assert.DoesNotThrow(() => container.Dispose());
+        d1.Received(1).Dispose();
+        d2.Received(1).Dispose();
+        d3.Received(1).Dispose();
+    }
+
+    [Test]
+    public void TestBindingsQueueDisposeContinuesWhenActionThrows()
+    {
+        var order = new List<string>();
+        var ex2 = new InvalidOperationException("action2 failed");
+
+        var container = new DiContainerBindings()
+            .Install(b =>
+            {
+                b.QueueDispose(() => order.Add("a1"));
+                b.QueueDispose(() =>
+                {
+                    order.Add("a2");
+                    throw ex2;
+                });
+                b.QueueDispose(() => order.Add("a3"));
+            })
+            .Build();
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => container.Dispose());
+        Assert.That(thrown, Is.SameAs(ex2));
+        Assert.That(order, Is.EqualTo(new[] { "a3", "a2", "a1" }));
+
+        Assert.DoesNotThrow(() => container.Dispose());
+        Assert.That(order, Has.Count.EqualTo(3));
+    }
+
+    [Test]
+    public void TestBindingsQueueDisposeAndContainerDisposablesAggregateInOrder()
+    {
+        var ex1 = new InvalidOperationException("a1 failed");
+        var ex2 = new InvalidOperationException("a2 failed");
+        var ex3 = new InvalidOperationException("d3 failed");
+        var d3 = Substitute.For<IDisposable>();
+        d3.When(x => x.Dispose()).Do(_ => throw ex3);
+
+        var container = new DiContainerBindings()
+            .Install(b =>
+            {
+                b.QueueDispose(() => throw ex1);
+                b.QueueDispose(() => throw ex2);
+            })
+            .Build();
+        container.QueueDispose(d3);
+
+        var thrown = Assert.Throws<AggregateException>(() => container.Dispose())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(3));
+        Assert.That(thrown.InnerExceptions[0], Is.SameAs(ex3));
+        Assert.That(thrown.InnerExceptions[1], Is.SameAs(ex2));
+        Assert.That(thrown.InnerExceptions[2], Is.SameAs(ex1));
+    }
+
+    [Test]
+    public void TestDisposeContinuesWhenCancellationTokenCancelThrows()
+    {
+        var cts = new CancellationTokenSource();
+        var disposable = Substitute.For<IDisposable>();
+        var cancelException = new InvalidOperationException("cancel failed");
+
+        var container = new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Build();
+        container.CancellationToken.Register(() => throw cancelException);
+        container.QueueDispose(disposable);
+
+        var thrown = Assert.Throws<AggregateException>(() => container.Dispose())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(1));
+        Assert.That(thrown.InnerExceptions[0], Is.SameAs(cancelException));
+        Assert.Throws<ObjectDisposedException>(() => _ = cts.Token);
+        disposable.Received(1).Dispose();
+    }
+
+    [Test]
+    public void TestDisposeWhenCtsCancelAndDisposableBothThrow()
+    {
+        var cts = new CancellationTokenSource();
+        var disposable = Substitute.For<IDisposable>();
+        var cancelException = new InvalidOperationException("cancel failed");
+        var disposeException = new InvalidOperationException("dispose failed");
+        disposable.When(x => x.Dispose()).Do(_ => throw disposeException);
+
+        var container = new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Build();
+        container.CancellationToken.Register(() => throw cancelException);
+        container.QueueDispose(disposable);
+
+        var thrown = Assert.Throws<AggregateException>(() => container.Dispose())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(2));
+        Assert.That(thrown.InnerExceptions[0], Is.TypeOf<AggregateException>());
+        Assert.That(((AggregateException)thrown.InnerExceptions[0]).InnerExceptions[0], Is.SameAs(cancelException));
+        Assert.That(thrown.InnerExceptions[1], Is.SameAs(disposeException));
+        Assert.Throws<ObjectDisposedException>(() => _ = cts.Token);
+    }
+
+    [Test]
+    public void TestDisposeReentrancyFromCancellationTokenCallback()
+    {
+        var disposable = Substitute.For<IDisposable>();
+        var callbackCount = 0;
+
+        var container = new DiContainerBindings().Build();
+        container.QueueDispose(disposable);
+        container.CancellationToken.Register(() =>
+        {
+            callbackCount++;
+            container.Dispose();
+        });
+
+        container.Dispose();
+
+        Assert.That(callbackCount, Is.EqualTo(1));
+        disposable.Received(1).Dispose();
+    }
+
+    [Test]
+    public void TestDisposeReentrancyFromDisposable()
+    {
+        var d1 = Substitute.For<IDisposable>();
+        var d2 = Substitute.For<IDisposable>();
+
+        var container = new DiContainerBindings().Build();
+        d2.When(x => x.Dispose()).Do(_ => container.Dispose());
+        container.QueueDispose(d1);
+        container.QueueDispose(d2);
+
+        container.Dispose();
+
+        d1.Received(1).Dispose();
+        d2.Received(1).Dispose();
+    }
+
+    [Test]
+    public void TestActionDisposableWrapperDoesNotReinvokeOnSecondDisposeAfterThrowing()
+    {
+        var wrapperType = typeof(DiContainer).Assembly.GetType("ManualDi.Sync.ActionDisposableWrapper", throwOnError: true)!;
+        var invokeCount = 0;
+        var expectedException = new InvalidOperationException("action failed");
+        Action failingAction = () =>
+        {
+            invokeCount++;
+            throw expectedException;
+        };
+
+        var wrapper = (IDisposable)Activator.CreateInstance(wrapperType, failingAction)!;
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => wrapper.Dispose());
+        Assert.That(thrown, Is.SameAs(expectedException));
+        Assert.That(invokeCount, Is.EqualTo(1));
+
+        Assert.DoesNotThrow(() => wrapper.Dispose());
+        Assert.That(invokeCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestDisposeContinuesWhenExternalCtsAlreadyDisposed()
+    {
+        var cts = new CancellationTokenSource();
+        var disposable = Substitute.For<IDisposable>();
+
+        var container = new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Build();
+        container.QueueDispose(disposable);
+
+        cts.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => container.Dispose());
+        disposable.Received(1).Dispose();
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 
 namespace ManualDi.Sync
 {
@@ -13,13 +14,9 @@ namespace ManualDi.Sync
 
         public void Dispose()
         {
-            if (action is null)
-            {
-                return;
-            }
-            
-            action.Invoke();
-            action = null;
+            // Clear the delegate before invoking so a throwing callback cannot run twice.
+            var action = Interlocked.Exchange(ref this.action, null);
+            action?.Invoke();
         }
     }
 }

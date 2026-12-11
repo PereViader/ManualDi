@@ -143,7 +143,8 @@ namespace ManualDi.Async.Generators
                     constructor = c;
                     break;
                 }
-                if (c.DeclaredAccessibility is Accessibility.Internal && constructor is null)
+                if (GeneratorHelpers.IsInternallyAccessible(c.DeclaredAccessibility) &&
+                    (constructor is null || c.DeclaredAccessibility > constructor.DeclaredAccessibility))
                 {
                     constructor = c;
                 }
@@ -321,12 +322,7 @@ namespace ManualDi.Async.Generators
 
         private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
-            var injectMethod = classSymbol
-                .GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false })
-                .OrderByDescending(x => x.DeclaredAccessibility)
-                .FirstOrDefault();
+            var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 
             if (injectMethod is null)
             {
@@ -344,32 +340,43 @@ namespace ManualDi.Async.Generators
 
         private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
         {
-            return classSymbol
-               .GetMembers()
-               .OfType<IMethodSymbol>()
-               .Any(x => x is
-               {
-                   Name: "Initialize",
-                   DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                   ReturnsVoid: true,
-                   IsStatic: false,
-                   Parameters.Length: 0
-               });
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is IMethodSymbol
+                    {
+                        Name: "Initialize",
+                        ReturnsVoid: true,
+                        IsStatic: false,
+                        Parameters.Length: 0
+                    } method &&
+                    GeneratorHelpers.IsInternallyAccessible(method.DeclaredAccessibility))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool HasInitializeAsyncMethod(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
-            return classSymbol
-               .GetMembers()
-               .OfType<IMethodSymbol>()
-               .Any(x => x is
-               {
-                   Name: "InitializeAsync",
-                   DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                   IsStatic: false,
-                   Parameters.Length: 1
-               } && SymbolEqualityComparer.Default.Equals(x.Parameters[0].Type, types.CancellationToken)
-                 && types.IsTask(x.ReturnType));
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is IMethodSymbol
+                    {
+                        Name: "InitializeAsync",
+                        IsStatic: false,
+                        Parameters.Length: 1
+                    } method &&
+                    GeneratorHelpers.IsInternallyAccessible(method.DeclaredAccessibility) &&
+                    SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken) &&
+                    types.IsTask(method.ReturnType))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types)

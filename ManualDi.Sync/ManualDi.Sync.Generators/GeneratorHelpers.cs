@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -11,6 +12,28 @@ namespace ManualDi.Sync.Generators
 {
     internal static class GeneratorHelpers
     {
+        // C# 11 SyntaxKind.FileKeyword (8449) is unavailable in Roslyn 4.3.0 used for Unity compatibility.
+        private const SyntaxKind FileKeyword = (SyntaxKind)8449;
+        private static readonly Func<INamedTypeSymbol, bool>? s_isFileLocal = CreateIsFileLocalAccessor();
+
+        private static Func<INamedTypeSymbol, bool>? CreateIsFileLocalAccessor()
+        {
+            // INamedTypeSymbol.IsFileLocal was added in Roslyn 4.4; cache an open delegate so Roslyn 4.3 compiles cleanly while newer hosts detect file-local types with no reflection overhead per symbol.
+            var property = typeof(INamedTypeSymbol).GetProperty("IsFileLocal", BindingFlags.Instance | BindingFlags.Public)
+                ?? typeof(ITypeSymbol).GetProperty("IsFileLocal", BindingFlags.Instance | BindingFlags.Public);
+            if (property?.GetGetMethod() is { } getMethod && property.PropertyType == typeof(bool))
+            {
+                return (Func<INamedTypeSymbol, bool>)Delegate.CreateDelegate(typeof(Func<INamedTypeSymbol, bool>), getMethod);
+            }
+
+            return null;
+        }
+
+        private static bool IsFileLocal(INamedTypeSymbol symbol)
+        {
+            return s_isFileLocal is not null && s_isFileLocal(symbol);
+        }
+
         public static bool IsValidClassSyntax(SyntaxNode node, CancellationToken ct)
         {
             if (node is not ClassDeclarationSyntax classDeclarationSyntax)
@@ -18,9 +41,12 @@ namespace ManualDi.Sync.Generators
                 return false;
             }
 
-            if (classDeclarationSyntax.Modifiers.Any(SyntaxKind.StaticKeyword))
+            foreach (var modifier in classDeclarationSyntax.Modifiers)
             {
-                return false;
+                if (modifier.IsKind(SyntaxKind.StaticKeyword) || modifier.IsKind(FileKeyword))
+                {
+                    return false;
+                }
             }
 
             return true;
@@ -257,7 +283,7 @@ namespace ManualDi.Sync.Generators
         {
             return accessibility switch
             {
-                Accessibility.Internal => "internal",
+                Accessibility.Internal or Accessibility.ProtectedOrInternal => "internal",
                 Accessibility.Protected => "protected",
                 Accessibility.Private => "private",
                 Accessibility.Public => "public",
@@ -265,14 +291,49 @@ namespace ManualDi.Sync.Generators
             };
         }
 
+        public static bool IsInternallyAccessible(Accessibility accessibility)
+        {
+            return accessibility is Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal;
+        }
+
+        public static IMethodSymbol? GetInjectMethod(INamedTypeSymbol classSymbol)
+        {
+            IMethodSymbol? injectMethod = null;
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is IMethodSymbol { Name: "Inject", IsStatic: false } method &&
+                    IsInternallyAccessible(method.DeclaredAccessibility) &&
+                    (injectMethod is null || method.DeclaredAccessibility > injectMethod.DeclaredAccessibility))
+                {
+                    injectMethod = method;
+                    if (injectMethod.DeclaredAccessibility == Accessibility.Public)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return injectMethod;
+        }
+
         public static Accessibility GetSymbolAccessibility(ISymbol symbol)
         {
-            var visibility = symbol.DeclaredAccessibility;
+            if (symbol is INamedTypeSymbol namedType && IsFileLocal(namedType))
+            {
+                return Accessibility.Private;
+            }
+
+            var visibility = NormalizeAccessibility(symbol.DeclaredAccessibility);
             var currentSymbol = symbol.ContainingType;
 
             while (currentSymbol is not null)
             {
-                var parentVisibility = currentSymbol.DeclaredAccessibility;
+                if (IsFileLocal(currentSymbol))
+                {
+                    return Accessibility.Private;
+                }
+
+                var parentVisibility = NormalizeAccessibility(currentSymbol.DeclaredAccessibility);
                 if (parentVisibility < visibility)
                 {
                     visibility = parentVisibility;
@@ -281,6 +342,14 @@ namespace ManualDi.Sync.Generators
             }
 
             return visibility;
+        }
+
+        private static Accessibility NormalizeAccessibility(Accessibility accessibility)
+        {
+            // Top-level static generated classes cannot expose protected internal members; emit internal instead.
+            return accessibility == Accessibility.ProtectedOrInternal
+                ? Accessibility.Internal
+                : accessibility;
         }
 
         public static bool HasAttribute(ISymbol symbol, INamedTypeSymbol? attributeSymbol)

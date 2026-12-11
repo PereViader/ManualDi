@@ -292,5 +292,244 @@ namespace ManualDi.Sync.Tests
             var sealedDispChildGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_SealedDisposableChild_Extensions"));
             Assert.That(sealedDispChildGenerated, Does.Not.Contain("SkipDisposable"));
         }
+
+        [Test]
+        public void TestGrandparentWithManualDiAttribute_SkipsUnmarkedMiddle()
+        {
+            var code = @"
+using ManualDi.Sync;
+
+namespace ManualDi.Sync.Tests
+{
+    [ManualDi]
+    public class GrandBase
+    {
+        public void Inject(int x) { }
+        public void Initialize() { }
+    }
+
+    public class UnmarkedMiddle : GrandBase
+    {
+    }
+
+    [ManualDi]
+    public class Child : UnmarkedMiddle
+    {
+    }
+
+    [ManualDi]
+    public sealed class SealedChild : UnmarkedMiddle
+    {
+    }
+}
+";
+            var (generatedCode, diagnostics) = GeneratorTestHelper.Generate(code);
+            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error || x.Severity == DiagnosticSeverity.Warning), Is.Empty);
+
+            var childGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_Child_Extensions"));
+            Assert.That(childGenerated, Does.Contain("global::ManualDi.Sync.ManualDi_ManualDi_Sync_Tests_GrandBase_Extensions.DefaultImpl<TDefaultImpl>(binding);"));
+            Assert.That(childGenerated, Does.Not.Contain("UnmarkedMiddle"));
+
+            var sealedChildGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_SealedChild_Extensions"));
+            Assert.That(sealedChildGenerated, Does.Contain("global::ManualDi.Sync.ManualDi_ManualDi_Sync_Tests_GrandBase_Extensions.DefaultImpl<global::ManualDi.Sync.Tests.SealedChild>(binding);"));
+            Assert.That(sealedChildGenerated, Does.Not.Contain("UnmarkedMiddle"));
+        }
+
+        [Test]
+        public void TestGrandparentWithGenericUnmarkedMiddle_NoDiagnostics()
+        {
+            var code = @"
+using ManualDi.Sync;
+
+namespace ManualDi.Sync.Tests
+{
+    public interface ISomething {}
+    public class Other : ISomething {}
+
+    [ManualDi]
+    public class Base<TKey, TValue> where TValue : ISomething
+    {
+        public void Inject(TKey key, TValue value) { }
+    }
+
+    public class Middle<U> : Base<string, U> where U : ISomething
+    {
+    }
+
+    [ManualDi]
+    public class ConcreteChild : Middle<Other>
+    {
+    }
+
+    [ManualDi]
+    public class GenericChild<T> : Middle<T> where T : ISomething
+    {
+    }
+}
+";
+            var (generatedCode, diagnostics) = GeneratorTestHelper.Generate(code);
+            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error || x.Severity == DiagnosticSeverity.Warning), Is.Empty);
+
+            var concreteGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_ConcreteChild_Extensions"));
+            Assert.That(concreteGenerated, Does.Contain("global::ManualDi.Sync.ManualDi_ManualDi_Sync_Tests_Base_TKey_TValue_Extensions.DefaultImpl<TDefaultImpl, string, global::ManualDi.Sync.Tests.Other>(binding);"));
+
+            var genericGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_GenericChild_T_Extensions"));
+            Assert.That(genericGenerated, Does.Contain("global::ManualDi.Sync.ManualDi_ManualDi_Sync_Tests_Base_TKey_TValue_Extensions.DefaultImpl<TDefaultImpl, string, T>(binding);"));
+        }
+
+        [Test]
+        public void TestGrandparentInDifferentAssembly_WithUnmarkedMiddle_NoDiagnostics()
+        {
+            var baseCode = @"
+using ManualDi.Sync;
+
+namespace AssemblyA
+{
+    public interface ISomething {}
+    public class Other : ISomething {}
+
+    [ManualDi]
+    public class Base<T> where T : ISomething
+    {
+        public void Inject(T dep) { }
+        public void Initialize() { }
+    }
+}
+";
+            var references = AppDomain.CurrentDomain
+                .GetAssemblies()
+                .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location) && !a.Location.Contains("ManualDi.Sync.Tests.dll"))
+                .Select(a => MetadataReference.CreateFromFile(a.Location))
+                .ToList();
+            references.Add(MetadataReference.CreateFromFile(typeof(IDiContainer).Assembly.Location));
+
+            var compA = CSharpCompilation.Create("AssemblyA",
+                [CSharpSyntaxTree.ParseText(baseCode)],
+                references,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            var driverA = CSharpGeneratorDriver.Create(new ManualDiSourceGenerator());
+            driverA.RunGeneratorsAndUpdateCompilation(compA, out var outputCompA, out _);
+
+            using var msA = new System.IO.MemoryStream();
+            Assert.That(outputCompA.Emit(msA).Success, Is.True);
+            msA.Position = 0;
+            var refA = MetadataReference.CreateFromStream(msA);
+
+            var middleCode = @"
+using AssemblyA;
+
+namespace AssemblyB
+{
+    public class Middle<T> : Base<T> where T : ISomething
+    {
+    }
+}
+";
+            var compB = CSharpCompilation.Create("AssemblyB",
+                [CSharpSyntaxTree.ParseText(middleCode)],
+                [.. references, refA],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            using var msB = new System.IO.MemoryStream();
+            Assert.That(compB.Emit(msB).Success, Is.True);
+            msB.Position = 0;
+            var refB = MetadataReference.CreateFromStream(msB);
+
+            var childCode = @"
+using AssemblyA;
+using AssemblyB;
+using ManualDi.Sync;
+
+namespace AssemblyC
+{
+    [ManualDi]
+    public class Child : Middle<Other>
+    {
+    }
+}
+";
+            var compC = CSharpCompilation.Create("AssemblyC",
+                [CSharpSyntaxTree.ParseText(childCode)],
+                [.. references, refA, refB],
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            var driverC = CSharpGeneratorDriver.Create(new ManualDiSourceGenerator());
+            driverC.RunGeneratorsAndUpdateCompilation(compC, out var outputCompC, out var genDiagnostics);
+
+            Assert.That(genDiagnostics, Is.Empty);
+            Assert.That(outputCompC.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error || x.Severity == DiagnosticSeverity.Warning), Is.Empty);
+
+            var generated = outputCompC.SyntaxTrees.Skip(1).Single().ToString();
+            Assert.That(generated, Does.Contain("global::ManualDi.Sync.ManualDi_AssemblyA_Base_T_Extensions.DefaultImpl<TDefaultImpl, global::AssemblyA.Other>(binding);"));
+        }
+
+        [Test]
+        public void TestProtectedInternalAttributedGrandparent_CallsGrandparentExtensions()
+        {
+            var code = @"
+using ManualDi.Sync;
+
+namespace ManualDi.Sync.Tests
+{
+    public class Outer
+    {
+        [ManualDi]
+        protected internal class ProtectedInternalBase
+        {
+            public void Inject(int x) { }
+        }
+
+        internal class UnmarkedMiddle : ProtectedInternalBase
+        {
+        }
+
+        [ManualDi]
+        internal class InternalChild : UnmarkedMiddle
+        {
+        }
+    }
+}
+";
+            var (generatedCode, diagnostics) = GeneratorTestHelper.Generate(code);
+            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error || x.Severity == DiagnosticSeverity.Warning), Is.Empty);
+
+            var childGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_Outer_InternalChild_Extensions"));
+            Assert.That(childGenerated, Does.Contain("global::ManualDi.Sync.ManualDi_ManualDi_Sync_Tests_Outer_ProtectedInternalBase_Extensions.DefaultImpl<TDefaultImpl>(binding);"));
+        }
+
+        [Test]
+        public void TestUnmarkedProtectedInternalMiddle_CallsPublicAttributedGrandparent()
+        {
+            var code = @"
+using ManualDi.Sync;
+
+namespace ManualDi.Sync.Tests
+{
+    [ManualDi]
+    public class PublicGrandBase
+    {
+        public void Inject(int x) { }
+    }
+
+    public class Outer
+    {
+        protected internal class UnmarkedMiddle : PublicGrandBase
+        {
+        }
+
+        [ManualDi]
+        internal class InternalChild : UnmarkedMiddle
+        {
+        }
+    }
+}
+";
+            var (generatedCode, diagnostics) = GeneratorTestHelper.Generate(code);
+            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error || x.Severity == DiagnosticSeverity.Warning), Is.Empty);
+
+            var childGenerated = generatedCode.Single(x => x.Contains("class ManualDi_ManualDi_Sync_Tests_Outer_InternalChild_Extensions"));
+            Assert.That(childGenerated, Does.Contain("global::ManualDi.Sync.ManualDi_ManualDi_Sync_Tests_PublicGrandBase_Extensions.DefaultImpl<TDefaultImpl>(binding);"));
+        }
     }
 }

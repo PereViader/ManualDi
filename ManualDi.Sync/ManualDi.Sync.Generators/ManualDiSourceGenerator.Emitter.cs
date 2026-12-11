@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -74,21 +76,22 @@ namespace ManualDi.Sync.Generators
             }
             else
             {
+                var defaultImplTypeParam = GetDefaultImplTypeParameterName(data.TypeParameters);
                 var defaultImplTypeParameters = data.TypeParameters is not null
-                    ? $"<TDefaultImpl, {data.TypeParameters}>"
-                    : "<TDefaultImpl>";
+                    ? $"<{defaultImplTypeParam}, {data.TypeParameters}>"
+                    : $"<{defaultImplTypeParam}>";
 
                 stringBuilder.Append($$"""
                             return DefaultImpl{{(data.TypeParameters is not null ? $"<{data.ClassName}, {data.TypeParameters}>" : "")}}(binding);
                         }
 
                         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                        {{data.ObsoleteText}}{{data.Accessibility}} static Binding<TDefaultImpl> DefaultImpl{{defaultImplTypeParameters}}(Binding<TDefaultImpl> binding) where TDefaultImpl : {{data.ClassName}}{{data.TypeParameterConstraints}}
+                        {{data.ObsoleteText}}{{data.Accessibility}} static Binding<{{defaultImplTypeParam}}> DefaultImpl{{defaultImplTypeParameters}}(Binding<{{defaultImplTypeParam}}> binding) where {{defaultImplTypeParam}} : {{data.ClassName}}{{data.TypeParameterConstraints}}
                         {
 
                 """);
 
-                AppendDefaultImplBody(stringBuilder, data);
+                AppendDefaultImplBody(stringBuilder, data, defaultImplTypeParam);
 
                 stringBuilder.AppendLine("""
                         }
@@ -103,13 +106,32 @@ namespace ManualDi.Sync.Generators
             context.AddSource($"{data.FileName}.g.cs", SourceText.From(stringBuilder.ToString(), Encoding.UTF8));
         }
 
-        private static void AppendDefaultImplBody(StringBuilder stringBuilder, ClassData data)
+        private static string GetDefaultImplTypeParameterName(string? typeParameters)
+        {
+            const string defaultName = "TDefaultImpl";
+            if (typeParameters is null)
+            {
+                return defaultName;
+            }
+
+            var existing = new HashSet<string>(typeParameters.Split(new[] { ", " }, StringSplitOptions.None));
+            var candidate = defaultName;
+            int suffix = 0;
+            while (existing.Contains(candidate))
+            {
+                candidate = $"{defaultName}_{suffix++}";
+            }
+
+            return candidate;
+        }
+
+        private static void AppendDefaultImplBody(StringBuilder stringBuilder, ClassData data, string defaultImplTypeParam = "TDefaultImpl")
         {
             if (data.BaseTypeCall is not null)
             {
                 var typeArguments = data.IsSealed
                     ? $"{data.ClassName}"
-                    : "TDefaultImpl";
+                    : defaultImplTypeParam;
 
                 if (!string.IsNullOrEmpty(data.BaseTypeCall.TypeArguments))
                 {

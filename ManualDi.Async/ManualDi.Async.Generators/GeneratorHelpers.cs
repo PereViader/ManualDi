@@ -72,32 +72,89 @@ namespace ManualDi.Async.Generators
             return sb.ToString();
         }
 
+        public static List<ITypeParameterSymbol> GetAllTypeParameters(INamedTypeSymbol symbol)
+        {
+            var chain = new List<INamedTypeSymbol>();
+            var current = symbol;
+            while (current is not null)
+            {
+                if (current.TypeParameters.Length > 0)
+                {
+                    chain.Add(current);
+                }
+                current = current.ContainingType;
+            }
+
+            var result = new List<ITypeParameterSymbol>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                foreach (var tp in chain[i].TypeParameters)
+                {
+                    result.Add(tp);
+                }
+            }
+
+            return result;
+        }
+
+        public static List<ITypeSymbol> GetAllTypeArguments(INamedTypeSymbol symbol)
+        {
+            var chain = new List<INamedTypeSymbol>();
+            var current = symbol;
+            while (current is not null)
+            {
+                if (current.TypeArguments.Length > 0)
+                {
+                    chain.Add(current);
+                }
+                current = current.ContainingType;
+            }
+
+            var result = new List<ITypeSymbol>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                foreach (var ta in chain[i].TypeArguments)
+                {
+                    result.Add(ta);
+                }
+            }
+
+            return result;
+        }
+
         public static string? GetTypeParameterConstraints(INamedTypeSymbol symbol)
         {
-            if (symbol.TypeParameters.Length == 0)
+            return GetTypeParameterConstraints(GetAllTypeParameters(symbol));
+        }
+
+        public static string? GetTypeParameterConstraints(IReadOnlyList<ITypeParameterSymbol> typeParameters)
+        {
+            if (typeParameters.Count == 0)
             {
                 return null;
             }
 
             var sb = new StringBuilder();
-            foreach (var typeParameter in symbol.TypeParameters)
+            foreach (var typeParameter in typeParameters)
             {
                 var constraints = new List<string>();
                 if (typeParameter.HasReferenceTypeConstraint)
                 {
-                    constraints.Add("class");
+                    constraints.Add(typeParameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated
+                        ? "class?"
+                        : "class");
                 }
-                if (typeParameter.HasValueTypeConstraint)
+                if (typeParameter.HasUnmanagedTypeConstraint)
+                {
+                    constraints.Add("unmanaged");
+                }
+                else if (typeParameter.HasValueTypeConstraint)
                 {
                     constraints.Add("struct");
                 }
                 if (typeParameter.HasNotNullConstraint)
                 {
                     constraints.Add("notnull");
-                }
-                if (typeParameter.HasUnmanagedTypeConstraint)
-                {
-                    constraints.Add("unmanaged");
                 }
 
                 foreach (var constraintType in typeParameter.ConstraintTypes)
@@ -192,7 +249,7 @@ namespace ManualDi.Async.Generators
             while (currentSymbol is not null)
             {
                 var parentVisibility = currentSymbol.DeclaredAccessibility;
-                if (parentVisibility < symbol.DeclaredAccessibility)
+                if (parentVisibility < visibility)
                 {
                     visibility = parentVisibility;
                 }

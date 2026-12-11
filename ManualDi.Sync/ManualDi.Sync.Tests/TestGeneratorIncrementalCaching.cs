@@ -431,4 +431,155 @@ public class TestGeneratorIncrementalCaching
         Assert.That(gen2, Does.Contain("Dep = c.Resolve<global::TestNs.Dep>()"));
         Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
     }
+
+    [Test]
+    public void ManualDiSourceGenerator_OverrideVsNew_Regenerates()
+    {
+        const string withOverride = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Base
+                {
+                    public virtual void Inject() { }
+                    public virtual void Initialize() { }
+                }
+
+                [ManualDi]
+                public class Derived : Base
+                {
+                    public override void Inject() { }
+                    public override void Initialize() { }
+                }
+            }
+            """;
+
+        const string withNew = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Base
+                {
+                    public virtual void Inject() { }
+                    public virtual void Initialize() { }
+                }
+
+                [ManualDi]
+                public class Derived : Base
+                {
+                    public new void Inject() { }
+                    public new void Initialize() { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), withOverride, withNew);
+
+        Assert.That(gen1, Does.Contain("class ManualDi_TestNs_Derived_Extensions"));
+        Assert.That(gen1.Split("to.Inject(").Length - 1, Is.EqualTo(1));
+        Assert.That(gen1.Split(").Initialize()").Length - 1, Is.EqualTo(1));
+        Assert.That(gen2.Split("to.Inject(").Length - 1, Is.EqualTo(2));
+        Assert.That(gen2.Split(").Initialize()").Length - 1, Is.EqualTo(2));
+        Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_VirtualOverride_UnrelatedEdit_RemainsCached()
+    {
+        const string initial = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Base
+                {
+                    public virtual void Inject() { }
+                    public virtual void Initialize() { }
+                }
+
+                [ManualDi]
+                public class Derived : Base
+                {
+                    public override void Inject() { }
+                    public override void Initialize() { }
+                    public int Compute() => 1;
+                }
+            }
+            """;
+
+        const string updated = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Base
+                {
+                    public virtual void Inject() { }
+                    public virtual void Initialize() { }
+                }
+
+                [ManualDi]
+                public class Derived : Base
+                {
+                    public override void Inject() { }
+                    public override void Initialize() { }
+                    public int Compute() => 2;
+                }
+            }
+            """;
+
+        var (_, _, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated);
+
+        var reasons = GetOutputReasons(runResult);
+        Assert.That(reasons, Is.Not.Empty);
+        Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_OverrideVsNew_Regenerates()
+    {
+        const string withOverride = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDiInjectable]
+                public class Base
+                {
+                    public virtual void Inject() { }
+                }
+
+                [ManualDiInjectable]
+                public class Derived : Base
+                {
+                    public override void Inject() { }
+                }
+            }
+            """;
+
+        const string withNew = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDiInjectable]
+                public class Base
+                {
+                    public virtual void Inject() { }
+                }
+
+                [ManualDiInjectable]
+                public class Derived : Base
+                {
+                    public new void Inject() { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiInjectableSourceGenerator(), withOverride, withNew);
+
+        Assert.That(gen1.Split("target.Inject(").Length - 1, Is.EqualTo(1));
+        Assert.That(gen2.Split("target.Inject(").Length - 1, Is.EqualTo(2));
+        Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
 }

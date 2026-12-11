@@ -51,11 +51,12 @@ namespace ManualDi.Async.Generators
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
-            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
-            var hasInitializeMethod = HasInitializeMethod(symbol);
-            var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes);
-            var isDisposable = wellKnownTypes.IsDisposable(symbol);
             var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
+            var hasBaseCall = baseTypeCall is not null;
+            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, hasBaseCall);
+            var hasInitializeMethod = HasInitializeMethod(symbol, wellKnownTypes, hasBaseCall);
+            var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes, hasBaseCall);
+            var isDisposable = wellKnownTypes.IsDisposable(symbol);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
             var baseTypesAndInterfaces = new List<string>();
@@ -319,14 +320,16 @@ namespace ManualDi.Async.Generators
             return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            bool hasBaseCall)
         {
-            var injectMethod = classSymbol
-                .GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false })
-                .OrderByDescending(x => x.DeclaredAccessibility)
-                .FirstOrDefault();
+            var injectMethod = GeneratorHelpers.SelectInjectMethod(
+                classSymbol,
+                types.ManualDiAttribute,
+                walkThroughUnmarkedBases: false,
+                hasBaseCall);
 
             if (injectMethod is null)
             {
@@ -342,34 +345,56 @@ namespace ManualDi.Async.Generators
             return parameters;
         }
 
-        private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
+        private static bool HasInitializeMethod(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            bool hasBaseCall)
         {
-            return classSymbol
-               .GetMembers()
-               .OfType<IMethodSymbol>()
-               .Any(x => x is
-               {
-                   Name: "Initialize",
-                   DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                   ReturnsVoid: true,
-                   IsStatic: false,
-                   Parameters.Length: 0
-               });
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeMethodCandidate(method))
+                {
+                    continue;
+                }
+
+                return !(hasBaseCall &&
+                         method.IsOverride &&
+                         GeneratorHelpers.IsSingleMethodOverrideInvokedByAncestor(classSymbol, method, types.ManualDiAttribute));
+            }
+
+            return false;
         }
 
-        private static bool HasInitializeAsyncMethod(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static bool HasInitializeAsyncMethod(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            bool hasBaseCall)
         {
-            return classSymbol
-               .GetMembers()
-               .OfType<IMethodSymbol>()
-               .Any(x => x is
-               {
-                   Name: "InitializeAsync",
-                   DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                   IsStatic: false,
-                   Parameters.Length: 1
-               } && SymbolEqualityComparer.Default.Equals(x.Parameters[0].Type, types.CancellationToken)
-                 && types.IsTask(x.ReturnType));
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is not IMethodSymbol method || !IsInitializeAsyncMethodCandidate(method, types))
+                {
+                    continue;
+                }
+
+                return !(hasBaseCall &&
+                         method.IsOverride &&
+                         GeneratorHelpers.IsSingleMethodOverrideInvokedByAncestor(classSymbol, method, types.ManualDiAttribute, types.Task));
+            }
+
+            return false;
+        }
+
+        private static bool IsInitializeAsyncMethodCandidate(IMethodSymbol method, WellKnownTypes types)
+        {
+            return method is
+            {
+                Name: "InitializeAsync",
+                DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
+                IsStatic: false,
+                Parameters.Length: 1
+            } && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
+              && types.IsTask(method.ReturnType);
         }
 
         private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types)

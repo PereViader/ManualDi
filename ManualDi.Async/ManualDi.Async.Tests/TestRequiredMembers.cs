@@ -33,6 +33,12 @@ public class TestRequiredMembers
     }
 
     [ManualDi]
+    public class RequiredCollectionConsumer
+    {
+        public required IReadOnlyList<IDep> CollectionProp { get; init; }
+    }
+
+    [ManualDi]
     public class OrderedDep
     {
         public bool IsInitialized { get; private set; }
@@ -97,6 +103,25 @@ public class TestRequiredMembers
         Assert.That(service.CollectionProp, Has.Count.EqualTo(3));
         Assert.That(service.Container, Is.SameAs(container));
         Assert.That(service.CancellationToken, Is.EqualTo(container.CancellationToken));
+    }
+
+    [Test]
+    public async Task Runtime_RequiredCollection_ResolvesAllWhenBoundBeforeDependencies()
+    {
+        await using var container = await new DiContainerBindings()
+            .Install(b =>
+            {
+                b.Bind<RequiredCollectionConsumer>().Default().FromConstructor();
+                b.Bind<IDep, DepA>().Default().FromConstructor();
+                b.Bind<IDep, DepB>().Default().FromConstructor();
+            })
+            .Build(CancellationToken.None);
+
+        var consumer = container.Resolve<RequiredCollectionConsumer>();
+        Assert.That(consumer.CollectionProp, Has.Count.EqualTo(2));
+        Assert.That(consumer.CollectionProp, Has.None.Null);
+        Assert.That(consumer.CollectionProp[0], Is.TypeOf<DepA>());
+        Assert.That(consumer.CollectionProp[1], Is.TypeOf<DepB>());
     }
 
     [Test]

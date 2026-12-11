@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -69,6 +70,114 @@ public class TestAllConstructorDependency
         public Foo2DependingOnNullableConsumer(NullableFooConsumer consumer)
         {
             Consumer = consumer;
+        }
+    }
+
+    [ManualDi]
+    public class CyclicFooConsumer
+    {
+        public IReadOnlyList<IFoo> Foos { get; private set; } = [];
+
+        public void Inject([CyclicDependency] IReadOnlyList<IFoo> foos)
+        {
+            Foos = foos;
+        }
+    }
+
+    [ManualDi]
+    public class FooDependingOnCyclicConsumer : IFoo
+    {
+        public CyclicFooConsumer Consumer { get; }
+
+        public FooDependingOnCyclicConsumer(CyclicFooConsumer consumer)
+        {
+            Consumer = consumer;
+        }
+    }
+
+    [ManualDi]
+    public class NullableFoosConsumer
+    {
+        public IReadOnlyList<IFoo> Foos { get; }
+        public IReadOnlyList<IFoo>? NullableFoos { get; }
+
+        public NullableFoosConsumer(IReadOnlyList<IFoo> foos, IReadOnlyList<IFoo>? nullableFoos)
+        {
+            Foos = foos;
+            NullableFoos = nullableFoos;
+        }
+    }
+
+    public sealed class LifecycleLog
+    {
+        public List<string> Events { get; } = [];
+    }
+
+    public interface IAsyncFoo : IAsyncDisposable
+    {
+        bool IsInitialized { get; }
+    }
+
+    [ManualDi]
+    public class AsyncFoo1(LifecycleLog log) : IAsyncFoo
+    {
+        public bool IsInitialized { get; private set; }
+
+        public async Task InitializeAsync(CancellationToken ct)
+        {
+            log.Events.Add("Foo1.InitStart");
+            await Task.Yield();
+            IsInitialized = true;
+            log.Events.Add("Foo1.InitEnd");
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            log.Events.Add("Foo1.DisposeStart");
+            await Task.Yield();
+            log.Events.Add("Foo1.DisposeEnd");
+        }
+    }
+
+    [ManualDi]
+    public class AsyncFoo2(LifecycleLog log) : IAsyncFoo
+    {
+        public bool IsInitialized { get; private set; }
+
+        public async Task InitializeAsync(CancellationToken ct)
+        {
+            log.Events.Add("Foo2.InitStart");
+            await Task.Yield();
+            IsInitialized = true;
+            log.Events.Add("Foo2.InitEnd");
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            log.Events.Add("Foo2.DisposeStart");
+            await Task.Yield();
+            log.Events.Add("Foo2.DisposeEnd");
+        }
+    }
+
+    [ManualDi]
+    public class AsyncFooConsumer(IReadOnlyList<IAsyncFoo> foos, LifecycleLog log) : IAsyncDisposable
+    {
+        public bool AllFoosInitializedBeforeConsumerInit { get; private set; }
+
+        public async Task InitializeAsync(CancellationToken ct)
+        {
+            AllFoosInitializedBeforeConsumerInit = foos.All(f => f.IsInitialized);
+            log.Events.Add("Consumer.InitStart");
+            await Task.Yield();
+            log.Events.Add("Consumer.InitEnd");
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            log.Events.Add("Consumer.DisposeStart");
+            await Task.Yield();
+            log.Events.Add("Consumer.DisposeEnd");
         }
     }
 
@@ -193,5 +302,120 @@ public class TestAllConstructorDependency
         dependencies.Invoke(dependencyResolver);
 
         dependencyResolver.Received(1).AllConstructorDependency<IFoo>();
+    }
+
+    [Test]
+    public void TestCyclicEnumerableInjectEmitsNullableInjectionDependency()
+    {
+        var dependencies = new DiContainerBindings()
+            .Install(b =>
+            {
+                b.Bind<CyclicFooConsumer>().Default().FromConstructor();
+            })
+            .GatherDependencies();
+
+        var dependencyResolver = Substitute.For<IDependencyResolver>();
+        dependencies.Invoke(dependencyResolver);
+
+        dependencyResolver.Received(1).NullableInjectionDependency<IFoo>();
+        dependencyResolver.DidNotReceive().AllConstructorDependency<IFoo>();
+    }
+
+    [Test]
+    public async Task TestCyclicEnumerableInjectBreaksCycleAndResolvesAllInstances()
+    {
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<CyclicFooConsumer>().Default().FromConstructor();
+            b.Bind<IFoo, Foo1>().Default().FromConstructor();
+            b.Bind<IFoo, FooDependingOnCyclicConsumer>().Default().FromConstructor();
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<CyclicFooConsumer>();
+
+        Assert.That(consumer.Foos, Has.Count.EqualTo(2));
+        Assert.That(consumer.Foos[0], Is.InstanceOf<Foo1>());
+        Assert.That(consumer.Foos[1], Is.InstanceOf<FooDependingOnCyclicConsumer>());
+        Assert.That(((FooDependingOnCyclicConsumer)consumer.Foos[1]).Consumer, Is.SameAs(consumer));
+    }
+
+    [Test]
+    public async Task TestCyclicEnumerableInjectWithZeroRegistrationsResolvesEmpty()
+    {
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<CyclicFooConsumer>().Default().FromConstructor();
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<CyclicFooConsumer>();
+
+        Assert.That(consumer.Foos, Is.Empty);
+    }
+
+    [Test]
+    public async Task TestAsyncLifecycleOrderingInitializeAsyncBeforeAndDisposeAsyncAfter()
+    {
+        var log = new LifecycleLog();
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<LifecycleLog>().FromInstance(log);
+            // Consumer registered BEFORE the async IFoo implementations
+            b.Bind<AsyncFooConsumer>().Default().FromConstructor();
+            b.Bind<IAsyncFoo, AsyncFoo1>().Default().FromConstructor();
+            b.Bind<IAsyncFoo, AsyncFoo2>().Default().FromConstructor();
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<AsyncFooConsumer>();
+        Assert.That(consumer.AllFoosInitializedBeforeConsumerInit, Is.True);
+
+        await container.DisposeAsync();
+
+        Assert.That(log.Events, Is.EqualTo(new[]
+        {
+            "Foo1.InitStart",
+            "Foo1.InitEnd",
+            "Foo2.InitStart",
+            "Foo2.InitEnd",
+            "Consumer.InitStart",
+            "Consumer.InitEnd",
+            "Consumer.DisposeStart",
+            "Consumer.DisposeEnd",
+            "Foo2.DisposeStart",
+            "Foo2.DisposeEnd",
+            "Foo1.DisposeStart",
+            "Foo1.DisposeEnd",
+        }));
+    }
+
+    [Test]
+    public async Task TestZeroRegistrationsResolvesEmptyAndNull()
+    {
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NullableFoosConsumer>().Default().FromConstructor();
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<NullableFoosConsumer>();
+
+        Assert.That(consumer.Foos, Is.Empty);
+        Assert.That(consumer.NullableFoos, Is.Null);
+    }
+
+    [Test]
+    public async Task TestSubContainerZeroRegistrationsInChildAndParentResolvesEmptyAndNull()
+    {
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<NullableFoosConsumer>(sub =>
+            {
+                sub.Bind<NullableFoosConsumer>().Default().FromConstructor();
+            });
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<NullableFoosConsumer>();
+
+        Assert.That(consumer.Foos, Is.Empty);
+        Assert.That(consumer.NullableFoos, Is.Null);
     }
 }

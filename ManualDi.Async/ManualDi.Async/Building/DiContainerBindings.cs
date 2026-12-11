@@ -194,15 +194,11 @@ namespace ManualDi.Async
                         disposables,
                         cts);
 
-                    if (ct.CanBeCanceled)
-                    {
-                        var registration = ct.Register(() => cts.Cancel());
-                        subContainer.QueueDispose(registration);
-                    }
-
+                    c.QueueAsyncDispose(subContainer);
+                    subContainer.RegisterCancellationToken(ct);
+                    subContainer.SetupBindings();
                     await subContainer.InitializeCreate();
 
-                    c.QueueAsyncDispose(subContainer);
                     return subContainer.Resolve<TConcrete>();
                 })
                 .InjectAsync(async (_, _, _) => await subContainer.InitializeInject())
@@ -258,14 +254,10 @@ namespace ManualDi.Async
                 disposables,
                 cts);
 
-            if (ct.CanBeCanceled)
-            {
-                var registration = ct.Register(() => cts.Cancel());
-                diContainer.QueueDispose(registration);
-            }
-
             try
             {
+                diContainer.RegisterCancellationToken(ct);
+                diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
                 await diContainer.InitializeInject();
                 await diContainer.InitializeInitialize();
@@ -311,9 +303,11 @@ namespace ManualDi.Async
             }
             catch (Exception buildException)
             {
-                if (failureDebugReportEnabled)
+                if (failureDebugReportEnabled &&
+                    !buildException.Data.IsReadOnly &&
+                    !buildException.Data.Contains(DiContainer.FailureDebugReportKey))
                 {
-                    buildException.Data.Add(DiContainer.FailureDebugReportKey, diContainer.GetFailureDebugReport());
+                    buildException.Data[DiContainer.FailureDebugReportKey] = diContainer.GetFailureDebugReport();
                 }
                 
                 try

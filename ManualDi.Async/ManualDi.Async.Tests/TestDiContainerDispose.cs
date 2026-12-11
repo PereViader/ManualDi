@@ -1,6 +1,7 @@
 ﻿using NSubstitute;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -253,5 +254,192 @@ public class TestDiContainerDispose
 
         _ = disposable.Received(1).DisposeAsync();
         disposable.DidNotReceive().Dispose();
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncContinuesWhenSingleDisposableThrows()
+    {
+        var order = new List<string>();
+        var expectedException = new InvalidOperationException("async dispose failed");
+
+        var container = await new DiContainerBindings().Build(CancellationToken.None);
+        container.QueueDispose(() => order.Add("d1"));
+        container.QueueAsyncDispose(async () =>
+        {
+            await Task.Yield();
+            order.Add("d2");
+            throw expectedException;
+        });
+        container.QueueDispose(() => order.Add("d3"));
+
+        var thrown = Assert.ThrowsAsync<InvalidOperationException>(async () => await container.DisposeAsync());
+        Assert.That(thrown, Is.SameAs(expectedException));
+        Assert.That(order, Is.EqualTo(new[] { "d3", "d2", "d1" }));
+
+        Assert.DoesNotThrowAsync(async () => await container.DisposeAsync());
+        Assert.That(order, Has.Count.EqualTo(3));
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncContinuesWhenMultipleDisposablesThrow()
+    {
+        var order = new List<string>();
+        var ex1 = new InvalidOperationException("d1 failed");
+        var ex3 = new InvalidOperationException("d3 failed");
+        var ex4 = new InvalidOperationException("d4 failed");
+
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+        asyncDisposable.DisposeAsync().Returns(_ =>
+        {
+            order.Add("d1");
+            return new ValueTask(Task.FromException(ex1));
+        });
+
+        var disposable = Substitute.For<IDisposable>();
+        disposable.When(x => x.Dispose()).Do(_ =>
+        {
+            order.Add("d3");
+            throw ex3;
+        });
+
+        var container = await new DiContainerBindings().Build(CancellationToken.None);
+        container.QueueAsyncDispose(asyncDisposable);
+        container.QueueDispose(() => order.Add("d2"));
+        container.QueueDispose(disposable);
+        container.QueueAsyncDispose(async () =>
+        {
+            await Task.Yield();
+            order.Add("d4");
+            throw ex4;
+        });
+
+        var thrown = Assert.ThrowsAsync<AggregateException>(async () => await container.DisposeAsync())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(3));
+        Assert.That(thrown.InnerExceptions[0], Is.SameAs(ex4));
+        Assert.That(thrown.InnerExceptions[1], Is.SameAs(ex3));
+        Assert.That(thrown.InnerExceptions[2], Is.SameAs(ex1));
+        Assert.That(order, Is.EqualTo(new[] { "d4", "d3", "d2", "d1" }));
+
+        Assert.DoesNotThrowAsync(async () => await container.DisposeAsync());
+        Assert.That(order, Has.Count.EqualTo(4));
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncContinuesWhenCancellationTokenCancelThrows()
+    {
+        var cts = new CancellationTokenSource();
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+        var cancelException = new InvalidOperationException("cancel failed");
+
+        var container = await new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Build(CancellationToken.None);
+        container.CancellationToken.Register(() => throw cancelException);
+        container.QueueAsyncDispose(asyncDisposable);
+
+        var thrown = Assert.ThrowsAsync<AggregateException>(async () => await container.DisposeAsync())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(1));
+        Assert.That(thrown.InnerExceptions[0], Is.SameAs(cancelException));
+        Assert.Throws<ObjectDisposedException>(() => _ = cts.Token);
+        _ = asyncDisposable.Received(1).DisposeAsync();
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncWhenCtsCancelAndDisposableBothThrow()
+    {
+        var cts = new CancellationTokenSource();
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+        var cancelException = new InvalidOperationException("cancel failed");
+        var disposeException = new InvalidOperationException("dispose failed");
+        asyncDisposable.DisposeAsync().Returns<ValueTask>(_ => throw disposeException);
+
+        var container = await new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Build(CancellationToken.None);
+        container.CancellationToken.Register(() => throw cancelException);
+        container.QueueAsyncDispose(asyncDisposable);
+
+        var thrown = Assert.ThrowsAsync<AggregateException>(async () => await container.DisposeAsync())!;
+        Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(2));
+        Assert.That(thrown.InnerExceptions[0], Is.TypeOf<AggregateException>());
+        Assert.That(((AggregateException)thrown.InnerExceptions[0]).InnerExceptions[0], Is.SameAs(cancelException));
+        Assert.That(thrown.InnerExceptions[1], Is.SameAs(disposeException));
+        Assert.Throws<ObjectDisposedException>(() => _ = cts.Token);
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncReentrancyFromCancellationTokenCallback()
+    {
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+        var callbackCount = 0;
+
+        var container = await new DiContainerBindings().Build(CancellationToken.None);
+        container.QueueAsyncDispose(asyncDisposable);
+        container.CancellationToken.Register(() =>
+        {
+            callbackCount++;
+            container.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        });
+
+        await container.DisposeAsync();
+
+        Assert.That(callbackCount, Is.EqualTo(1));
+        _ = asyncDisposable.Received(1).DisposeAsync();
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncReentrancyFromDisposable()
+    {
+        var d1 = Substitute.For<IAsyncDisposable>();
+        var d2 = Substitute.For<IAsyncDisposable>();
+
+        var container = await new DiContainerBindings().Build(CancellationToken.None);
+        d2.DisposeAsync().Returns(_ => container.DisposeAsync());
+        container.QueueAsyncDispose(d1);
+        container.QueueAsyncDispose(d2);
+
+        await container.DisposeAsync();
+
+        _ = d1.Received(1).DisposeAsync();
+        _ = d2.Received(1).DisposeAsync();
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncContinuesWhenExternalCtsAlreadyDisposed()
+    {
+        var cts = new CancellationTokenSource();
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+
+        var container = await new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Build(CancellationToken.None);
+        container.QueueAsyncDispose(asyncDisposable);
+
+        cts.Dispose();
+
+        Assert.ThrowsAsync<ObjectDisposedException>(async () => await container.DisposeAsync());
+        _ = asyncDisposable.Received(1).DisposeAsync();
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncThrowingFuncDoesNotReinvokeOnSecondDispose()
+    {
+        var invokeCount = 0;
+        var expectedException = new InvalidOperationException("func failed");
+
+        var container = await new DiContainerBindings().Build(CancellationToken.None);
+        container.QueueAsyncDispose(async () =>
+        {
+            await Task.Yield();
+            invokeCount++;
+            throw expectedException;
+        });
+
+        var thrown = Assert.ThrowsAsync<InvalidOperationException>(async () => await container.DisposeAsync());
+        Assert.That(thrown, Is.SameAs(expectedException));
+        Assert.That(invokeCount, Is.EqualTo(1));
+
+        Assert.DoesNotThrowAsync(async () => await container.DisposeAsync());
+        Assert.That(invokeCount, Is.EqualTo(1));
     }
 }

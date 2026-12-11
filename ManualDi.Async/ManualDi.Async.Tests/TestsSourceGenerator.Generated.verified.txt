@@ -1055,8 +1055,8 @@ namespace ManualDi.Async
                         c.ResolveKeyedNullable<object, global::SomeNamespace.Subnamespace.TestKeyB>());
                 })
                 .DependsOn(static d => {
-                    d.ConstructorDependency<object>();
-                    d.NullableConstructorDependency<object>();
+                    d.ConstructorDependency<global::ManualDi.Async.Keyed<object, global::SomeNamespace.Subnamespace.TestKeyA>>();
+                    d.NullableConstructorDependency<global::ManualDi.Async.Keyed<object, global::SomeNamespace.Subnamespace.TestKeyB>>();
                 });
         }
     }

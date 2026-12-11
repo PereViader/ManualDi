@@ -101,15 +101,9 @@ namespace ManualDi.Async
         public static Binding<TConcrete> BindKeyed<TConcrete, TKey>(this DiContainerBindings diContainerBindings)
             where TKey : struct
         {
-            var concreteBinding = diContainerBindings.Bind<TConcrete>();
-
-            var keyedBinding = new Binding<TConcrete>();
-            keyedBinding.TryToDispose = false;
-            keyedBinding.FromDelegate = (FromDelegate)(static c => c.Resolve<TConcrete>());
-
-            diContainerBindings.AddBinding(keyedBinding, typeof(Keyed<TConcrete, TKey>));
-
-            return concreteBinding;
+            var binding = diContainerBindings.Bind<TConcrete>();
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TConcrete, TKey>));
+            return binding;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -117,15 +111,9 @@ namespace ManualDi.Async
             where TConcrete : TApparent
             where TKey : struct
         {
-            var concreteBinding = diContainerBindings.BindAll<TApparent, TConcrete>();
-
-            var keyedBinding = new Binding<TConcrete>();
-            keyedBinding.TryToDispose = false;
-            keyedBinding.FromDelegate = (FromDelegate)(static c => c.Resolve<TConcrete>());
-
-            diContainerBindings.AddBinding(keyedBinding, typeof(Keyed<TApparent, TKey>));
-
-            return concreteBinding;
+            var binding = diContainerBindings.BindAll<TApparent, TConcrete>();
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent, TKey>));
+            return binding;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

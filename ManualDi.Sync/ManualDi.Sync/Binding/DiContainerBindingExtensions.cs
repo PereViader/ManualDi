@@ -261,20 +261,10 @@ namespace ManualDi.Sync
         )
         {
             var binding = bindings.Bind<TApparent>();
-            
-            FromDelegate fromDelegate = c =>
-            {
-                IDiContainer subContainer = new DiContainerBindings()
-                    .WithParentBindings(bindings)
-                    .Install(installDelegate)
-                    .Build();
-                
-                binding.Dispose((_, _) => subContainer.Dispose());
-                return subContainer.Resolve<TApparent>();
-            };
-            
-            binding.FromDelegate = fromDelegate;
-            return binding;
+            return new DiContainerBindings()
+                .WithParentBindings(bindings)
+                .Install(installDelegate)
+                .BindAsSubContainer(binding, withParent: true);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -284,19 +274,9 @@ namespace ManualDi.Sync
         )
         {
             var binding = bindings.Bind<TApparent>();
-            
-            FromDelegate fromDelegate = c =>
-            {
-                IDiContainer subContainer = new DiContainerBindings()
-                    .Install(installDelegate)
-                    .Build();
-                
-                binding.Dispose((_, _) => subContainer.Dispose());
-                return subContainer.Resolve<TApparent>();
-            };
-            
-            binding.FromDelegate = fromDelegate;
-            return binding;
+            return new DiContainerBindings()
+                .Install(installDelegate)
+                .BindAsSubContainer(binding, withParent: false);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

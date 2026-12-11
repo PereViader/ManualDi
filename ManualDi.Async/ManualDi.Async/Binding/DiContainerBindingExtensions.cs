@@ -262,16 +262,16 @@ namespace ManualDi.Async
             return new DiContainerBindings()
                 .WithParentBindings(bindings)
                 .Install(installDelegate)
-                .BindAsSubContainer(binding, true);
+                .BindAsSubContainer(binding, withParent: true);
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TApparent> BindIsolatedSubContainer<TApparent>(this DiContainerBindings bindings, InstallDelegate installDelegate)
         {
             var binding = bindings.Bind<TApparent>();
             return new DiContainerBindings()
-                .WithParentBindings(bindings)
                 .Install(installDelegate)
-                .BindAsSubContainer(binding, false);
+                .BindAsSubContainer(binding, withParent: false);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

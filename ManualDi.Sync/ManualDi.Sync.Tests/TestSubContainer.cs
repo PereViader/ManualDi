@@ -1,0 +1,516 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using NSubstitute;
+using NUnit.Framework;
+
+namespace ManualDi.Sync.Tests;
+
+public class TestSubContainer
+{
+    public interface IParentService;
+    private sealed class ParentService : IParentService;
+
+    private interface IFoo;
+    private sealed class ParentFoo : IFoo;
+    private sealed class ChildFoo : IFoo;
+
+    private sealed class SubConfig
+    {
+        public bool Enabled { get; init; }
+    }
+
+    private sealed class ChildDependingOnParent(IParentService parentService)
+    {
+        public IParentService ParentService { get; } = parentService;
+    }
+
+    private sealed class ParentConsumer(ChildDependingOnParent child)
+    {
+        public ChildDependingOnParent Child { get; } = child;
+    }
+
+    private sealed class DisposableResource : IDisposable
+    {
+        public int DisposeCount { get; private set; }
+        public void Dispose() => DisposeCount++;
+    }
+
+    [ManualDi]
+    public sealed class GeneratedParentDep;
+
+    [ManualDi]
+    public sealed class GeneratedChildService(GeneratedParentDep parentDep)
+    {
+        public GeneratedParentDep ParentDep { get; } = parentDep;
+    }
+
+    [Test]
+    public void BindSubContainer_ResolvesFromRuntimeParentContainer()
+    {
+        var parentService = new ParentService();
+
+        using var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>().FromInstance(parentService);
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethod(c => new ChildDependingOnParent(c.Resolve<IParentService>()));
+            });
+            b.Bind<ParentConsumer>()
+                .FromMethod(c => new ParentConsumer(c.Resolve<ChildDependingOnParent>()));
+        }).Build();
+
+        var consumer = container.Resolve<ParentConsumer>();
+        Assert.That(consumer.Child.ParentService, Is.SameAs(parentService));
+    }
+
+    [Test]
+    public void BindSubContainer_WithGeneratedConstructor_ResolvesParentBoundAfterSubContainer()
+    {
+        using var container = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<GeneratedChildService>(sub =>
+            {
+                sub.Bind<GeneratedChildService>().Default().FromConstructor();
+            });
+            b.Bind<GeneratedParentDep>().Default().FromConstructor();
+        }).Build();
+
+        var child = container.Resolve<GeneratedChildService>();
+        var parentDep = container.Resolve<GeneratedParentDep>();
+        Assert.That(child.ParentDep, Is.SameAs(parentDep));
+    }
+
+    [Test]
+    public void BindSubContainer_OverridesParentBindingAndInheritsOthers()
+    {
+        var parentFoo = new ParentFoo();
+        var childFoo = new ChildFoo();
+
+        IFoo? resolvedSubFoo = null;
+        IReadOnlyList<IFoo>? allFoos = null;
+        bool wouldResolveParent = false;
+        bool tryResolvedParent = false;
+        ParentService? resolvedParentNullable = null;
+
+        var parentService = new ParentService();
+
+        using var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<ParentService>().FromInstance(parentService);
+            b.Bind<IFoo>().FromInstance(parentFoo);
+            b.BindSubContainer<object>(sub =>
+            {
+                sub.Bind<IFoo>().FromInstance(childFoo);
+                sub.Bind<object>().FromInstance(new object());
+                sub.QueueInitialization(c =>
+                {
+                    resolvedSubFoo = c.Resolve<IFoo>();
+                    allFoos = c.ResolveAll<IFoo>();
+                    wouldResolveParent = c.WouldResolve<ParentService>();
+                    tryResolvedParent = c.TryResolve<ParentService>(out _);
+                    resolvedParentNullable = c.ResolveNullable<ParentService>();
+                });
+            });
+        }).Build();
+
+        Assert.That(container.Resolve<IFoo>(), Is.SameAs(parentFoo));
+        Assert.That(resolvedSubFoo, Is.SameAs(childFoo));
+        Assert.That(allFoos, Is.EqualTo(new IFoo[] { childFoo, parentFoo }));
+        Assert.That(wouldResolveParent, Is.True);
+        Assert.That(tryResolvedParent, Is.True);
+        Assert.That(resolvedParentNullable, Is.SameAs(parentService));
+    }
+
+    [Test]
+    public void BindSubContainer_NestedSubContainers_ResolveParentServicesAndConfigsAcrossLevels()
+    {
+        var config = new SubConfig { Enabled = true };
+        var parentService = new ParentService();
+
+        using var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<SubConfig>().FromInstance(config);
+            b.Bind<IParentService>().FromInstance(parentService);
+
+            b.BindSubContainer<ParentConsumer>(middle =>
+            {
+                middle.Bind<ChildFoo>().FromInstance(new ChildFoo());
+                middle.BindSubContainer<ChildDependingOnParent>(leaf =>
+                {
+                    Assert.That(leaf.ResolveInstance<SubConfig>().Enabled, Is.True);
+                    leaf.Bind<ChildDependingOnParent>().FromMethod(c =>
+                    {
+                        Assert.That(c.Resolve<ChildFoo>(), Is.Not.Null);
+                        return new ChildDependingOnParent(c.Resolve<IParentService>());
+                    });
+                });
+                middle.Bind<ParentConsumer>()
+                    .FromMethod(c => new ParentConsumer(c.Resolve<ChildDependingOnParent>()));
+            });
+        }).Build();
+
+        var consumer = container.Resolve<ParentConsumer>();
+        Assert.That(consumer.Child.ParentService, Is.SameAs(parentService));
+    }
+
+    [Test]
+    public void BindSubContainer_DisposesApparentAndInternalDisposablesOnceInOrder()
+    {
+        var parentDep = Substitute.For<IDisposable>();
+        var subInternal = Substitute.For<IDisposable>();
+        var subRoot = new DisposableResource();
+        var subQueueDispose = Substitute.For<Action>();
+        var parentConsumer = Substitute.For<IDisposable>();
+        CancellationToken subCt = default;
+
+        var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IDisposable>().FromInstance(parentDep);
+            b.BindSubContainer<DisposableResource>(sub =>
+            {
+                sub.QueueDispose(subQueueDispose);
+                sub.Bind<IDisposable>().FromInstance(subInternal);
+                sub.Bind<DisposableResource>().FromMethod(c =>
+                {
+                    subCt = c.CancellationToken;
+                    _ = c.Resolve<IDisposable>();
+                    return subRoot;
+                });
+            });
+            b.Bind<object>().FromMethod(c =>
+            {
+                _ = c.Resolve<DisposableResource>();
+                return parentConsumer;
+            });
+        }).Build();
+
+        Assert.That(subCt.CanBeCanceled, Is.True);
+        Assert.That(subCt.IsCancellationRequested, Is.False);
+
+        container.Dispose();
+
+        Assert.That(subRoot.DisposeCount, Is.EqualTo(1));
+        Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
+        Received.InOrder(() =>
+        {
+            parentConsumer.Dispose();
+            subInternal.Dispose();
+            subQueueDispose.Invoke();
+            parentDep.Dispose();
+        });
+    }
+
+    [Test]
+    public void BindSubContainer_RespectsSkipDisposableOnInnerBinding()
+    {
+        var subRoot = new DisposableResource();
+
+        var container = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<DisposableResource>(sub =>
+            {
+                sub.Bind<DisposableResource>().FromInstance(subRoot).SkipDisposable();
+            });
+        }).Build();
+
+        container.Dispose();
+
+        Assert.That(subRoot.DisposeCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void BindSubContainer_WhenResolveApparentThrows_DoesNotLeakSubContainerOrCts()
+    {
+        var parentDisposable = Substitute.For<IDisposable>();
+        var subDisposable = Substitute.For<IDisposable>();
+        var subQueueDispose = Substitute.For<Action>();
+        CancellationToken subCt = default;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IDisposable>().FromInstance(parentDisposable);
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.QueueDispose(subQueueDispose);
+                sub.Bind<IDisposable>().FromInstance(subDisposable);
+                sub.QueueInitialization(c => subCt = c.CancellationToken);
+                // Intentionally omit ChildDependingOnParent registration so subContainer.Resolve<TApparent>() throws
+            });
+        });
+
+        Assert.Throws<InvalidOperationException>(() => bindings.Build());
+
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+        Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
+        subDisposable.Received(1).Dispose();
+        subQueueDispose.Received(1).Invoke();
+        parentDisposable.Received(1).Dispose();
+    }
+
+    [Test]
+    public void BindSubContainer_WhenSubContainerBuildFails_DoesNotLeakEarlierDisposables()
+    {
+        var subDisposable = Substitute.For<IDisposable>();
+        var subQueueDispose = Substitute.For<Action>();
+        CancellationToken subCt = default;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.QueueDispose(subQueueDispose);
+                sub.Bind<IDisposable>().FromInstance(subDisposable);
+                sub.Bind<ChildDependingOnParent>().FromMethod(c =>
+                {
+                    subCt = c.CancellationToken;
+                    _ = c.Resolve<IDisposable>();
+                    throw new InvalidOperationException("sub build boom");
+                });
+            });
+        });
+
+        var ex = Assert.Throws<InvalidOperationException>(() => bindings.Build());
+        Assert.That(ex!.Message, Is.EqualTo("sub build boom"));
+
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+        Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
+        subDisposable.Received(1).Dispose();
+        subQueueDispose.Received(1).Invoke();
+    }
+
+    [Test]
+    public void BindSubContainer_WhenLaterParentBindingFails_DisposesSubContainer()
+    {
+        var subDisposable = Substitute.For<IDisposable>();
+        var subRoot = new DisposableResource();
+        CancellationToken subCt = default;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<DisposableResource>(sub =>
+            {
+                sub.Bind<IDisposable>().FromInstance(subDisposable);
+                sub.Bind<DisposableResource>().FromMethod(c =>
+                {
+                    subCt = c.CancellationToken;
+                    _ = c.Resolve<IDisposable>();
+                    return subRoot;
+                });
+            });
+            b.QueueStartup(_ => throw new InvalidOperationException("parent startup boom"));
+        });
+
+        var ex = Assert.Throws<InvalidOperationException>(() => bindings.Build());
+        Assert.That(ex!.Message, Is.EqualTo("parent startup boom"));
+
+        Assert.That(subRoot.DisposeCount, Is.EqualTo(1));
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+        subDisposable.Received(1).Dispose();
+    }
+
+    [Test]
+    public void BindIsolatedSubContainer_DoesNotResolveParentBindingsOrConfigs()
+    {
+        var config = new SubConfig { Enabled = true };
+        var parentService = new ParentService();
+        var parentFoo = new ParentFoo();
+        var childFoo = new ChildFoo();
+
+        IReadOnlyList<IFoo>? isolatedAllFoos = null;
+        bool? isolatedWouldResolve = null;
+        bool? isolatedTryResolve = null;
+        ParentService? isolatedNullable = null;
+
+        using var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<SubConfig>().FromInstance(config);
+            b.Bind<ParentService>().FromInstance(parentService);
+            b.Bind<IFoo>().FromInstance(parentFoo);
+
+            b.BindIsolatedSubContainer<IFoo>(sub =>
+            {
+                Assert.That(sub.TryResolveInstance<SubConfig>(out _), Is.False);
+                Assert.That(sub.ResolveInstanceNullable<SubConfig>(), Is.Null);
+                Assert.Throws<InvalidOperationException>(() => sub.ResolveInstance<SubConfig>());
+
+                sub.Bind<IFoo>().FromInstance(childFoo);
+                sub.QueueInitialization(c =>
+                {
+                    isolatedAllFoos = c.ResolveAll<IFoo>();
+                    isolatedWouldResolve = c.WouldResolve<ParentService>();
+                    isolatedTryResolve = c.TryResolve<ParentService>(out _);
+                    isolatedNullable = c.ResolveNullable<ParentService>();
+                    Assert.Throws<InvalidOperationException>(() => c.Resolve<ParentService>());
+                });
+            });
+        }).Build();
+
+        Assert.That(isolatedAllFoos, Is.EqualTo(new IFoo[] { childFoo }));
+        Assert.That(isolatedWouldResolve, Is.False);
+        Assert.That(isolatedTryResolve, Is.False);
+        Assert.That(isolatedNullable, Is.Null);
+    }
+
+    [Test]
+    public void BindIsolatedSubContainer_CannotResolveParentDependencyAtRuntime()
+    {
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService, ParentService>().FromInstance(new ParentService());
+            b.BindIsolatedSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethod(c => new ChildDependingOnParent(c.Resolve<IParentService>()));
+            });
+        });
+
+        Assert.Throws<InvalidOperationException>(() => bindings.Build());
+    }
+
+    [Test]
+    public void BindIsolatedSubContainer_DisposesOnceAndDoesNotLeakOnResolveFailure()
+    {
+        var subRoot = new DisposableResource();
+        using (var container = new DiContainerBindings().Install(b =>
+        {
+            b.BindIsolatedSubContainer<DisposableResource>(sub =>
+            {
+                sub.Bind<DisposableResource>().FromInstance(subRoot);
+            });
+        }).Build())
+        {
+            Assert.That(container.Resolve<DisposableResource>(), Is.SameAs(subRoot));
+        }
+
+        Assert.That(subRoot.DisposeCount, Is.EqualTo(1));
+
+        var leakedDisposable = Substitute.For<IDisposable>();
+        var queueDispose = Substitute.For<Action>();
+        CancellationToken subCt = default;
+
+        var failingBindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindIsolatedSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.QueueDispose(queueDispose);
+                sub.Bind<IDisposable>().FromInstance(leakedDisposable);
+                sub.QueueInitialization(c => subCt = c.CancellationToken);
+            });
+        });
+
+        Assert.Throws<InvalidOperationException>(() => failingBindings.Build());
+        leakedDisposable.Received(1).Dispose();
+        queueDispose.Received(1).Invoke();
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (DiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildWithSubContainer()
+    {
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<SubConfig>().FromInstance(new SubConfig { Enabled = true });
+            b.BindSubContainer<int>(sub =>
+            {
+                _ = sub.ResolveInstance<SubConfig>();
+                sub.Bind<int>().FromInstance(42);
+            });
+        });
+        var container = bindings.Build();
+        return (container, new WeakReference<DiContainerBindings>(bindings));
+    }
+
+    [Test]
+    public void BindSubContainer_DoesNotRetainParentDiContainerBindings()
+    {
+        var (container, bindingsRef) = BuildWithSubContainer();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(bindingsRef.TryGetTarget(out _), Is.False);
+        Assert.That(container.Resolve<int>(), Is.EqualTo(42));
+        container.Dispose();
+    }
+
+    [Test]
+    public void FromSubContainerResolve_ResolvesParentDisposesOnceAndDoesNotLeakOnFailure()
+    {
+#pragma warning disable CS0618
+        var parentService = new ParentService();
+        var subDisposable = Substitute.For<IDisposable>();
+        var subRoot = new DisposableResource();
+
+        using (var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>().FromInstance(parentService);
+            b.Bind<DisposableResource>().FromSubContainerResolve(sub =>
+            {
+                sub.Bind<DisposableResource>().FromMethod(c =>
+                {
+                    Assert.That(c.Resolve<IParentService>(), Is.SameAs(parentService));
+                    return subRoot;
+                });
+            });
+        }).Build())
+        {
+            Assert.That(container.Resolve<DisposableResource>(), Is.SameAs(subRoot));
+        }
+
+        Assert.That(subRoot.DisposeCount, Is.EqualTo(1));
+
+        var failingBindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<ChildDependingOnParent>().FromSubContainerResolve(sub =>
+            {
+                sub.Bind<IDisposable>().FromInstance(subDisposable);
+            });
+        });
+
+        Assert.Throws<InvalidOperationException>(() => failingBindings.Build());
+        subDisposable.Received(1).Dispose();
+#pragma warning restore CS0618
+    }
+
+    [Test]
+    public void FromIsolatedSubContainerResolve_IsIsolatedDisposesOnceAndDoesNotLeakOnFailure()
+    {
+#pragma warning disable CS0618
+        var subRoot = new DisposableResource();
+        using (var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>().FromInstance(new ParentService());
+            b.Bind<DisposableResource>().FromIsolatedSubContainerResolve(sub =>
+            {
+                sub.QueueInitialization(c => Assert.That(c.WouldResolve<IParentService>(), Is.False));
+                sub.Bind<DisposableResource>().FromInstance(subRoot);
+            });
+        }).Build())
+        {
+            Assert.That(container.Resolve<DisposableResource>(), Is.SameAs(subRoot));
+        }
+
+        Assert.That(subRoot.DisposeCount, Is.EqualTo(1));
+
+        var subDisposable = Substitute.For<IDisposable>();
+        var failingBindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>().FromInstance(new ParentService());
+            b.Bind<ChildDependingOnParent>().FromIsolatedSubContainerResolve(sub =>
+            {
+                sub.Bind<IDisposable>().FromInstance(subDisposable);
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethod(c => new ChildDependingOnParent(c.Resolve<IParentService>()));
+            });
+        });
+
+        Assert.Throws<InvalidOperationException>(() => failingBindings.Build());
+        subDisposable.Received(1).Dispose();
+#pragma warning restore CS0618
+    }
+}

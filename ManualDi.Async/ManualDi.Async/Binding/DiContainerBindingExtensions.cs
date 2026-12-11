@@ -12,7 +12,7 @@ namespace ManualDi.Async
         public static Binding<TConcrete> Bind<TConcrete>(this DiContainerBindings diContainerBindings)
         {
             Binding<TConcrete> binding = new();
-            diContainerBindings.AddBinding(binding, typeof(TConcrete));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TConcrete>.Value);
             return binding;
         }
 
@@ -21,7 +21,7 @@ namespace ManualDi.Async
             where TConcrete : TApparent
         {
             Binding<TConcrete> binding = new();
-            diContainerBindings.AddBinding(binding, typeof(TApparent));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent>.Value);
             return binding;
         }
         
@@ -30,7 +30,7 @@ namespace ManualDi.Async
             where TConcrete : TApparent1, TApparent2
         {
             var binding = Bind<TApparent1, TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent2));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent2>.Value);
             return binding;
         }
         
@@ -39,8 +39,8 @@ namespace ManualDi.Async
             where TConcrete : TApparent1, TApparent2, TApparent3
         {
             var binding = Bind<TApparent1, TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent2));
-            diContainerBindings.AddBinding(binding, typeof(TApparent3));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent2>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent3>.Value);
             return binding;
         }
         
@@ -49,9 +49,9 @@ namespace ManualDi.Async
             where TConcrete : TApparent1, TApparent2, TApparent3, TApparent4
         {
             var binding = Bind<TApparent1, TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent2));
-            diContainerBindings.AddBinding(binding, typeof(TApparent3));
-            diContainerBindings.AddBinding(binding, typeof(TApparent4));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent2>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent3>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent4>.Value);
             return binding;
         }
         
@@ -60,7 +60,7 @@ namespace ManualDi.Async
             where TConcrete : TApparent
         {
             var binding = Bind<TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent>.Value);
             return binding;
         }
         
@@ -69,8 +69,8 @@ namespace ManualDi.Async
             where TConcrete : TApparent1, TApparent2
         {
             var binding = Bind<TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent1));
-            diContainerBindings.AddBinding(binding, typeof(TApparent2));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent1>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent2>.Value);
             return binding;
         }
         
@@ -79,9 +79,9 @@ namespace ManualDi.Async
             where TConcrete : TApparent1, TApparent2, TApparent3
         {
             var binding = Bind<TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent1));
-            diContainerBindings.AddBinding(binding, typeof(TApparent2));
-            diContainerBindings.AddBinding(binding, typeof(TApparent3));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent1>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent2>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent3>.Value);
             return binding;
         }
 
@@ -90,10 +90,10 @@ namespace ManualDi.Async
             where TConcrete : TApparent1, TApparent2, TApparent3, TApparent4
         {
             var binding = Bind<TConcrete>(diContainerBindings);
-            diContainerBindings.AddBinding(binding, typeof(TApparent1));
-            diContainerBindings.AddBinding(binding, typeof(TApparent2));
-            diContainerBindings.AddBinding(binding, typeof(TApparent3));
-            diContainerBindings.AddBinding(binding, typeof(TApparent4));
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent1>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent2>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent3>.Value);
+            diContainerBindings.AddBinding(binding, TypeHandleCache<TApparent4>.Value);
             return binding;
         }
 
@@ -107,7 +107,7 @@ namespace ManualDi.Async
             keyedBinding.TryToDispose = false;
             keyedBinding.FromDelegate = (FromDelegate)(static c => c.Resolve<TConcrete>());
 
-            diContainerBindings.AddBinding(keyedBinding, typeof(Keyed<TConcrete, TKey>));
+            diContainerBindings.AddBinding(keyedBinding, TypeHandleCache<Keyed<TConcrete, TKey>>.Value);
 
             return concreteBinding;
         }
@@ -123,7 +123,7 @@ namespace ManualDi.Async
             keyedBinding.TryToDispose = false;
             keyedBinding.FromDelegate = (FromDelegate)(static c => c.Resolve<TConcrete>());
 
-            diContainerBindings.AddBinding(keyedBinding, typeof(Keyed<TApparent, TKey>));
+            diContainerBindings.AddBinding(keyedBinding, TypeHandleCache<Keyed<TApparent, TKey>>.Value);
 
             return concreteBinding;
         }
@@ -184,7 +184,7 @@ namespace ManualDi.Async
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryResolveInstance<TConfig>(this DiContainerBindings bindings, [NotNullWhen(true)] out TConfig? config)
         {
-            var binding = bindings.GetBinding(typeof(TConfig));
+            var binding = bindings.GetBinding(TypeHandleCache<TConfig>.Value);
             if (binding is { FromDelegate: TConfig instance })
             {
                 config = instance;
@@ -210,7 +210,7 @@ namespace ManualDi.Async
         public static TConfig? ResolveInstanceNullable<TConfig>(this DiContainerBindings bindings)
             where TConfig : class
         {
-            var binding = bindings.GetBinding(typeof(TConfig));
+            var binding = bindings.GetBinding(TypeHandleCache<TConfig>.Value);
             if (binding is { FromDelegate: TConfig instance })
             {
                 return instance;
@@ -229,7 +229,7 @@ namespace ManualDi.Async
         public static TConfig? ResolveInstanceNullableValue<TConfig>(this DiContainerBindings bindings)
             where TConfig : struct
         {
-            var binding = bindings.GetBinding(typeof(TConfig));
+            var binding = bindings.GetBinding(TypeHandleCache<TConfig>.Value);
             if (binding is { FromDelegate: TConfig instance })
             {
                 return instance;
@@ -241,18 +241,6 @@ namespace ManualDi.Async
             }
 
             return bindings.parentDiContainer?.ResolveNullableValue<TConfig>();
-        }
-        
-        //This method is a duplicate of the one in DiContainer so that we can use it to resolve instances during the binding
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Binding? GetBinding(this DiContainerBindings diContainerBindings, Type type)
-        {
-            if (!diContainerBindings.bindingsByType.TryGetValue(type.TypeHandle.Value, out var node))
-            {
-                return null;
-            }
-
-            return node.Binding;
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -277,7 +265,7 @@ namespace ManualDi.Async
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static DiContainerBindings Unbind<TApparent>(this DiContainerBindings diContainerBindings)
         {
-            diContainerBindings.RemoveBinding(typeof(TApparent));
+            diContainerBindings.RemoveBinding(TypeHandleCache<TApparent>.Value);
             return diContainerBindings;
         }
         

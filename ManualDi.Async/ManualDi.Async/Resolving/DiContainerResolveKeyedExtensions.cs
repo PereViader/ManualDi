@@ -8,7 +8,7 @@ namespace ManualDi.Async
         public static TApparent ResolveKeyed<TApparent, TKey>(this IDiContainer diContainer)
             where TKey : struct
         {
-            return (TApparent)diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>))!;
+            return (TApparent)diContainer.ResolveContainer<Keyed<TApparent, TKey>>()!;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -16,7 +16,7 @@ namespace ManualDi.Async
             where TApparent : class
             where TKey : struct
         {
-            return (TApparent?)diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));
+            return (TApparent?)diContainer.ResolveContainer<Keyed<TApparent, TKey>>();
         }
     }
 }

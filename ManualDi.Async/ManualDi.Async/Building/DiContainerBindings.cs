@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -38,9 +39,8 @@ namespace ManualDi.Async
             startupDelegates = startupCapacity.HasValue ? new(startupCapacity.Value) : new();
         }
         
-        internal void AddBinding(Binding binding, Type type)
+        internal void AddBinding(Binding binding, IntPtr apparentType)
         {
-            var apparentType = type.TypeHandle.Value;
 #if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(apparentType, new BindingNode(binding)))
             {
@@ -70,9 +70,9 @@ namespace ManualDi.Async
             }
         }
         
-        internal Binding? GetBinding(Type type)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal Binding? GetBinding(IntPtr typeIntPtr)
         {
-            var typeIntPtr = type.TypeHandle.Value;
             if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
             {
                 return null;
@@ -80,9 +80,9 @@ namespace ManualDi.Async
             return node.Binding;
         }
         
-        internal bool RemoveBinding(Type type)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool RemoveBinding(IntPtr typeIntPtr)
         {
-            var typeIntPtr = type.TypeHandle.Value;
             return bindingsByType.Remove(typeIntPtr);
         }
         

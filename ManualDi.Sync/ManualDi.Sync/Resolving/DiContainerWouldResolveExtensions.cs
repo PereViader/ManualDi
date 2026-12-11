@@ -8,13 +8,38 @@ namespace ManualDi.Sync
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool WouldResolve<T>(this IDiContainer diContainer)
         {
-            return diContainer.WouldResolveContainer(typeof(T));
+            return diContainer.WouldResolveContainer<T>();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool WouldResolve(this IDiContainer diContainer, Type type)
         {
             return diContainer.WouldResolveContainer(type);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool WouldResolveContainer<T>(this IDiContainer diContainer)
+        {
+            if (diContainer.GetType() == typeof(DiContainer))
+            {
+                var container = (DiContainer)diContainer;
+                if (container.WouldResolveContainer(TypeHandleCache<T>.Value))
+                {
+                    return true;
+                }
+
+                return container.HasParent && WouldResolveContainerSlow<T>(container);
+            }
+
+            return WouldResolveContainerSlow<T>(diContainer);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool WouldResolveContainerSlow<T>(IDiContainer diContainer)
+        {
+            return diContainer is DiContainer container
+                ? container.WouldResolveCustomParentContainer(typeof(T))
+                : diContainer.WouldResolveContainer(typeof(T));
         }
     }
 }

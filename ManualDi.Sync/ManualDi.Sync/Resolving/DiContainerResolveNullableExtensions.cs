@@ -9,20 +9,14 @@ namespace ManualDi.Sync
         public static T? ResolveNullable<T>(this IDiContainer diContainer)
             where T : class
         {
-            var result = diContainer.ResolveContainer(typeof(T));
-            if (result is null)
-            {
-                return null;
-            }
-
-            return (T)result;
+            return (T?)diContainer.ResolveContainer<T>();
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T? ResolveNullableValue<T>(this IDiContainer diContainer)
             where T : struct
         {
-            var result = diContainer.ResolveContainer(typeof(T));
+            var result = diContainer.ResolveContainer<T>();
             if (result is null)
             {
                 return null;

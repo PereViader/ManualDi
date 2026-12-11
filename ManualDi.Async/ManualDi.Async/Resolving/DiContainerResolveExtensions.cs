@@ -8,7 +8,7 @@ namespace ManualDi.Async
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T Resolve<T>(this IDiContainer diContainer)
         {
-            var resolution = diContainer.ResolveContainer(typeof(T));
+            var resolution = diContainer.ResolveContainer<T>();
             if (resolution is null)
             {
                 ThrowHelper.ThrowCouldNotResolveElement(typeof(T), diContainer);
@@ -25,6 +25,32 @@ namespace ManualDi.Async
                 ThrowHelper.ThrowCouldNotResolveElement(type, diContainer);
             }
             return resolution;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static object? ResolveContainer<T>(this IDiContainer diContainer)
+        {
+            if (diContainer.GetType() == typeof(DiContainer))
+            {
+                var container = (DiContainer)diContainer;
+                var resolution = container.ResolveContainer(TypeHandleCache<T>.Value);
+                if (resolution is null && container.HasParent)
+                {
+                    return ResolveContainerSlow<T>(container);
+                }
+
+                return resolution;
+            }
+
+            return ResolveContainerSlow<T>(diContainer);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static object? ResolveContainerSlow<T>(IDiContainer diContainer)
+        {
+            return diContainer is DiContainer container
+                ? container.ResolveCustomParentContainer(typeof(T))
+                : diContainer.ResolveContainer(typeof(T));
         }
     }
 }

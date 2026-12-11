@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 
 namespace ManualDi.Async
 {
@@ -18,7 +17,12 @@ namespace ManualDi.Async
 
         public void ConstructorDependency<T>()
         {
-            if (GetBinding(typeof(T)) is not null)
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (bindingsByType.ContainsKey(typeHandle))
             {
                 return;
             }
@@ -27,7 +31,12 @@ namespace ManualDi.Async
 
         public void NullableConstructorDependency<T>()
         {
-            if (GetBinding(typeof(T)) is not null)
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (bindingsByType.ContainsKey(typeHandle))
             {
                 return;
             }
@@ -41,7 +50,12 @@ namespace ManualDi.Async
 
         public void InjectionDependency<T>()
         {
-            if (GetBinding(typeof(T)) is not null)
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (bindingsByType.ContainsKey(typeHandle))
             {
                 return; 
             }
@@ -50,7 +64,12 @@ namespace ManualDi.Async
 
         public void NullableInjectionDependency<T>()
         {
-            if (GetBinding(typeof(T)) is not null)
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (bindingsByType.ContainsKey(typeHandle))
             {
                 return;
             }
@@ -74,17 +93,6 @@ namespace ManualDi.Async
                     current = current.Next;
                 }
             }
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private Binding? GetBinding(Type type)
-        {
-            if (!bindingsByType.TryGetValue(type.TypeHandle.Value, out var node))
-            {
-                return null;
-            }
-
-            return node.Binding;
         }
     }
 }

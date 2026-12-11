@@ -16,6 +16,12 @@ namespace ManualDi.Async
         private readonly List<Binding> bindings;
         private readonly IDiContainer? parentDiContainer;
         private Binding? injectedBinding;
+
+        internal bool HasParent
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => parentDiContainer is not null;
+        }
         private readonly CancellationTokenSource cancellationTokenSource;
         private readonly List<object> disposables;
         private bool disposedValue;
@@ -192,7 +198,11 @@ namespace ManualDi.Async
         /// <inheritdoc />
         public void ConstructorDependency<T>()
         {
-            var binding = GetBinding(typeof(T));
+#if UNITY_5_3_OR_NEWER
+            var binding = GetBinding(TypeHandleCache<T>.Value);
+#else
+            var binding = GetBinding(typeof(T).TypeHandle.Value);
+#endif
             if (binding is null)
             {
                 if (parentDiContainer is null)
@@ -203,34 +213,54 @@ namespace ManualDi.Async
                 return;
             }
             
-            WireDependencyBinding(binding, typeof(T));
+            if (!TryWireDependencyBinding(binding))
+            {
+                ThrowHelper.ThrowCircularDependency(typeof(T), injectedBinding);
+            }
         }
         
         /// <inheritdoc />
         public void NullableConstructorDependency<T>()
         {
-            var binding = GetBinding(typeof(T));
+#if UNITY_5_3_OR_NEWER
+            var binding = GetBinding(TypeHandleCache<T>.Value);
+#else
+            var binding = GetBinding(typeof(T).TypeHandle.Value);
+#endif
             if (binding is null)
             {
                 parentDiContainer?.NullableConstructorDependency<T>();
                 return;
             }
             
-            WireDependencyBinding(binding, typeof(T));
+            if (!TryWireDependencyBinding(binding))
+            {
+                ThrowHelper.ThrowCircularDependency(typeof(T), injectedBinding);
+            }
         }
 
         /// <inheritdoc />
         public void AllConstructorDependency<T>()
         {
-            var apparentType = typeof(T);
-            if (bindingsByType.TryGetValue(apparentType.TypeHandle.Value, out var node))
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (bindingsByType.TryGetValue(typeHandle, out var node))
             {
-                WireDependencyBinding(node.Binding, apparentType);
+                if (!TryWireDependencyBinding(node.Binding))
+                {
+                    ThrowHelper.ThrowCircularDependency(typeof(T), injectedBinding);
+                }
 
                 var current = node.Next;
                 while (current is not null)
                 {
-                    WireDependencyBinding(current.Binding, apparentType);
+                    if (!TryWireDependencyBinding(current.Binding))
+                    {
+                        ThrowHelper.ThrowCircularDependency(typeof(T), injectedBinding);
+                    }
                     current = current.Next;
                 }
             }
@@ -238,11 +268,12 @@ namespace ManualDi.Async
             parentDiContainer?.AllConstructorDependency<T>();
         }
 
-        private void WireDependencyBinding(Binding binding, Type apparentType)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryWireDependencyBinding(Binding binding)
         {
             if (binding.WireState == WireState.Wiring)
             {
-                ThrowHelper.ThrowCircularDependency(apparentType, injectedBinding);
+                return false;
             }
             else if (binding.WireState == WireState.Unwired)
             {
@@ -254,13 +285,18 @@ namespace ManualDi.Async
                 binding.WireState = WireState.Wired;
                 bindings.Add(binding);
             }
+            return true;
         }
 
         /// <inheritdoc />
         public void InjectionDependency<T>()
         {
-            var binding = GetBinding(typeof(T));
-            if (binding is null)
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (!bindingsByType.ContainsKey(typeHandle))
             {
                 if (parentDiContainer is null)
                 {
@@ -274,8 +310,12 @@ namespace ManualDi.Async
         /// <inheritdoc />
         public void NullableInjectionDependency<T>()
         {
-            var binding = GetBinding(typeof(T));
-            if (binding is null)
+#if UNITY_5_3_OR_NEWER
+            var typeHandle = TypeHandleCache<T>.Value;
+#else
+            var typeHandle = typeof(T).TypeHandle.Value;
+#endif
+            if (!bindingsByType.ContainsKey(typeHandle))
             {
                 parentDiContainer?.NullableInjectionDependency<T>();
                 return;
@@ -284,19 +324,70 @@ namespace ManualDi.Async
 
         public object? ResolveContainer(Type type)
         {
-            var binding = GetBinding(type);
-            if (binding is not null)
+            var resolution = ResolveContainer(type.TypeHandle.Value);
+            if (resolution is null && parentDiContainer is not null)
             {
-                return binding.Instance;
+                return ResolveCustomParentContainer(type);
             }
 
-            return parentDiContainer?.ResolveContainer(type);
+            return resolution;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal object? ResolveCustomParentContainer(Type type)
+        {
+            return GetCustomParentContainer()?.ResolveContainer(type);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private Binding? GetBinding(Type type)
+        private IDiContainer? GetCustomParentContainer()
         {
-            if (!bindingsByType.TryGetValue(type.TypeHandle.Value, out var node))
+            var current = parentDiContainer;
+            while (current is DiContainer parent)
+            {
+                current = parent.parentDiContainer;
+            }
+
+            return current;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal object? ResolveContainer(IntPtr typeHandle)
+        {
+            if (bindingsByType.TryGetValue(typeHandle, out var node))
+            {
+                return node.Binding.Instance;
+            }
+
+            if (parentDiContainer is null)
+            {
+                return null;
+            }
+
+            return ResolveParentContainer(typeHandle);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private object? ResolveParentContainer(IntPtr typeHandle)
+        {
+            var current = parentDiContainer;
+            while (current is DiContainer parent)
+            {
+                if (parent.bindingsByType.TryGetValue(typeHandle, out var node))
+                {
+                    return node.Binding.Instance;
+                }
+
+                current = parent.parentDiContainer;
+            }
+
+            return null;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private Binding? GetBinding(IntPtr typeHandle)
+        {
+            if (!bindingsByType.TryGetValue(typeHandle, out var node))
             {
                 return null;
             }
@@ -306,7 +397,45 @@ namespace ManualDi.Async
 
         public void ResolveAllContainer(Type type, IList resolutions)
         {
-            if (bindingsByType.TryGetValue(type.TypeHandle.Value, out var node))
+            ResolveAllContainer(type.TypeHandle.Value, resolutions);
+            if (parentDiContainer is not null)
+            {
+                ResolveAllCustomParentContainer(type, resolutions);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ResolveAllCustomParentContainer(Type type, IList resolutions)
+        {
+            GetCustomParentContainer()?.ResolveAllContainer(type, resolutions);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void ResolveAllContainer(IntPtr typeHandle, IList resolutions)
+        {
+            ResolveAllLocal(typeHandle, resolutions);
+
+            if (parentDiContainer is DiContainer parent)
+            {
+                parent.ResolveAllParentContainer(typeHandle, resolutions);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ResolveAllParentContainer(IntPtr typeHandle, IList resolutions)
+        {
+            IDiContainer? current = this;
+            while (current is DiContainer parent)
+            {
+                parent.ResolveAllLocal(typeHandle, resolutions);
+                current = parent.parentDiContainer;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ResolveAllLocal(IntPtr typeHandle, IList resolutions)
+        {
+            if (bindingsByType.TryGetValue(typeHandle, out var node))
             {
                 resolutions.Add(node.Binding.Instance);
 
@@ -317,14 +446,28 @@ namespace ManualDi.Async
                     current = current.Next;
                 }
             }
-
-            parentDiContainer?.ResolveAllContainer(type, resolutions);
         }
 
         public bool WouldResolveContainer(Type type)
         {
-            var binding = GetBinding(type);
-            if (binding is not null)
+            if (WouldResolveContainer(type.TypeHandle.Value))
+            {
+                return true;
+            }
+
+            return parentDiContainer is not null && WouldResolveCustomParentContainer(type);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool WouldResolveCustomParentContainer(Type type)
+        {
+            return GetCustomParentContainer()?.WouldResolveContainer(type) ?? false;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool WouldResolveContainer(IntPtr typeHandle)
+        {
+            if (bindingsByType.ContainsKey(typeHandle))
             {
                 return true;
             }
@@ -334,7 +477,24 @@ namespace ManualDi.Async
                 return false;
             }
 
-            return parentDiContainer.WouldResolveContainer(type);
+            return WouldResolveParentContainer(typeHandle);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool WouldResolveParentContainer(IntPtr typeHandle)
+        {
+            var current = parentDiContainer;
+            while (current is DiContainer parent)
+            {
+                if (parent.bindingsByType.ContainsKey(typeHandle))
+                {
+                    return true;
+                }
+
+                current = parent.parentDiContainer;
+            }
+
+            return false;
         }
         
         public void QueueDispose(IDisposable disposable)

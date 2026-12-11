@@ -10,25 +10,14 @@ namespace ManualDi.Async
         public static T? ResolveNullable<T>(this IDiContainer diContainer)
             where T : class
         {
-            var result = diContainer.ResolveContainer(typeof(T));
-            if (result is null)
-            {
-                return null;
-            }
-
-            return (T)result;
+            return (T?)diContainer.ResolveContainer<T>();
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static async Task<T?> ResolveNullableAsync<T>(this IDiContainer diContainer)
             where T : class
         {
-            var resolution = diContainer.ResolveContainer(typeof(Task<T>));
-            if (resolution is null)
-            {
-                ThrowHelper.ThrowCouldNotResolveAsyncElement(typeof(T), diContainer);
-            }
-            var result = await (Task<object?>)resolution;
+            var result = await diContainer.ResolveAsyncElementContainer<T>();
             if (result is null)
             {
                 return default;
@@ -40,7 +29,7 @@ namespace ManualDi.Async
         public static T? ResolveNullableValue<T>(this IDiContainer diContainer)
             where T : struct
         {
-            var result = diContainer.ResolveContainer(typeof(T));
+            var result = diContainer.ResolveContainer<T>();
             if (result is null)
             {
                 return null;
@@ -53,17 +42,23 @@ namespace ManualDi.Async
         public static async Task<T?> ResolveNullableValueAsync<T>(this IDiContainer diContainer)
             where T : struct
         {
-            var resolution = diContainer.ResolveContainer(typeof(Task<T>));
-            if (resolution is null)
-            {
-                ThrowHelper.ThrowCouldNotResolveAsyncElement(typeof(T), diContainer);
-            }
-            var result = await (Task<object?>)resolution;
+            var result = await diContainer.ResolveAsyncElementContainer<T>();
             if (result is null)
             {
                 return default;
             }
             return (T)result;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Task<object?> ResolveAsyncElementContainer<T>(this IDiContainer diContainer)
+        {
+            var resolution = diContainer.ResolveContainer<Task<T>>();
+            if (resolution is null)
+            {
+                ThrowHelper.ThrowCouldNotResolveAsyncElement(typeof(T), diContainer);
+            }
+            return (Task<object?>)resolution;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -131,13 +131,7 @@ namespace ManualDi.Sync.Generators
                     var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(currentBase.OriginalDefinition);
                     var baseInjectorClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Injector");
                     var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(currentBase);
-                    var typeArguments = new List<string>(allBaseTypeArguments.Length);
-                    foreach (var typeArgument in allBaseTypeArguments)
-                    {
-                        typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
-                    }
-
-                    return new BaseTypeCall(baseInjectorClassName, string.Join(", ", typeArguments));
+                    return new BaseTypeCall(baseInjectorClassName, GeneratorHelpers.FormatTypeArguments(allBaseTypeArguments));
                 }
 
                 currentBase = currentBase.BaseType;

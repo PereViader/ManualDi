@@ -404,7 +404,7 @@ namespace ManualDi.Sync.Tests
 
             var codeList = generatedCode.ToList();
             Assert.That(codeList, Has.Count.EqualTo(1));
-            Assert.That(codeList[0], Does.Contain("Inject<T>(TestNamespace.Outer<T>.Inner target, IDiContainer container) where T : class, System.IDisposable"));
+            Assert.That(codeList[0], Does.Contain("Inject<T>(global::TestNamespace.Outer<T>.Inner target, global::ManualDi.Sync.IDiContainer container) where T : class, global::System.IDisposable"));
             Assert.That(codeList.Any(x => x.Contains("ManualDi_Injection_Registration")), Is.False);
         }
 

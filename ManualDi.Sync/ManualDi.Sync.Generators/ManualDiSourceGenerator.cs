@@ -46,10 +46,10 @@ namespace ManualDi.Sync.Generators
 
             var allTypeParameters = GeneratorHelpers.GetAllTypeParameters(symbol);
             var typeParameters = allTypeParameters.Length > 0
-                ? string.Join(", ", allTypeParameters.Select(x => x.Name))
+                ? string.Join(", ", allTypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
-            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[System.Obsolete]\r\n" : "";
+            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var hasInitializeMethod = HasInitializeMethod(symbol);

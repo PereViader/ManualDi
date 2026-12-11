@@ -49,20 +49,29 @@ namespace ManualDi.Async.Generators
             return true;
         }
 
+        private static readonly SymbolDisplayFormat FullyQualifiedWithNullabilityFormat =
+            SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
+                SymbolDisplayFormat.FullyQualifiedFormat.MiscellaneousOptions |
+                SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
         public static string FormatGeneratedTypeName(string className, string suffix)
         {
-            var sb = new StringBuilder("ManualDi_", className.Length + 20);
-            foreach (var c in className)
+            var startIndex = className.StartsWith("global::", StringComparison.Ordinal) ? 8 : 0;
+            var sb = new StringBuilder("ManualDi_", className.Length - startIndex + 20);
+            for (int i = startIndex; i < className.Length; i++)
             {
+                var c = className[i];
                 switch (c)
                 {
                     case '.':
                     case '<':
                     case ',':
+                    case ':':
                         sb.Append('_');
                         break;
                     case '>':
                     case ' ':
+                    case '@':
                         break;
                     default:
                         sb.Append(c);
@@ -174,7 +183,7 @@ namespace ManualDi.Async.Generators
 
                 foreach (var constraintType in typeParameter.ConstraintTypes)
                 {
-                    constraints.Add(constraintType.ToDisplayString());
+                    constraints.Add(constraintType.ToDisplayString(FullyQualifiedWithNullabilityFormat));
                 }
 
                 if (typeParameter.HasConstructorConstraint)
@@ -184,7 +193,7 @@ namespace ManualDi.Async.Generators
 
                 if (constraints.Count > 0)
                 {
-                    sb.Append($" where {typeParameter.Name} : {string.Join(", ", constraints)}");
+                    sb.Append($" where {FormatMemberName(typeParameter.Name)} : {string.Join(", ", constraints)}");
                 }
             }
 
@@ -201,10 +210,10 @@ namespace ManualDi.Async.Generators
             var nonNullableType = GetNonNullableType(typeSymbol);
             if (nonNullableType is not null)
             {
-                return nonNullableType.ToDisplayString();
+                return nonNullableType.ToDisplayString(FullyQualifiedWithNullabilityFormat);
             }
 
-            return typeSymbol.ToDisplayString();
+            return typeSymbol.ToDisplayString(FullyQualifiedWithNullabilityFormat);
         }
 
         public static bool IsNullableTypeSymbol(ITypeSymbol? typeSymbol)
@@ -241,7 +250,7 @@ namespace ManualDi.Async.Generators
 
         public static string FullyQualifyTypeWithNullable(ITypeSymbol typeSymbol)
         {
-            return typeSymbol.ToDisplayString();
+            return typeSymbol.ToDisplayString(FullyQualifiedWithNullabilityFormat);
         }
 
         public static string GetAccessibilityString(Accessibility accessibility)
@@ -300,6 +309,29 @@ namespace ManualDi.Async.Generators
         public static string FormatMemberName(string name)
         {
             return SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ? "@" + name : name;
+        }
+
+        public static string GetDefaultImplTypeParameterName(string? typeParameters)
+        {
+            if (typeParameters is null || !typeParameters.Contains("TDefaultImpl"))
+            {
+                return "TDefaultImpl";
+            }
+
+            var existing = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var part in typeParameters.Split(','))
+            {
+                existing.Add(part.Trim());
+            }
+
+            var candidate = "TDefaultImpl";
+            int suffix = 0;
+            while (existing.Contains(candidate))
+            {
+                candidate = $"TDefaultImpl_{suffix++}";
+            }
+
+            return candidate;
         }
     }
 }

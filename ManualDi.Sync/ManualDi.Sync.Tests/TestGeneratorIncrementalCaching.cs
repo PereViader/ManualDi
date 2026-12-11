@@ -428,7 +428,7 @@ public class TestGeneratorIncrementalCaching
         var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated, LanguageVersion.Preview);
 
         Assert.That(gen1, Does.Not.Contain("Dep ="));
-        Assert.That(gen2, Does.Contain("Dep = c.Resolve<TestNs.Dep>()"));
+        Assert.That(gen2, Does.Contain("Dep = c.Resolve<global::TestNs.Dep>()"));
         Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
     }
 }

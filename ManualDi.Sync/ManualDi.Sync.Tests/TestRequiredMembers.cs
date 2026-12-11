@@ -156,9 +156,9 @@ public class TestRequiredMembers
         Assert.That(diagnostics, Is.Empty);
 
         var allCode = string.Join("\n", generated);
-        Assert.That(allCode, Does.Contain("OverriddenProp = c.Resolve<TestNs.DepA>()"));
-        Assert.That(allCode, Does.Contain("BaseField = c.Resolve<TestNs.DepB>()"));
-        Assert.That(allCode, Does.Contain("PartialProp = c.Resolve<TestNs.DepB>()"));
+        Assert.That(allCode, Does.Contain("OverriddenProp = c.Resolve<global::TestNs.DepA>()"));
+        Assert.That(allCode, Does.Contain("BaseField = c.Resolve<global::TestNs.DepB>()"));
+        Assert.That(allCode, Does.Contain("PartialProp = c.Resolve<global::TestNs.DepB>()"));
 
         // Ensure OverriddenProp is emitted only once in DerivedService's FromConstructor
         var derivedFile = System.Linq.Enumerable.First(generated, x => x.Contains("DerivedService"));

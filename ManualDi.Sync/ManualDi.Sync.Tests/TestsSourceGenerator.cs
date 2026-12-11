@@ -234,7 +234,7 @@ public class TestsSourceGenerator
 
         var registrationTree = generatedTrees.Single(t => !t.FilePath.Contains("PartialInjectable_Injector"));
         var registrationText = registrationTree.ToString();
-        var registrationCount = registrationText.Split("typeof(TestNamespace.PartialInjectable)").Length - 1;
+        var registrationCount = registrationText.Split("typeof(global::TestNamespace.PartialInjectable)").Length - 1;
         Assert.That(registrationCount, Is.EqualTo(1));
     }
 
@@ -275,5 +275,433 @@ public class TestsSourceGenerator
         var attributeUsage = typeof(ManualDiAttribute).GetCustomAttribute<AttributeUsageAttribute>();
         Assert.That(attributeUsage, Is.Not.Null);
         Assert.That(attributeUsage!.AllowMultiple, Is.False);
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_CollidingNamespacesAndTypes_NoDiagnostics()
+    {
+        const string code = """
+            #pragma warning disable CS0612
+            using System.Collections.Generic;
+
+            public class Binding { }
+            public class IDiContainer { }
+            public class o { }
+            public class x { }
+
+            namespace ManualDi.Sync
+            {
+                public class System { }
+                public class UnityEngine { }
+            }
+
+            namespace Sync
+            {
+                public interface IConstraint { }
+                public struct KeyType { }
+                public class Dep { }
+                public struct MyStruct { }
+
+                [global::System.Obsolete]
+                [global::ManualDi.Sync.ManualDi]
+                public class BaseService
+                {
+                    public void Initialize() { }
+                    public void Inject(Dep dep) { }
+                }
+
+                [global::ManualDi.Sync.ManualDi]
+                public class DerivedService : BaseService
+                {
+                    public DerivedService(
+                        Dep dep,
+                        Dep? nullableDep,
+                        List<Dep?> nullableDepList,
+                        Dep?[] nullableDepArray,
+                        MyStruct? nullableStruct,
+                        List<MyStruct?> nullableStructList,
+                        [global::ManualDi.Sync.Keyed(typeof(KeyType))] Dep keyedDep,
+                        global::Binding binding,
+                        global::IDiContainer container,
+                        global::o globalO,
+                        global::x globalX)
+                    {
+                    }
+
+                    public new void Initialize() { }
+                    public void Inject(Dep dep, Dictionary<string, Dep?> dict) { }
+                }
+
+                [global::ManualDi.Sync.ManualDi]
+                public class GenericWithBindingParam<Binding> where Binding : IConstraint
+                {
+                    public GenericWithBindingParam(Binding b) { }
+                }
+            }
+
+            namespace ManualDi
+            {
+                [global::ManualDi.Sync.ManualDi]
+                public class ServiceInManualDiNs
+                {
+                    public ServiceInManualDiNs(global::Sync.Dep dep) { }
+                }
+            }
+
+            namespace c
+            {
+                public class Dep { }
+
+                [global::ManualDi.Sync.ManualDi]
+                public class ServiceInCNs
+                {
+                    public ServiceInCNs(Dep dep, Dep? nullableDep, List<Dep?> list) { }
+                    public void Initialize() { }
+                    public void Inject(Dep dep) { }
+                }
+            }
+
+            namespace @event
+            {
+                public class @struct { }
+
+                [global::ManualDi.Sync.ManualDi]
+                public class @class
+                {
+                    public @class(@struct s) { }
+                }
+            }
+            """;
+
+        var (outputCompilation, generatorDiagnostics) = RunGenerator(new ManualDiSourceGenerator(), code);
+
+        Assert.That(generatorDiagnostics, Is.Empty);
+        Assert.That(outputCompilation.GetDiagnostics(), Is.Empty);
+        Assert.That(outputCompilation.SyntaxTrees.Skip(1).Count(), Is.GreaterThanOrEqualTo(6));
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_CollidingNamespacesAndTypes_NoDiagnostics()
+    {
+        const string code = """
+            #pragma warning disable CS0612
+            using System.Collections.Generic;
+
+            namespace UnityEngine.Scripting
+            {
+                public class PreserveAttribute : global::System.Attribute { }
+            }
+
+            namespace UnityEngine
+            {
+                public enum RuntimeInitializeLoadType { SubsystemRegistration }
+                public class RuntimeInitializeOnLoadMethodAttribute : global::System.Attribute
+                {
+                    public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType type) { }
+                }
+            }
+
+            public class Binding { }
+            public class IDiContainer { }
+
+            namespace ManualDi.Sync
+            {
+                public class System { }
+                public class UnityEngine { }
+            }
+
+            namespace Sync
+            {
+                public interface IConstraint { }
+                public struct KeyType { }
+                public class Dep { }
+
+                [global::System.Obsolete]
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class BaseInjectable
+                {
+                    public void Inject(Dep dep) { }
+                }
+
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class DerivedInjectable : BaseInjectable
+                {
+                    public void Inject(
+                        Dep dep,
+                        List<Dep?> nullableList,
+                        Dep?[] nullableArray,
+                        [global::ManualDi.Sync.Keyed(typeof(KeyType))] Dep keyedDep,
+                        global::Binding binding,
+                        global::IDiContainer customContainer)
+                    {
+                    }
+                }
+
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class GenericInjectable<IDiContainer> where IDiContainer : IConstraint
+                {
+                    public void Inject(IDiContainer dep) { }
+                }
+            }
+
+            namespace c
+            {
+                public class Dep { }
+
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class InjectableInCNs
+                {
+                    public void Inject(Dep dep) { }
+                }
+            }
+
+            namespace container
+            {
+                public class Dep { }
+
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class InjectableInContainerNs
+                {
+                    public void Inject(Dep dep) { }
+                }
+            }
+
+            namespace target
+            {
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class InjectableInTargetNs
+                {
+                    public void Inject(global::container.Dep dep) { }
+                }
+            }
+
+            namespace @event
+            {
+                public class @struct { }
+
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class @class
+                {
+                    public void Inject(@struct s) { }
+                }
+            }
+            """;
+
+        var (outputCompilation, generatorDiagnostics) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+
+        Assert.That(generatorDiagnostics, Is.Empty);
+        Assert.That(outputCompilation.GetDiagnostics(), Is.Empty);
+        Assert.That(outputCompilation.SyntaxTrees.Skip(1).Count(), Is.GreaterThanOrEqualTo(8));
+    }
+
+    [Test]
+    public void Generators_GlobalTypeNamedC_NoDiagnostics()
+    {
+        const string code = """
+            [global::ManualDi.Sync.ManualDi]
+            [global::ManualDi.Sync.ManualDiInjectable]
+            public class c
+            {
+                public c(c other) { }
+                public void Initialize() { }
+                public void Inject(c other) { }
+            }
+            """;
+
+        var (diCompilation, diDiagnostics) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(diDiagnostics, Is.Empty);
+        Assert.That(diCompilation.GetDiagnostics(), Is.Empty);
+
+        var (injCompilation, injDiagnostics) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+        Assert.That(injDiagnostics, Is.Empty);
+        Assert.That(injCompilation.GetDiagnostics(), Is.Empty);
+    }
+
+    [Test]
+    public void Generators_KeywordEscapedTypeParameters_NoDiagnostics()
+    {
+        const string code = """
+            namespace Sync
+            {
+                public interface IConstraint { }
+
+                [global::ManualDi.Sync.ManualDi]
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class GenericKeywordParam<@event, @class>
+                    where @event : class, IConstraint
+                    where @class : struct
+                {
+                    public GenericKeywordParam(@event e, @class c) { }
+                    public void Inject(@event e, @class c) { }
+                }
+            }
+            """;
+
+        var (diCompilation, diDiagnostics) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(diDiagnostics, Is.Empty);
+        Assert.That(diCompilation.GetDiagnostics(), Is.Empty);
+
+        var (injCompilation, injDiagnostics) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+        Assert.That(injDiagnostics, Is.Empty);
+        Assert.That(injCompilation.GetDiagnostics(), Is.Empty);
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_CollidingVarType_NoDiagnostics()
+    {
+        const string code = """
+            public class var { }
+
+            namespace TestNamespace
+            {
+                public class Dep { }
+
+                [global::ManualDi.Sync.ManualDi]
+                public class ServiceWithInject
+                {
+                    public void Inject(Dep dep) { }
+                }
+            }
+            """;
+
+        var (outputCompilation, generatorDiagnostics) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(generatorDiagnostics, Is.Empty);
+        Assert.That(outputCompilation.GetDiagnostics(), Is.Empty);
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_TypeParameterNamedTDefaultImpl_NoDiagnostics()
+    {
+        const string code = """
+            namespace TestNamespace
+            {
+                [global::ManualDi.Sync.ManualDi]
+                public class GenericService<TDefaultImpl>
+                {
+                    public GenericService(TDefaultImpl dep) { }
+                    public void Inject(TDefaultImpl dep) { }
+                }
+            }
+            """;
+
+        var (outputCompilation, generatorDiagnostics) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(generatorDiagnostics, Is.Empty);
+        Assert.That(outputCompilation.GetDiagnostics(), Is.Empty);
+    }
+
+    [Test]
+    public void Generators_GenericBaseWithNullableValueTypeArgument_NoDiagnostics()
+    {
+        const string code = """
+            namespace Sync
+            {
+                public struct MyStruct { }
+
+                [global::ManualDi.Sync.ManualDi]
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class BaseGeneric<T>
+                {
+                    public void Inject(T value) { }
+                }
+
+                [global::ManualDi.Sync.ManualDi]
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class DerivedGeneric : BaseGeneric<MyStruct?>
+                {
+                    public void Inject(int x) { }
+                }
+            }
+            """;
+
+        var (diCompilation, diDiagnostics) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(diDiagnostics, Is.Empty);
+        Assert.That(diCompilation.GetDiagnostics(), Is.Empty);
+
+        var (injCompilation, injDiagnostics) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+        Assert.That(injDiagnostics, Is.Empty);
+        Assert.That(injCompilation.GetDiagnostics(), Is.Empty);
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_ModuleInitializerPolyfillWithCollidingSystem_NoDiagnostics()
+    {
+        const string polyfillTypes = """
+            namespace System
+            {
+                public class Object { }
+                public abstract class ValueType { }
+                public struct Void { }
+                public struct Boolean { }
+                public struct Int32 { }
+                public struct IntPtr { }
+                public abstract class Enum : ValueType { }
+                public abstract class Delegate { }
+                public abstract class MulticastDelegate : Delegate { }
+                public class String { }
+                public class Type { }
+                public struct RuntimeTypeHandle { }
+                public abstract class Attribute { }
+                public sealed class AttributeUsageAttribute : Attribute
+                {
+                    public AttributeUsageAttribute(AttributeTargets validOn) { }
+                    public bool Inherited { get; set; }
+                    public bool AllowMultiple { get; set; }
+                }
+                [Flags]
+                public enum AttributeTargets { All = 32767, Class = 4, Method = 64 }
+                public sealed class FlagsAttribute : Attribute { }
+                public delegate void Action<in T1, in T2>(T1 arg1, T2 arg2);
+            }
+            namespace System.Runtime.CompilerServices
+            {
+                public enum MethodImplOptions { AggressiveInlining = 256 }
+                public sealed class MethodImplAttribute : global::System.Attribute
+                {
+                    public MethodImplAttribute(MethodImplOptions methodImplOptions) { }
+                }
+            }
+            namespace ManualDi.Sync
+            {
+                [global::System.AttributeUsage(global::System.AttributeTargets.Class, Inherited = false)]
+                public sealed class ManualDiInjectableAttribute : global::System.Attribute { }
+                public interface IDiContainer
+                {
+                    T Resolve<T>();
+                }
+                public static class ManualDiInjector
+                {
+                    public static void Register(global::System.Type type, global::System.Action<object, IDiContainer> inject) { }
+                }
+                public class System { }
+                public class UnityEngine { }
+            }
+            namespace Sync
+            {
+                public class Dep { }
+
+                [global::ManualDi.Sync.ManualDiInjectable]
+                public class Target
+                {
+                    public void Inject(Dep dep) { }
+                }
+            }
+            """;
+
+        var compilation = CSharpCompilation.Create(
+            "PolyfillTestAssembly",
+            [CSharpSyntaxTree.ParseText(SourceText.From(polyfillTypes, Encoding.UTF8))],
+            [],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+                .WithNullableContextOptions(NullableContextOptions.Enable));
+
+        var driver = CSharpGeneratorDriver.Create(new ManualDiInjectableSourceGenerator());
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out var outputCompilation, out var generatorDiagnostics);
+
+        Assert.That(generatorDiagnostics, Is.Empty);
+        var errors = outputCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.That(errors, Is.Empty);
+
+        var registrationTree = outputCompilation.SyntaxTrees.Single(t => t.FilePath.Contains("ManualDi_Injection_Registration"));
+        Assert.That(registrationTree.ToString(), Does.Contain("internal sealed class ModuleInitializerAttribute : global::System.Attribute"));
     }
 }

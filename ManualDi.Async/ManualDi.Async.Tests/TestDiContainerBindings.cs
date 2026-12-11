@@ -213,4 +213,252 @@ public class TestDiContainerBindings
         Assert.That(containerBindings.Count, Is.EqualTo(1));
         Assert.That(containerBindings.Capacity, Is.EqualTo(1));
     }
+
+    private sealed class NumberedItem : IInterface1, IAsyncDisposable
+    {
+        public int Id { get; }
+        public bool Initialized { get; private set; }
+        public bool Disposed { get; private set; }
+
+        public NumberedItem(int id) => Id = id;
+
+        public Task InitializeAsync(CancellationToken ct)
+        {
+            Initialized = true;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(100)]
+    [TestCase(1000)]
+    public async Task TestMultipleBindingsForSameApparentTypePreservesOrderAndLifecycle(int count)
+    {
+        var items = new NumberedItem[count];
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var item = new NumberedItem(i);
+                items[i] = item;
+                b.Bind<IInterface1, NumberedItem>()
+                    .FromInstance(item)
+                    .InitializeAsync((o, ct) => ((NumberedItem)o).InitializeAsync(ct));
+            }
+        }).Build(CancellationToken.None);
+
+        var first = container.Resolve<IInterface1>();
+        var all = container.ResolveAll<IInterface1>();
+
+        Assert.That(first, Is.SameAs(items[0]));
+        Assert.That(all, Has.Count.EqualTo(count));
+        for (int i = 0; i < count; i++)
+        {
+            Assert.That(all[i], Is.SameAs(items[i]));
+            Assert.That(items[i].Initialized, Is.True);
+        }
+
+        await container.DisposeAsync();
+
+        for (int i = 0; i < count; i++)
+        {
+            Assert.That(items[i].Disposed, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task TestUnbindAndRebindWithChainedBindings()
+    {
+        await using var container1 = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(1));
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(2));
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(3));
+            b.Unbind<IInterface1>();
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(4));
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(5));
+        }).Build(CancellationToken.None);
+
+        Assert.That(((NumberedItem)container1.Resolve<IInterface1>()).Id, Is.EqualTo(4));
+        var all1 = container1.ResolveAll<IInterface1>();
+        Assert.That(all1, Has.Count.EqualTo(2));
+        Assert.That(((NumberedItem)all1[0]).Id, Is.EqualTo(4));
+        Assert.That(((NumberedItem)all1[1]).Id, Is.EqualTo(5));
+
+        await using var container2 = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(1));
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(2));
+            b.Bind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(3));
+            b.Rebind<IInterface1, NumberedItem>().FromInstance(new NumberedItem(99));
+        }).Build(CancellationToken.None);
+
+        Assert.That(((NumberedItem)container2.Resolve<IInterface1>()).Id, Is.EqualTo(99));
+        var all2 = container2.ResolveAll<IInterface1>();
+        Assert.That(all2, Has.Count.EqualTo(1));
+        Assert.That(((NumberedItem)all2[0]).Id, Is.EqualTo(99));
+    }
+
+    [Test]
+    public async Task TestBindingsCapacityEdgeCases()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DiContainerBindings(bindingsCapacity: -1));
+
+        await using var empty = await new DiContainerBindings(bindingsCapacity: 0).Build(CancellationToken.None);
+        Assert.That(empty.WouldResolve<int>(), Is.False);
+
+        await using var grownFromZero = await new DiContainerBindings(bindingsCapacity: 0).Install(b =>
+        {
+            b.Bind<int>().FromInstance(1);
+            b.Bind<int>().FromInstance(2);
+            b.Bind<string>().FromInstance("ok");
+        }).Build(CancellationToken.None);
+        Assert.That(grownFromZero.ResolveAll<int>(), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(grownFromZero.Resolve<string>(), Is.EqualTo("ok"));
+
+        await using var grownFromOne = await new DiContainerBindings(bindingsCapacity: 1).Install(b =>
+        {
+            b.Bind<int>().FromInstance(10);
+            b.Bind<string>().FromInstance("a");
+            b.Bind<double>().FromInstance(2.5);
+            b.Bind<long>().FromInstance(3L);
+            b.Bind<bool>().FromInstance(true);
+        }).Build(CancellationToken.None);
+        Assert.That(grownFromOne.Resolve<int>(), Is.EqualTo(10));
+        Assert.That(grownFromOne.Resolve<string>(), Is.EqualTo("a"));
+        Assert.That(grownFromOne.Resolve<double>(), Is.EqualTo(2.5));
+        Assert.That(grownFromOne.Resolve<long>(), Is.EqualTo(3L));
+        Assert.That(grownFromOne.Resolve<bool>(), Is.True);
+    }
+
+    [Test]
+    public void TestResolveInstanceWithMultipleBindingsReturnsFirstAndRespectsUnbind()
+    {
+        var bindings = new DiContainerBindings();
+        bindings.Bind<int>().FromInstance(10);
+        bindings.Bind<int>().FromInstance(20);
+
+        Assert.That(bindings.ResolveInstance<int>(), Is.EqualTo(10));
+
+        bindings.Unbind<int>();
+        Assert.That(bindings.TryResolveInstance<int>(out _), Is.False);
+    }
+
+    private struct S0; private struct S1; private struct S2; private struct S3;
+    private struct S4; private struct S5; private struct S6; private struct S7;
+    private struct S8; private struct S9; private struct S10; private struct S11;
+    private struct S12; private struct S13; private struct S14; private struct S15;
+
+    private sealed class Pair<T1, T2>
+    {
+        public int Value { get; }
+        public Pair(int value) => Value = value;
+    }
+
+    private interface IPairVisitor
+    {
+        void Visit<T1, T2>(int id);
+    }
+
+    private static void VisitRow<T1>(int rowIndex, IPairVisitor visitor)
+    {
+        int b = rowIndex * 16;
+        visitor.Visit<T1, S0>(b + 0); visitor.Visit<T1, S1>(b + 1);
+        visitor.Visit<T1, S2>(b + 2); visitor.Visit<T1, S3>(b + 3);
+        visitor.Visit<T1, S4>(b + 4); visitor.Visit<T1, S5>(b + 5);
+        visitor.Visit<T1, S6>(b + 6); visitor.Visit<T1, S7>(b + 7);
+        visitor.Visit<T1, S8>(b + 8); visitor.Visit<T1, S9>(b + 9);
+        visitor.Visit<T1, S10>(b + 10); visitor.Visit<T1, S11>(b + 11);
+        visitor.Visit<T1, S12>(b + 12); visitor.Visit<T1, S13>(b + 13);
+        visitor.Visit<T1, S14>(b + 14); visitor.Visit<T1, S15>(b + 15);
+    }
+
+    private static void VisitAll256Pairs(IPairVisitor visitor)
+    {
+        VisitRow<S0>(0, visitor); VisitRow<S1>(1, visitor);
+        VisitRow<S2>(2, visitor); VisitRow<S3>(3, visitor);
+        VisitRow<S4>(4, visitor); VisitRow<S5>(5, visitor);
+        VisitRow<S6>(6, visitor); VisitRow<S7>(7, visitor);
+        VisitRow<S8>(8, visitor); VisitRow<S9>(9, visitor);
+        VisitRow<S10>(10, visitor); VisitRow<S11>(11, visitor);
+        VisitRow<S12>(12, visitor); VisitRow<S13>(13, visitor);
+        VisitRow<S14>(14, visitor); VisitRow<S15>(15, visitor);
+    }
+
+    private sealed class StressBindVisitor(DiContainerBindings bindings) : IPairVisitor
+    {
+        public void Visit<T1, T2>(int id)
+        {
+            bindings.Bind<Pair<T1, T2>>().FromInstance(new Pair<T1, T2>(id));
+            if (id % 10 == 0)
+            {
+                bindings.Bind<Pair<T1, T2>>().FromInstance(new Pair<T1, T2>(id + 1000));
+            }
+        }
+    }
+
+    private sealed class StressMutateVisitor(DiContainerBindings bindings) : IPairVisitor
+    {
+        public void Visit<T1, T2>(int id)
+        {
+            if (id % 2 == 1)
+            {
+                bindings.Unbind<Pair<T1, T2>>();
+                if (id % 8 == 1)
+                {
+                    bindings.Bind<Pair<T1, T2>>().FromInstance(new Pair<T1, T2>(id + 2000));
+                }
+            }
+        }
+    }
+
+    private sealed class StressVerifyVisitor(IDiContainer container) : IPairVisitor
+    {
+        public void Visit<T1, T2>(int id)
+        {
+            if (id % 2 == 1 && id % 8 != 1)
+            {
+                Assert.That(container.WouldResolve<Pair<T1, T2>>(), Is.False);
+                Assert.That(container.ResolveAll<Pair<T1, T2>>(), Is.Empty);
+                return;
+            }
+
+            var expectedFirst = id % 2 == 1 ? id + 2000 : id;
+            Assert.That(container.WouldResolve<Pair<T1, T2>>(), Is.True);
+            Assert.That(container.Resolve<Pair<T1, T2>>().Value, Is.EqualTo(expectedFirst));
+
+            var all = container.ResolveAll<Pair<T1, T2>>();
+            if (id % 2 == 0 && id % 10 == 0)
+            {
+                Assert.That(all, Has.Count.EqualTo(2));
+                Assert.That(all[0].Value, Is.EqualTo(id));
+                Assert.That(all[1].Value, Is.EqualTo(id + 1000));
+            }
+            else
+            {
+                Assert.That(all, Has.Count.EqualTo(1));
+                Assert.That(all[0].Value, Is.EqualTo(expectedFirst));
+            }
+        }
+    }
+
+    [Test]
+    public async Task TestManyDistinctTypesWithResizesCollisionsAndRemovals()
+    {
+        var bindings = new DiContainerBindings();
+        VisitAll256Pairs(new StressBindVisitor(bindings));
+        VisitAll256Pairs(new StressMutateVisitor(bindings));
+
+        await using var container = await bindings.Build(CancellationToken.None);
+        VisitAll256Pairs(new StressVerifyVisitor(container));
+    }
 }

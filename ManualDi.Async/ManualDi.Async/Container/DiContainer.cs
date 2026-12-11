@@ -12,7 +12,7 @@ namespace ManualDi.Async
     {
         public const string FailureDebugReportKey = "ManualDi.FailureDebugReport";
 
-        private readonly Dictionary<IntPtr, BindingNode> bindingsByType;
+        private readonly BindingDictionary bindingsByType;
         private readonly List<Binding> bindings;
         private readonly IDiContainer? parentDiContainer;
         private Binding? injectedBinding;
@@ -24,7 +24,7 @@ namespace ManualDi.Async
         public Binding? InjectedBinding => injectedBinding;
 
         internal DiContainer(
-            Dictionary<IntPtr, BindingNode> bindingsByType,
+            BindingDictionary bindingsByType,
             IDiContainer? parentDiContainer,
             List<object> disposables,
             CancellationTokenSource cancellationTokenSource)
@@ -172,7 +172,7 @@ namespace ManualDi.Async
                     bindings.Add(binding);
                 }
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     binding = current.Binding;
@@ -227,7 +227,7 @@ namespace ManualDi.Async
             {
                 WireDependencyBinding(node.Binding, apparentType);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     WireDependencyBinding(current.Binding, apparentType);
@@ -310,7 +310,7 @@ namespace ManualDi.Async
             {
                 resolutions.Add(node.Binding.Instance);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     resolutions.Add(current.Binding.Instance);

@@ -8,7 +8,7 @@ namespace ManualDi.Sync
     
     public sealed class DiContainerBindings
     {
-        internal readonly Dictionary<IntPtr, BindingNode> bindingsByType;
+        internal readonly BindingDictionary bindingsByType;
         private readonly List<ContainerDelegate> injectDelegates;
         private readonly List<ContainerDelegate> initializationDelegates;
         private readonly List<ContainerDelegate> startupDelegates;
@@ -41,33 +41,20 @@ namespace ManualDi.Sync
         
         internal void AddBinding(Binding binding, Type type)
         {
-            var typeIntPtr = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
-            if (bindingsByType.TryAdd(typeIntPtr, new BindingNode(binding)))
+            ref var node = ref bindingsByType.GetOrAddValueRef(type.TypeHandle.Value, out var exists);
+            if (!exists)
             {
+                node = new BindingNode(binding);
                 return;
             }
-            var node = bindingsByType[typeIntPtr];
-#elif NETSTANDARD2_0
-            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
-            {
-                bindingsByType.Add(typeIntPtr, new BindingNode(binding));
-                return;
-            }
-#endif
+
             if (node.Next is null)
             {
-                var nextChainNode = new BindingChainNode(binding);
-                bindingsByType[typeIntPtr] = new BindingNode(node.Binding, nextChainNode);
+                node = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {
-                var current = node.Next;
-                while (current.Next is not null)
-                {
-                    current = current.Next;
-                }
-                current.Next = new BindingChainNode(binding);
+                node.Next.Append(binding);
             }
         }
 

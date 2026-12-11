@@ -8,7 +8,7 @@ namespace ManualDi.Sync
 {
     public sealed class DiContainer : IDiContainer
     {
-        private readonly Dictionary<IntPtr, BindingNode> allBindings;
+        private readonly BindingDictionary allBindings;
         private readonly IDiContainer? parentDiContainer;
         private readonly CancellationTokenSource cancellationTokenSource;
         
@@ -20,7 +20,7 @@ namespace ManualDi.Sync
         public Binding? InjectedBinding => injectedBinding;
         
         internal DiContainer(
-            Dictionary<IntPtr, BindingNode> allBindings, 
+            BindingDictionary allBindings, 
             IDiContainer? parentDiContainer,
             CancellationTokenSource cancellationTokenSource,
             int? initializationsCount = null, 
@@ -40,7 +40,7 @@ namespace ManualDi.Sync
             {
                 ResolveBinding(node.Binding);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     ResolveBinding(current.Binding);
@@ -134,7 +134,7 @@ namespace ManualDi.Sync
             {
                 resolutions.Add(ResolveBinding(node.Binding));
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     resolutions.Add(ResolveBinding(current.Binding));

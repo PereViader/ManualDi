@@ -144,16 +144,20 @@ namespace ManualDi.Sync
 
             try
             {
-                if (disposeActions.Count > 0)
+                if (disposeActions.Count == 1)
+                {
+                    diContainer.QueueDispose(disposeActions[0]);
+                }
+                else if (disposeActions.Count > 1)
                 {
                     var actions = disposeActions;
-                    diContainer.QueueDispose(new ActionDisposableWrapper(() =>
+                    diContainer.QueueDispose(() =>
                     {
                         for (int i = actions.Count - 1; i >= 0; i--)
                         {
                             actions[i].Invoke();
                         }
-                    }));
+                    });
                 }
 
                 diContainer.Initialize();

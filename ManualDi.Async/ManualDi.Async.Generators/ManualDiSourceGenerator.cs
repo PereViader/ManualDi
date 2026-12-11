@@ -44,8 +44,9 @@ namespace ManualDi.Async.Generators
             var className = GeneratorHelpers.FullyQualifyTypeWithoutNullable(symbol);
             var fileName = GeneratorHelpers.FormatGeneratedTypeName(className, "_Extensions");
 
-            var typeParameters = symbol.TypeParameters.Length > 0
-                ? string.Join(", ", symbol.TypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
+            var allTypeParameters = GeneratorHelpers.GetAllTypeParameters(symbol);
+            var typeParameters = allTypeParameters.Length > 0
+                ? string.Join(", ", allTypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
@@ -55,7 +56,7 @@ namespace ManualDi.Async.Generators
             var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
             var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
-            var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(symbol);
+            var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
             var baseTypesAndInterfaces = new List<string>();
             baseTypesAndInterfaces.Add(symbol.ToDisplayString());
@@ -394,8 +395,9 @@ namespace ManualDi.Async.Generators
 
             var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
             var baseExtensionsClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Extensions");
-            var typeArguments = new List<string>(baseType.TypeArguments.Length);
-            foreach (var typeArgument in baseType.TypeArguments)
+            var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseType);
+            var typeArguments = new List<string>(allBaseTypeArguments.Length);
+            foreach (var typeArgument in allBaseTypeArguments)
             {
                 typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
             }

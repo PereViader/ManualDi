@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -81,32 +82,103 @@ namespace ManualDi.Async.Generators
             return sb.ToString();
         }
 
+        public static ImmutableArray<ITypeParameterSymbol> GetAllTypeParameters(INamedTypeSymbol symbol)
+        {
+            if (symbol.ContainingType is null)
+            {
+                return symbol.TypeParameters;
+            }
+
+            var chain = new List<INamedTypeSymbol>();
+            var current = symbol;
+            while (current is not null)
+            {
+                if (current.TypeParameters.Length > 0)
+                {
+                    chain.Add(current);
+                }
+                current = current.ContainingType;
+            }
+
+            if (chain.Count == 0)
+            {
+                return ImmutableArray<ITypeParameterSymbol>.Empty;
+            }
+
+            var result = ImmutableArray.CreateBuilder<ITypeParameterSymbol>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                result.AddRange(chain[i].TypeParameters);
+            }
+
+            return result.ToImmutable();
+        }
+
+        public static ImmutableArray<ITypeSymbol> GetAllTypeArguments(INamedTypeSymbol symbol)
+        {
+            if (symbol.ContainingType is null)
+            {
+                return symbol.TypeArguments;
+            }
+
+            var chain = new List<INamedTypeSymbol>();
+            var current = symbol;
+            while (current is not null)
+            {
+                if (current.TypeArguments.Length > 0)
+                {
+                    chain.Add(current);
+                }
+                current = current.ContainingType;
+            }
+
+            if (chain.Count == 0)
+            {
+                return ImmutableArray<ITypeSymbol>.Empty;
+            }
+
+            var result = ImmutableArray.CreateBuilder<ITypeSymbol>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                result.AddRange(chain[i].TypeArguments);
+            }
+
+            return result.ToImmutable();
+        }
+
         public static string? GetTypeParameterConstraints(INamedTypeSymbol symbol)
         {
-            if (symbol.TypeParameters.Length == 0)
+            return GetTypeParameterConstraints(GetAllTypeParameters(symbol));
+        }
+
+        public static string? GetTypeParameterConstraints(ImmutableArray<ITypeParameterSymbol> typeParameters)
+        {
+            if (typeParameters.Length == 0)
             {
                 return null;
             }
 
             var sb = new StringBuilder();
-            foreach (var typeParameter in symbol.TypeParameters)
+            foreach (var typeParameter in typeParameters)
             {
                 var constraints = new List<string>();
                 if (typeParameter.HasReferenceTypeConstraint)
                 {
-                    constraints.Add("class");
+                    constraints.Add(typeParameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated
+                        ? "class?"
+                        : "class");
                 }
-                if (typeParameter.HasValueTypeConstraint)
+                if (typeParameter.HasUnmanagedTypeConstraint)
+                {
+                    constraints.Add("unmanaged");
+                }
+                else if (typeParameter.HasValueTypeConstraint)
                 {
                     constraints.Add("struct");
                 }
                 if (typeParameter.HasNotNullConstraint)
                 {
                     constraints.Add("notnull");
-                }
-                if (typeParameter.HasUnmanagedTypeConstraint)
-                {
-                    constraints.Add("unmanaged");
                 }
 
                 foreach (var constraintType in typeParameter.ConstraintTypes)
@@ -201,7 +273,7 @@ namespace ManualDi.Async.Generators
             while (currentSymbol is not null)
             {
                 var parentVisibility = currentSymbol.DeclaredAccessibility;
-                if (parentVisibility < symbol.DeclaredAccessibility)
+                if (parentVisibility < visibility)
                 {
                     visibility = parentVisibility;
                 }
@@ -241,7 +313,7 @@ namespace ManualDi.Async.Generators
 
         public static string GetDefaultImplTypeParameterName(string? typeParameters)
         {
-            if (typeParameters is null)
+            if (typeParameters is null || !typeParameters.Contains("TDefaultImpl"))
             {
                 return "TDefaultImpl";
             }

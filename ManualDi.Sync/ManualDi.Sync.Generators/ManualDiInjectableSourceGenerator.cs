@@ -58,14 +58,15 @@ namespace ManualDi.Sync.Generators
             var injectorClassName = GeneratorHelpers.FormatGeneratedTypeName(className, "_Injector");
             var fileName = injectorClassName;
 
-            var typeParameters = symbol.TypeParameters.Length > 0
-                ? string.Join(", ", symbol.TypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
+            var allTypeParameters = GeneratorHelpers.GetAllTypeParameters(symbol);
+            var typeParameters = allTypeParameters.Length > 0
+                ? string.Join(", ", allTypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var baseTypeCall = GetBaseInjectableCall(symbol, wellKnownTypes);
-            var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(symbol);
+            var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
             var hasUnityPreserve = context.SemanticModel.Compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null;
 
             return new ClassData(
@@ -80,7 +81,7 @@ namespace ManualDi.Sync.Generators
                 InjectMethodParameters: injectParameters,
                 BaseTypeCall: baseTypeCall,
                 IsAbstract: symbol.IsAbstract,
-                IsOpenGeneric: symbol.TypeParameters.Length > 0,
+                IsOpenGeneric: allTypeParameters.Length > 0,
                 HasUnityPreserve: hasUnityPreserve
             );
         }
@@ -129,8 +130,9 @@ namespace ManualDi.Sync.Generators
 
                     var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(currentBase.OriginalDefinition);
                     var baseInjectorClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Injector");
-                    var typeArguments = new List<string>(currentBase.TypeArguments.Length);
-                    foreach (var typeArgument in currentBase.TypeArguments)
+                    var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(currentBase);
+                    var typeArguments = new List<string>(allBaseTypeArguments.Length);
+                    foreach (var typeArgument in allBaseTypeArguments)
                     {
                         typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
                     }

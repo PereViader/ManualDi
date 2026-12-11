@@ -30,6 +30,18 @@ namespace ManualDi.Sync
 
             return (T)result;
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static T? ResolveNullableDefault<T>(this IDiContainer diContainer)
+        {
+            var result = diContainer.ResolveContainer(typeof(T));
+            if (result is null)
+            {
+                return default;
+            }
+
+            return (T)result;
+        }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static object? ResolveNullable(this IDiContainer diContainer, Type type)

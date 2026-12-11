@@ -51,16 +51,9 @@ namespace ManualDi.Sync.Generators
 
             if (data.InjectMethodParameters.HasValue)
             {
+                AppendRefLocals(stringBuilder, data.InjectMethodParameters, "            ");
                 stringBuilder.Append("            target.Inject(");
-
-                bool isFirst = true;
-                foreach (var param in data.InjectMethodParameters)
-                {
-                    if (!isFirst) stringBuilder.AppendLine(",");
-                    else { stringBuilder.AppendLine(); isFirst = false; }
-                    stringBuilder.Append("                ");
-                    AppendResolution(stringBuilder, param);
-                }
+                AppendArguments(stringBuilder, data.InjectMethodParameters, "                ");
 
                 stringBuilder.AppendLine("""
             );
@@ -149,6 +142,45 @@ namespace ManualDi.Sync.Generators
             """);
 
             context.AddSource("ManualDi_Injection_Registration.g.cs", SourceText.From(stringBuilder.ToString(), Encoding.UTF8));
+        }
+
+        private static void AppendRefLocals(StringBuilder sb, EquatableArray<Resolution> parameters, string indent)
+        {
+            int refIndex = 0;
+            foreach (var param in parameters)
+            {
+                if (param is RefResolution refRes)
+                {
+                    sb.Append(indent);
+                    sb.Append(refRes.TypeName);
+                    sb.Append(" __ref");
+                    sb.Append(refIndex++);
+                    sb.Append(" = ");
+                    AppendResolution(sb, refRes.Inner);
+                    sb.AppendLine(";");
+                }
+            }
+        }
+
+        private static void AppendArguments(StringBuilder sb, EquatableArray<Resolution> parameters, string indent)
+        {
+            bool isFirst = true;
+            int refIndex = 0;
+            foreach (var param in parameters)
+            {
+                if (!isFirst) sb.AppendLine(",");
+                else { sb.AppendLine(); isFirst = false; }
+                sb.Append(indent);
+                if (param is RefResolution)
+                {
+                    sb.Append("ref __ref");
+                    sb.Append(refIndex++);
+                }
+                else
+                {
+                    AppendResolution(sb, param);
+                }
+            }
         }
 
         private static void AppendResolution(StringBuilder sb, Resolution resolution)

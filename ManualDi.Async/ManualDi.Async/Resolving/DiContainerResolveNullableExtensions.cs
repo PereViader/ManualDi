@@ -48,6 +48,18 @@ namespace ManualDi.Async
 
             return (T)result;
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static T? ResolveNullableDefault<T>(this IDiContainer diContainer)
+        {
+            var result = diContainer.ResolveContainer(typeof(T));
+            if (result is null)
+            {
+                return default;
+            }
+
+            return (T)result;
+        }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static async Task<T?> ResolveNullableValueAsync<T>(this IDiContainer diContainer)

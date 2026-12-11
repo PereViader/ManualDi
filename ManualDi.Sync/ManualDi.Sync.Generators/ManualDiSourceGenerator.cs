@@ -322,7 +322,7 @@ namespace ManualDi.Sync.Generators
             var injectMethod = classSymbol
                 .GetMembers()
                 .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false })
+                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false, IsGenericMethod: false })
                 .OrderByDescending(x => x.DeclaredAccessibility)
                 .FirstOrDefault();
 
@@ -351,6 +351,7 @@ namespace ManualDi.Sync.Generators
                    DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
                    ReturnsVoid: true,
                    IsStatic: false,
+                   IsGenericMethod: false,
                    Parameters.Length: 0
                });
         }
@@ -395,7 +396,13 @@ namespace ManualDi.Sync.Generators
                 return OutResolution.Instance;
             }
 
-            return CreateResolution(parameter.Type, parameter.GetAttributes(), types);
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types);
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(GeneratorHelpers.FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
         }
 
         private static Resolution CreateResolution(ITypeSymbol typeSymbol, ImmutableArray<AttributeData> attributes, WellKnownTypes types)
@@ -420,7 +427,7 @@ namespace ManualDi.Sync.Generators
             }
 
             // Enumerable check
-            var arraySymbol = (typeSymbol as IArrayTypeSymbol)?.ElementType;
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
             var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
 
             if (listGenericType is not null)
@@ -441,11 +448,26 @@ namespace ManualDi.Sync.Generators
             var method = "Resolve";
             if (keyTypeName is not null)
             {
-                method = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
+                if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
+                {
+                    method = typeSymbol.IsValueType
+                        ? "ResolveKeyedNullableValue"
+                        : typeSymbol.IsReferenceType
+                            ? "ResolveKeyedNullable"
+                            : "ResolveKeyedNullableDefault";
+                }
+                else
+                {
+                    method = "ResolveKeyed";
+                }
             }
             else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
             {
-                method = typeSymbol.IsValueType ? "ResolveNullableValue" : "ResolveNullable";
+                method = typeSymbol.IsValueType
+                    ? "ResolveNullableValue"
+                    : typeSymbol.IsReferenceType
+                        ? "ResolveNullable"
+                        : "ResolveNullableDefault";
             }
 
             return new ServiceResolution(typeName, method, keyTypeName);

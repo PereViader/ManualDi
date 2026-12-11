@@ -18,5 +18,32 @@ namespace ManualDi.Async
         {
             return (TApparent?)diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TApparent? ResolveKeyedNullableValue<TApparent, TKey>(this IDiContainer diContainer)
+            where TApparent : struct
+            where TKey : struct
+        {
+            var result = diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));
+            if (result is null)
+            {
+                return null;
+            }
+
+            return (TApparent)result;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static TApparent? ResolveKeyedNullableDefault<TApparent, TKey>(this IDiContainer diContainer)
+            where TKey : struct
+        {
+            var result = diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));
+            if (result is null)
+            {
+                return default;
+            }
+
+            return (TApparent)result;
+        }
     }
 }

@@ -91,7 +91,7 @@ namespace ManualDi.Sync.Generators
             var injectMethod = classSymbol
                 .GetMembers()
                 .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false })
+                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false, IsGenericMethod: false })
                 .OrderByDescending(x => x.DeclaredAccessibility)
                 .FirstOrDefault();
 
@@ -148,13 +148,22 @@ namespace ManualDi.Sync.Generators
 
         private static Resolution CreateResolution(IParameterSymbol parameter, WellKnownTypes types)
         {
-            var typeSymbol = parameter.Type;
-            var isOutParam = parameter.RefKind == RefKind.Out;
-            if (isOutParam)
+            if (parameter.RefKind == RefKind.Out)
             {
                 return OutResolution.Instance;
             }
 
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types);
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(GeneratorHelpers.FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
+        }
+
+        private static Resolution CreateResolution(ITypeSymbol typeSymbol, System.Collections.Immutable.ImmutableArray<AttributeData> attributes, WellKnownTypes types)
+        {
             if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
             {
                 return CancellationTokenResolution.Instance;
@@ -165,7 +174,7 @@ namespace ManualDi.Sync.Generators
                 return ContainerResolution.Instance;
             }
 
-            var keyedAttribute = parameter.GetAttributes()
+            var keyedAttribute = attributes
                 .FirstOrDefault(x => SymbolEqualityComparer.Default.Equals(x.AttributeClass, types.KeyedAttribute));
 
             string? keyTypeName = null;
@@ -175,7 +184,7 @@ namespace ManualDi.Sync.Generators
             }
 
             // Enumerable check
-            var arraySymbol = (typeSymbol as IArrayTypeSymbol)?.ElementType;
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
             var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
 
             if (listGenericType is not null)
@@ -196,11 +205,26 @@ namespace ManualDi.Sync.Generators
             var method = "Resolve";
             if (keyTypeName is not null)
             {
-                method = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
+                if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
+                {
+                    method = typeSymbol.IsValueType
+                        ? "ResolveKeyedNullableValue"
+                        : typeSymbol.IsReferenceType
+                            ? "ResolveKeyedNullable"
+                            : "ResolveKeyedNullableDefault";
+                }
+                else
+                {
+                    method = "ResolveKeyed";
+                }
             }
             else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
             {
-                method = typeSymbol.IsValueType ? "ResolveNullableValue" : "ResolveNullable";
+                method = typeSymbol.IsValueType
+                    ? "ResolveNullableValue"
+                    : typeSymbol.IsReferenceType
+                        ? "ResolveNullable"
+                        : "ResolveNullableDefault";
             }
 
             return new ServiceResolution(typeName, method, keyTypeName);

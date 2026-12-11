@@ -51,7 +51,7 @@ namespace ManualDi.Async.Generators
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
-            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
+            var (injectParameters, injectAsyncKind) = GetInjectMethodParameters(symbol, wellKnownTypes);
             var hasInitializeMethod = HasInitializeMethod(symbol);
             var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
@@ -114,6 +114,7 @@ namespace ManualDi.Async.Generators
                 ConstructorParameters: constructorParameters,
                 RequiredMembers: requiredMembers,
                 InjectMethodParameters: injectParameters,
+                InjectAsyncKind: injectAsyncKind,
                 HasInitializeMethod: hasInitializeMethod,
                 HasInitializeAsyncMethod: hasInitializeAsyncMethod,
                 IsDisposable: isDisposable,
@@ -319,18 +320,18 @@ namespace ManualDi.Async.Generators
             return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static (EquatableArray<Resolution> Parameters, InjectAsyncKind AsyncKind) GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
             var injectMethod = classSymbol
                 .GetMembers()
                 .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false })
+                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false, IsGenericMethod: false })
                 .OrderByDescending(x => x.DeclaredAccessibility)
                 .FirstOrDefault();
 
             if (injectMethod is null)
             {
-                return default;
+                return (default, InjectAsyncKind.None);
             }
 
             var parameters = new List<Resolution>(injectMethod.Parameters.Length);
@@ -339,7 +340,15 @@ namespace ManualDi.Async.Generators
                 parameters.Add(CreateResolution(parameter, types));
             }
 
-            return parameters;
+            var asyncKind = injectMethod.ReturnsVoid
+                ? InjectAsyncKind.None
+                : types.IsTask(injectMethod.ReturnType)
+                    ? InjectAsyncKind.Task
+                    : types.IsValueTask(injectMethod.ReturnType)
+                        ? InjectAsyncKind.ValueTask
+                        : InjectAsyncKind.None;
+
+            return (parameters, asyncKind);
         }
 
         private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
@@ -353,6 +362,7 @@ namespace ManualDi.Async.Generators
                    DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
                    ReturnsVoid: true,
                    IsStatic: false,
+                   IsGenericMethod: false,
                    Parameters.Length: 0
                });
         }
@@ -367,8 +377,10 @@ namespace ManualDi.Async.Generators
                    Name: "InitializeAsync",
                    DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
                    IsStatic: false,
+                   IsGenericMethod: false,
                    Parameters.Length: 1
-               } && SymbolEqualityComparer.Default.Equals(x.Parameters[0].Type, types.CancellationToken)
+               } && x.Parameters[0].RefKind == RefKind.None
+                 && SymbolEqualityComparer.Default.Equals(x.Parameters[0].Type, types.CancellationToken)
                  && types.IsTask(x.ReturnType));
         }
 
@@ -412,7 +424,13 @@ namespace ManualDi.Async.Generators
                 return OutResolution.Instance;
             }
 
-            return CreateResolution(parameter.Type, parameter.GetAttributes(), types, types.HasCyclicDependencyAttribute(parameter));
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types, types.HasCyclicDependencyAttribute(parameter));
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(GeneratorHelpers.FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
         }
 
         private static Resolution CreateResolution(
@@ -441,7 +459,7 @@ namespace ManualDi.Async.Generators
             }
 
             // Enumerable check
-            var arraySymbol = (typeSymbol as IArrayTypeSymbol)?.ElementType;
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
             var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
 
             if (listGenericType is not null)
@@ -463,11 +481,26 @@ namespace ManualDi.Async.Generators
             var method = "Resolve";
             if (keyTypeName is not null)
             {
-                method = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
+                if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
+                {
+                    method = typeSymbol.IsValueType
+                        ? "ResolveKeyedNullableValue"
+                        : typeSymbol.IsReferenceType
+                            ? "ResolveKeyedNullable"
+                            : "ResolveKeyedNullableDefault";
+                }
+                else
+                {
+                    method = "ResolveKeyed";
+                }
             }
             else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
             {
-                method = typeSymbol.IsValueType ? "ResolveNullableValue" : "ResolveNullable";
+                method = typeSymbol.IsValueType
+                    ? "ResolveNullableValue"
+                    : typeSymbol.IsReferenceType
+                        ? "ResolveNullable"
+                        : "ResolveNullableDefault";
             }
 
             return new ServiceResolution(typeName, method, isCyclic, keyTypeName);

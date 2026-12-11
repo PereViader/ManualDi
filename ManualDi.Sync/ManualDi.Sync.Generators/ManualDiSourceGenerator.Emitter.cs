@@ -26,25 +26,41 @@ namespace ManualDi.Sync.Generators
             // FromConstructor
             if (data.ConstructorParameters.HasValue)
             {
+                var hasRefParams = HasRefParameters(data.ConstructorParameters);
+
                 stringBuilder.Append($$"""
                     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Sync.Binding<{{data.ClassName}}> FromConstructor{{closedTypeParameters}}(this global::ManualDi.Sync.Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
                     {
-                        return binding.FromMethod(static c => new {{data.ClassName}}(
             """);
 
-                bool isFirst = true;
-                foreach (var param in data.ConstructorParameters)
+                if (hasRefParams)
                 {
-                    if (!isFirst) stringBuilder.AppendLine(",");
-                    else { stringBuilder.AppendLine(); isFirst = false; }
-                    stringBuilder.Append("                ");
-                    AppendResolution(stringBuilder, param);
+                    stringBuilder.AppendLine();
+                    stringBuilder.AppendLine("            return binding.FromMethod(static c =>");
+                    stringBuilder.AppendLine("            {");
+                    AppendRefLocals(stringBuilder, data.ConstructorParameters, "                ");
+                    stringBuilder.Append("                return new ");
+                    stringBuilder.Append(data.ClassName);
+                    stringBuilder.Append('(');
+                    AppendArguments(stringBuilder, data.ConstructorParameters, "                    ");
+                    stringBuilder.Append(")");
+                    AppendRequiredMembersInitializer(stringBuilder, data.RequiredMembers, "                ", "                    ");
+                    stringBuilder.AppendLine(";");
+                    stringBuilder.Append("            })");
+                }
+                else
+                {
+                    stringBuilder.AppendLine();
+                    stringBuilder.Append("            return binding.FromMethod(static c => new ");
+                    stringBuilder.Append(data.ClassName);
+                    stringBuilder.Append('(');
+                    AppendArguments(stringBuilder, data.ConstructorParameters, "                ");
+                    stringBuilder.Append(")");
+                    AppendRequiredMembersInitializer(stringBuilder, data.RequiredMembers, "            ", "                ");
+                    stringBuilder.Append(")");
                 }
 
-                stringBuilder.Append(")");
-                AppendRequiredMembersInitializer(stringBuilder, data.RequiredMembers, "            ", "                ");
-                stringBuilder.Append(")");
                 if (!data.IsDisposable)
                 {
                     stringBuilder.Append(".SkipDisposable()");
@@ -142,19 +158,10 @@ namespace ManualDi.Sync.Generators
                 stringBuilder.Append(data.ClassName);
                 stringBuilder.Append(" to = (");
                 stringBuilder.Append(data.ClassName);
-                stringBuilder.Append("""
-                )o;
-                                    to.Inject(
-                """);
-
-                bool isFirst = true;
-                foreach (var param in data.InjectMethodParameters)
-                {
-                    if (!isFirst) stringBuilder.AppendLine(",");
-                    else { stringBuilder.AppendLine(); isFirst = false; }
-                    stringBuilder.Append("                        ");
-                    AppendResolution(stringBuilder, param);
-                }
+                stringBuilder.AppendLine(")o;");
+                AppendRefLocals(stringBuilder, data.InjectMethodParameters, "                    ");
+                stringBuilder.Append("                    to.Inject(");
+                AppendArguments(stringBuilder, data.InjectMethodParameters, "                        ");
 
                 stringBuilder.Append("""
                 );
@@ -192,6 +199,58 @@ namespace ManualDi.Sync.Generators
             sb.AppendLine();
             sb.Append(braceIndent);
             sb.Append("}");
+        }
+
+        private static bool HasRefParameters(EquatableArray<Resolution> parameters)
+        {
+            foreach (var param in parameters)
+            {
+                if (param is RefResolution)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AppendRefLocals(StringBuilder sb, EquatableArray<Resolution> parameters, string indent)
+        {
+            int refIndex = 0;
+            foreach (var param in parameters)
+            {
+                if (param is RefResolution refRes)
+                {
+                    sb.Append(indent);
+                    sb.Append(refRes.TypeName);
+                    sb.Append(" __ref");
+                    sb.Append(refIndex++);
+                    sb.Append(" = ");
+                    AppendResolution(sb, refRes.Inner);
+                    sb.AppendLine(";");
+                }
+            }
+        }
+
+        private static void AppendArguments(StringBuilder sb, EquatableArray<Resolution> parameters, string indent)
+        {
+            bool isFirst = true;
+            int refIndex = 0;
+            foreach (var param in parameters)
+            {
+                if (!isFirst) sb.AppendLine(",");
+                else { sb.AppendLine(); isFirst = false; }
+                sb.Append(indent);
+                if (param is RefResolution)
+                {
+                    sb.Append("ref __ref");
+                    sb.Append(refIndex++);
+                }
+                else
+                {
+                    AppendResolution(sb, param);
+                }
+            }
         }
 
         private static void AppendResolution(StringBuilder sb, Resolution resolution)

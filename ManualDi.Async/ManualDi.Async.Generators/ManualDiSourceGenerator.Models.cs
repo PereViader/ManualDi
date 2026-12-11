@@ -2,6 +2,13 @@ namespace ManualDi.Async.Generators
 {
     public partial class ManualDiSourceGenerator
     {
+        internal enum InjectAsyncKind
+        {
+            None,
+            Task,
+            ValueTask
+        }
+
         internal record ClassData(
             string FileName,
             string ClassName,
@@ -13,6 +20,7 @@ namespace ManualDi.Async.Generators
             EquatableArray<Resolution> ConstructorParameters,
             EquatableArray<RequiredMember> RequiredMembers,
             EquatableArray<Resolution> InjectMethodParameters,
+            InjectAsyncKind InjectAsyncKind,
             bool HasInitializeMethod,
             bool HasInitializeAsyncMethod,
             bool IsDisposable,
@@ -32,6 +40,8 @@ namespace ManualDi.Async.Generators
         internal sealed record ServiceResolution(string TypeName, string ResolutionMethod, bool IsCyclic, string? KeyTypeName = null) : Resolution;
 
         internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic) : Resolution;
+
+        internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;
 
         internal sealed record OutResolution : Resolution
         {

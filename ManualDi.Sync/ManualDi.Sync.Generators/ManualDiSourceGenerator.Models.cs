@@ -32,6 +32,8 @@ namespace ManualDi.Sync.Generators
 
         internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo) : Resolution;
 
+        internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;
+
         internal sealed record OutResolution : Resolution
         {
             public static readonly OutResolution Instance = new();

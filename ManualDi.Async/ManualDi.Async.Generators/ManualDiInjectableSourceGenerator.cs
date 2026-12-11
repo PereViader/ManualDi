@@ -59,10 +59,10 @@ namespace ManualDi.Async.Generators
             var fileName = injectorClassName;
 
             var typeParameters = symbol.TypeParameters.Length > 0
-                ? string.Join(", ", symbol.TypeParameters.Select(x => x.Name))
+                ? string.Join(", ", symbol.TypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
-            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[System.Obsolete]\r\n" : "";
+            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var baseTypeCall = GetBaseInjectableCall(symbol, wellKnownTypes);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(symbol);
@@ -132,7 +132,7 @@ namespace ManualDi.Async.Generators
                     var typeArguments = new List<string>(currentBase.TypeArguments.Length);
                     foreach (var typeArgument in currentBase.TypeArguments)
                     {
-                        typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeArgument));
+                        typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
                     }
 
                     return new BaseTypeCall(baseInjectorClassName, string.Join(", ", typeArguments));

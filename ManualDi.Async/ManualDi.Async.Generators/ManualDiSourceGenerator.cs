@@ -45,10 +45,10 @@ namespace ManualDi.Async.Generators
             var fileName = GeneratorHelpers.FormatGeneratedTypeName(className, "_Extensions");
 
             var typeParameters = symbol.TypeParameters.Length > 0
-                ? string.Join(", ", symbol.TypeParameters.Select(x => x.Name))
+                ? string.Join(", ", symbol.TypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
-            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[System.Obsolete]\r\n" : "";
+            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var hasInitializeMethod = HasInitializeMethod(symbol);
@@ -397,7 +397,7 @@ namespace ManualDi.Async.Generators
             var typeArguments = new List<string>(baseType.TypeArguments.Length);
             foreach (var typeArgument in baseType.TypeArguments)
             {
-                typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeArgument));
+                typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
             }
 
             return new BaseTypeCall(baseExtensionsClassName, string.Join(", ", typeArguments));

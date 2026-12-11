@@ -234,5 +234,183 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
             Object.Destroy(parent);
             yield return null;
         }
+
+        [Test]
+        public void LinkButtonOnClick_InvokesCallbackAndRemovesListenerOnDispose()
+        {
+            var button = new GameObject().AddComponent<Button>();
+            var target = new object();
+            int callCount = 0;
+            object receivedTarget = null;
+            IDiContainer receivedContainer = null;
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(target).LinkButtonOnClick(button, (o, c) =>
+                {
+                    callCount++;
+                    receivedTarget = o;
+                    receivedContainer = c;
+                });
+            }).Build();
+
+            button.onClick.Invoke();
+            Assert.That(callCount, Is.EqualTo(1));
+            Assert.That(receivedTarget, Is.SameAs(target));
+            Assert.That(receivedContainer, Is.SameAs(container));
+
+            container.Dispose();
+
+            button.onClick.Invoke();
+            Assert.That(callCount, Is.EqualTo(1));
+
+            Object.DestroyImmediate(button.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkButtonOnClick_WhenButtonAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            var button = new GameObject().AddComponent<Button>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(new object()).LinkButtonOnClick(button, (_, _) => { });
+            }).Build();
+
+            Object.Destroy(button.gameObject);
+            yield return null;
+
+            Assert.That(button == null, Is.True);
+            Assert.DoesNotThrow(() => container.Dispose());
+        }
+
+        [Test]
+        public void LinkToggleOnValueChanged_InvokesCallbackAndRemovesListenerOnDispose()
+        {
+            var toggle = new GameObject().AddComponent<Toggle>();
+            var target = new object();
+            int callCount = 0;
+            bool receivedValue = false;
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(target).LinkToggleOnValueChanged(toggle, (o, c, v) =>
+                {
+                    callCount++;
+                    receivedValue = v;
+                });
+            }).Build();
+
+            toggle.onValueChanged.Invoke(true);
+            Assert.That(callCount, Is.EqualTo(1));
+            Assert.That(receivedValue, Is.True);
+
+            container.Dispose();
+
+            toggle.onValueChanged.Invoke(false);
+            Assert.That(callCount, Is.EqualTo(1));
+
+            Object.DestroyImmediate(toggle.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkToggleOnValueChanged_WhenToggleAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            var toggle = new GameObject().AddComponent<Toggle>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(new object()).LinkToggleOnValueChanged(toggle, (_, _, _) => { });
+            }).Build();
+
+            Object.Destroy(toggle.gameObject);
+            yield return null;
+
+            Assert.That(toggle == null, Is.True);
+            Assert.DoesNotThrow(() => container.Dispose());
+        }
+
+        [Test]
+        public void LinkSliderOnValueChanged_InvokesCallbackAndRemovesListenerOnDispose()
+        {
+            var slider = new GameObject().AddComponent<Slider>();
+            var target = new object();
+            int callCount = 0;
+            float receivedValue = 0f;
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(target).LinkSliderOnValueChanged(slider, (o, c, v) =>
+                {
+                    callCount++;
+                    receivedValue = v;
+                });
+            }).Build();
+
+            slider.onValueChanged.Invoke(0.75f);
+            Assert.That(callCount, Is.EqualTo(1));
+            Assert.That(receivedValue, Is.EqualTo(0.75f));
+
+            container.Dispose();
+
+            slider.onValueChanged.Invoke(0.25f);
+            Assert.That(callCount, Is.EqualTo(1));
+
+            Object.DestroyImmediate(slider.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator LinkSliderOnValueChanged_WhenSliderAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            var slider = new GameObject().AddComponent<Slider>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(new object()).LinkSliderOnValueChanged(slider, (_, _, _) => { });
+            }).Build();
+
+            Object.Destroy(slider.gameObject);
+            yield return null;
+
+            Assert.That(slider == null, Is.True);
+            Assert.DoesNotThrow(() => container.Dispose());
+        }
+
+        [UnityTest]
+        public IEnumerator LinkButtonOnClick_WhenComponentOnlyDestroyed_DoesNotThrowOnDispose()
+        {
+            var go = new GameObject();
+            var button = go.AddComponent<Button>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(new object()).LinkButtonOnClick(button, (_, _) => { });
+            }).Build();
+
+            Object.Destroy(button);
+            yield return null;
+
+            Assert.That(button == null, Is.True);
+            Assert.That(go != null, Is.True);
+            Assert.DoesNotThrow(() => container.Dispose());
+
+            Object.Destroy(go);
+        }
+
+        [Test]
+        public void LinkButtonOnClick_WhenOnClickNullBeforeDispose_DoesNotThrowOnDispose()
+        {
+            var button = new GameObject().AddComponent<Button>();
+
+            var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<object>().FromInstance(new object()).LinkButtonOnClick(button, (_, _) => { });
+            }).Build();
+
+            button.onClick = null;
+            Assert.DoesNotThrow(() => container.Dispose());
+
+            Object.DestroyImmediate(button.gameObject);
+        }
     }
 }

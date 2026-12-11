@@ -193,12 +193,12 @@ public class TestRequiredMembers
         Assert.That(diagnostics, Is.Empty);
 
         var derivedFile = System.Linq.Enumerable.First(generated, x => x.Contains("ManualDi_TestNs_DerivedService_Extensions"));
-        Assert.That(derivedFile, Does.Contain("OverriddenProp = c.Resolve<TestNs.DepA>()"));
-        Assert.That(derivedFile, Does.Contain("BaseField = c.ResolveNullable<TestNs.DepB>()"));
-        Assert.That(derivedFile, Does.Contain("PartialProp = c.Resolve<TestNs.DepB>()"));
-        Assert.That(derivedFile, Does.Contain("d.ConstructorDependency<TestNs.DepA>();"));
-        Assert.That(derivedFile, Does.Contain("d.NullableConstructorDependency<TestNs.DepB>();"));
-        Assert.That(derivedFile, Does.Contain("d.ConstructorDependency<TestNs.DepB>();"));
+        Assert.That(derivedFile, Does.Contain("OverriddenProp = c.Resolve<global::TestNs.DepA>()"));
+        Assert.That(derivedFile, Does.Contain("BaseField = c.ResolveNullable<global::TestNs.DepB>()"));
+        Assert.That(derivedFile, Does.Contain("PartialProp = c.Resolve<global::TestNs.DepB>()"));
+        Assert.That(derivedFile, Does.Contain("d.ConstructorDependency<global::TestNs.DepA>();"));
+        Assert.That(derivedFile, Does.Contain("d.NullableConstructorDependency<global::TestNs.DepB>();"));
+        Assert.That(derivedFile, Does.Contain("d.ConstructorDependency<global::TestNs.DepB>();"));
         Assert.That(derivedFile.Split("OverriddenProp =").Length - 1, Is.EqualTo(1));
     }
 

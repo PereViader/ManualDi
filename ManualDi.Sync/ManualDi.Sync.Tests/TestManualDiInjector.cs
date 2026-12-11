@@ -436,12 +436,12 @@ namespace TestUnityNamespace
             var injectorFile = codeList.Find(x => x.Contains("ManualDi_TestUnityNamespace_UnityTarget_Injector"));
 
             Assert.That(regFile, Is.Not.Null);
-            Assert.That(regFile, Does.Contain("[UnityEngine.Scripting.Preserve]"));
-            Assert.That(regFile, Does.Contain("[UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]"));
-            Assert.That(regFile, Does.Contain("[System.Runtime.CompilerServices.ModuleInitializer]"));
+            Assert.That(regFile, Does.Contain("[global::UnityEngine.Scripting.Preserve]"));
+            Assert.That(regFile, Does.Contain("[global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]"));
+            Assert.That(regFile, Does.Contain("[global::System.Runtime.CompilerServices.ModuleInitializer]"));
 
             Assert.That(injectorFile, Is.Not.Null);
-            Assert.That(injectorFile, Does.Contain("[UnityEngine.Scripting.Preserve]"));
+            Assert.That(injectorFile, Does.Contain("[global::UnityEngine.Scripting.Preserve]"));
         }
 
         // --- 5-Level Interleaved Inheritance: A (injected) -> B (not) -> C (injected) -> D (not) -> E (injected) ---

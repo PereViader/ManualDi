@@ -117,7 +117,7 @@ namespace ManualDi.Async.Generators
         private static string GetDefaultImplTypeParameterName(string? typeParameters)
         {
             const string defaultName = "TDefaultImpl";
-            if (typeParameters is null)
+            if (typeParameters is null || !typeParameters.Contains(defaultName))
             {
                 return defaultName;
             }

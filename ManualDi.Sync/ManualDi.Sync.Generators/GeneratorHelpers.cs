@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -72,8 +73,13 @@ namespace ManualDi.Sync.Generators
             return sb.ToString();
         }
 
-        public static List<ITypeParameterSymbol> GetAllTypeParameters(INamedTypeSymbol symbol)
+        public static ImmutableArray<ITypeParameterSymbol> GetAllTypeParameters(INamedTypeSymbol symbol)
         {
+            if (symbol.ContainingType is null)
+            {
+                return symbol.TypeParameters;
+            }
+
             var chain = new List<INamedTypeSymbol>();
             var current = symbol;
             while (current is not null)
@@ -85,20 +91,27 @@ namespace ManualDi.Sync.Generators
                 current = current.ContainingType;
             }
 
-            var result = new List<ITypeParameterSymbol>();
-            for (int i = chain.Count - 1; i >= 0; i--)
+            if (chain.Count == 0)
             {
-                foreach (var tp in chain[i].TypeParameters)
-                {
-                    result.Add(tp);
-                }
+                return ImmutableArray<ITypeParameterSymbol>.Empty;
             }
 
-            return result;
+            var result = ImmutableArray.CreateBuilder<ITypeParameterSymbol>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                result.AddRange(chain[i].TypeParameters);
+            }
+
+            return result.ToImmutable();
         }
 
-        public static List<ITypeSymbol> GetAllTypeArguments(INamedTypeSymbol symbol)
+        public static ImmutableArray<ITypeSymbol> GetAllTypeArguments(INamedTypeSymbol symbol)
         {
+            if (symbol.ContainingType is null)
+            {
+                return symbol.TypeArguments;
+            }
+
             var chain = new List<INamedTypeSymbol>();
             var current = symbol;
             while (current is not null)
@@ -110,16 +123,18 @@ namespace ManualDi.Sync.Generators
                 current = current.ContainingType;
             }
 
-            var result = new List<ITypeSymbol>();
-            for (int i = chain.Count - 1; i >= 0; i--)
+            if (chain.Count == 0)
             {
-                foreach (var ta in chain[i].TypeArguments)
-                {
-                    result.Add(ta);
-                }
+                return ImmutableArray<ITypeSymbol>.Empty;
             }
 
-            return result;
+            var result = ImmutableArray.CreateBuilder<ITypeSymbol>();
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                result.AddRange(chain[i].TypeArguments);
+            }
+
+            return result.ToImmutable();
         }
 
         public static string? GetTypeParameterConstraints(INamedTypeSymbol symbol)
@@ -127,9 +142,9 @@ namespace ManualDi.Sync.Generators
             return GetTypeParameterConstraints(GetAllTypeParameters(symbol));
         }
 
-        public static string? GetTypeParameterConstraints(IReadOnlyList<ITypeParameterSymbol> typeParameters)
+        public static string? GetTypeParameterConstraints(ImmutableArray<ITypeParameterSymbol> typeParameters)
         {
-            if (typeParameters.Count == 0)
+            if (typeParameters.Length == 0)
             {
                 return null;
             }

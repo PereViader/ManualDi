@@ -45,7 +45,7 @@ namespace ManualDi.Sync.Generators
             var fileName = GeneratorHelpers.FormatGeneratedTypeName(className, "_Extensions");
 
             var allTypeParameters = GeneratorHelpers.GetAllTypeParameters(symbol);
-            var typeParameters = allTypeParameters.Count > 0
+            var typeParameters = allTypeParameters.Length > 0
                 ? string.Join(", ", allTypeParameters.Select(x => x.Name))
                 : null;
 
@@ -379,7 +379,7 @@ namespace ManualDi.Sync.Generators
             var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
             var baseExtensionsClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Extensions");
             var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseType);
-            var typeArguments = new List<string>(allBaseTypeArguments.Count);
+            var typeArguments = new List<string>(allBaseTypeArguments.Length);
             foreach (var typeArgument in allBaseTypeArguments)
             {
                 typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));

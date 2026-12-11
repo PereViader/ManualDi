@@ -59,7 +59,7 @@ namespace ManualDi.Sync.Generators
             var fileName = injectorClassName;
 
             var allTypeParameters = GeneratorHelpers.GetAllTypeParameters(symbol);
-            var typeParameters = allTypeParameters.Count > 0
+            var typeParameters = allTypeParameters.Length > 0
                 ? string.Join(", ", allTypeParameters.Select(x => x.Name))
                 : null;
 
@@ -81,7 +81,7 @@ namespace ManualDi.Sync.Generators
                 InjectMethodParameters: injectParameters,
                 BaseTypeCall: baseTypeCall,
                 IsAbstract: symbol.IsAbstract,
-                IsOpenGeneric: allTypeParameters.Count > 0,
+                IsOpenGeneric: allTypeParameters.Length > 0,
                 HasUnityPreserve: hasUnityPreserve
             );
         }
@@ -131,7 +131,7 @@ namespace ManualDi.Sync.Generators
                     var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(currentBase.OriginalDefinition);
                     var baseInjectorClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Injector");
                     var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(currentBase);
-                    var typeArguments = new List<string>(allBaseTypeArguments.Count);
+                    var typeArguments = new List<string>(allBaseTypeArguments.Length);
                     foreach (var typeArgument in allBaseTypeArguments)
                     {
                         typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));

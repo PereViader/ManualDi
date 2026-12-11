@@ -396,13 +396,7 @@ namespace ManualDi.Async.Generators
             var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
             var baseExtensionsClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Extensions");
             var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseType);
-            var typeArguments = new List<string>(allBaseTypeArguments.Length);
-            foreach (var typeArgument in allBaseTypeArguments)
-            {
-                typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
-            }
-
-            return new BaseTypeCall(baseExtensionsClassName, string.Join(", ", typeArguments));
+            return new BaseTypeCall(baseExtensionsClassName, GeneratorHelpers.FormatTypeArguments(allBaseTypeArguments));
         }
 
         private static Resolution CreateResolution(IParameterSymbol parameter, WellKnownTypes types)

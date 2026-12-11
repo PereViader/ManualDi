@@ -440,6 +440,28 @@ However the recommended pattern when implementing this is to use the `Bind` over
 b.Bind<IFirst, ISecond, SomeClass>().Default().FromConstructor();
 ```
 
+## DependsOn
+(ManualDi.Async**)
+
+In `ManualDi.Async`, bindings are topologically sorted before creation so that `FromMethod`/`FromMethodAsync`, `Inject`, and `Initialize` all run in dependency order (dependencies before dependents).
+
+When using `[ManualDi]` with `.Default()` and `.FromConstructor()`, the source generator emits `.DependsOn(...)` calls automatically. You only need to call `.DependsOn(...)` manually when writing custom `.FromMethod`, `.FromMethodAsync`, or `.Inject` bindings.
+
+`IDependencyResolver` provides the following methods:
+
+- `ConstructorDependency<T>()`: Required single dependency (`Resolve<T>()`). Enforces creation, injection, and initialization order; throws if `T` is not registered.
+- `NullableConstructorDependency<T>()`: Optional single dependency (`ResolveNullable<T>()`). Enforces ordering on the resolved binding if `T` is registered; does not throw if missing.
+- `AllConstructorDependency<T>()`: Multi-binding dependency (`ResolveAll<T>()`). Wires every binding in the `T` chain and propagates to parent containers so that all `T` instances are created, injected, and initialized before the consumer.
+- `InjectionDependency<T>()`: Required cyclic dependency (`[CyclicDependency]`). Validates that `T` is registered without enforcing creation/injection/initialization order.
+- `NullableInjectionDependency<T>()`: Optional or collection cyclic dependency (`[CyclicDependency]`). Neither enforces ordering nor throws if `T` is missing.
+
+```csharp
+b.Bind<PluginRunner>()
+    .FromMethod(c => new PluginRunner(c.ResolveAll<IPlugin>()))
+    .DependsOn(d => d.AllConstructorDependency<IPlugin>());
+```
+
+Note: Non-cyclic `Inject(...)` parameters (without `[CyclicDependency]`) also use `ConstructorDependency<T>()`, `NullableConstructorDependency<T>()`, and `AllConstructorDependency<T>()` so that dependencies are injected and initialized before the consumer. A separate `AllInjectionDependency<T>()` is not needed for `[CyclicDependency]` collection parameters because all instances are already constructed before `Inject` runs, zero bindings is valid, and cyclic dependencies opt out of ordering.
 
 ## Inject
 
@@ -931,6 +953,8 @@ Resolve all the registered instances from the container. If no instances are ava
 ```csharp
 List<SomeService> services = container.ResolveAll<SomeService>();
 ```
+
+When calling `ResolveAll<T>()` inside a manual `FromMethod`/`FromMethodAsync` binding in `ManualDi.Async`, pair it with `.DependsOn(d => d.AllConstructorDependency<T>())` so all bindings of `T` (including chained and parent container bindings) are created before the consumer.
 
 ## ResolveKeyed
 

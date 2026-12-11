@@ -18,11 +18,39 @@ namespace ManualDi.Async
     public delegate ValueTask AsyncDisposeObjectDelegate(object o);
     public delegate Func<ValueTask> AsyncDisposeObjectContextDelegate(object o, IDiContainer c);
 
+    /// <summary>
+    /// Declares dependencies for a binding so <see cref="DiContainer"/> can determine creation, injection, and initialization order.
+    /// </summary>
     public interface IDependencyResolver
     {
+        /// <summary>
+        /// Declares a required single dependency on <typeparamref name="T"/>.
+        /// Enforces creation, injection, and initialization order and throws if <typeparamref name="T"/> is not registered.
+        /// </summary>
         void ConstructorDependency<T>();
+
+        /// <summary>
+        /// Declares an optional single dependency on <typeparamref name="T"/>.
+        /// Enforces ordering on the resolved binding if <typeparamref name="T"/> is registered, without throwing if missing.
+        /// </summary>
         void NullableConstructorDependency<T>();
+
+        /// <summary>
+        /// Declares a multi-binding dependency on all registrations of <typeparamref name="T"/> (used with <c>ResolveAll&lt;T&gt;()</c>).
+        /// Wires every binding in the <typeparamref name="T"/> chain and propagates to parent containers.
+        /// </summary>
+        void AllConstructorDependency<T>();
+
+        /// <summary>
+        /// Declares a required cyclic dependency on <typeparamref name="T"/>.
+        /// Validates that <typeparamref name="T"/> is registered without enforcing creation, injection, or initialization order.
+        /// </summary>
         void InjectionDependency<T>();
+
+        /// <summary>
+        /// Declares an optional or collection cyclic dependency on <typeparamref name="T"/>.
+        /// Neither enforces ordering nor throws if <typeparamref name="T"/> is not registered.
+        /// </summary>
         void NullableInjectionDependency<T>();
     }
 

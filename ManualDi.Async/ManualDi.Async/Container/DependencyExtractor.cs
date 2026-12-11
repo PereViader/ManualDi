@@ -34,6 +34,11 @@ namespace ManualDi.Async
             parentResolver!.NullableConstructorDependency<T>();
         }
 
+        public void AllConstructorDependency<T>()
+        {
+            parentResolver!.AllConstructorDependency<T>();
+        }
+
         public void InjectionDependency<T>()
         {
             if (GetBinding(typeof(T)) is not null)

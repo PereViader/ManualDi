@@ -41,19 +41,12 @@ namespace ManualDi.Async
         internal void AddBinding(Binding binding, Type type)
         {
             var apparentType = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(apparentType, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[apparentType];
-#else
-            if (!bindingsByType.TryGetValue(apparentType, out var node))
-            {
-                bindingsByType.Add(apparentType, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
                 bindingsByType[apparentType] = new BindingNode(node.Binding, new BindingChainHead(binding));

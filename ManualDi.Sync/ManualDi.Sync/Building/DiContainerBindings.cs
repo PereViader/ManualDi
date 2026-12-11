@@ -42,19 +42,12 @@ namespace ManualDi.Sync
         internal void AddBinding(Binding binding, Type type)
         {
             var typeIntPtr = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(typeIntPtr, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[typeIntPtr];
-#else
-            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
-            {
-                bindingsByType.Add(typeIntPtr, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
                 bindingsByType[typeIntPtr] = new BindingNode(node.Binding, new BindingChainHead(binding));

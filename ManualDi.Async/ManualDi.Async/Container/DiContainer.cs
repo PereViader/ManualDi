@@ -12,7 +12,7 @@ namespace ManualDi.Async
     {
         public const string FailureDebugReportKey = "ManualDi.FailureDebugReport";
 
-        private readonly BindingDictionary bindingsByType;
+        private readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         private readonly List<Binding> bindings;
         private readonly IDiContainer? parentDiContainer;
         private Binding? injectedBinding;
@@ -24,7 +24,7 @@ namespace ManualDi.Async
         public Binding? InjectedBinding => injectedBinding;
 
         internal DiContainer(
-            BindingDictionary bindingsByType,
+            Dictionary<IntPtr, BindingNode> bindingsByType,
             IDiContainer? parentDiContainer,
             List<object> disposables,
             CancellationTokenSource cancellationTokenSource)

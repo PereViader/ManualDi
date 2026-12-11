@@ -6,12 +6,12 @@ namespace ManualDi.Async
 {
     internal class DependencyExtractor : IDependencyResolver
     {
-        private readonly BindingDictionary bindingsByType;
+        private readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         
         private Binding? injectedBinding;
         private IDependencyResolver? parentResolver;
 
-        public DependencyExtractor(BindingDictionary bindingsByType)
+        public DependencyExtractor(Dictionary<IntPtr, BindingNode> bindingsByType)
         {
             this.bindingsByType = bindingsByType;
         }

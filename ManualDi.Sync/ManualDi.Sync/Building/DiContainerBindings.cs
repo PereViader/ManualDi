@@ -8,7 +8,7 @@ namespace ManualDi.Sync
     
     public sealed class DiContainerBindings
     {
-        internal readonly BindingDictionary bindingsByType;
+        internal readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         private readonly List<ContainerDelegate> injectDelegates;
         private readonly List<ContainerDelegate> initializationDelegates;
         private readonly List<ContainerDelegate> startupDelegates;
@@ -41,16 +41,16 @@ namespace ManualDi.Sync
         
         internal void AddBinding(Binding binding, Type type)
         {
-            ref var node = ref bindingsByType.GetOrAddValueRef(type.TypeHandle.Value, out var exists);
-            if (!exists)
+            var typeIntPtr = type.TypeHandle.Value;
+            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
             {
-                node = new BindingNode(binding);
+                bindingsByType.Add(typeIntPtr, new BindingNode(binding));
                 return;
             }
 
             if (node.Next is null)
             {
-                node = new BindingNode(node.Binding, new BindingChainHead(binding));
+                bindingsByType[typeIntPtr] = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {

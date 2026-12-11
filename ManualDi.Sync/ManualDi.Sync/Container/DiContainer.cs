@@ -8,7 +8,7 @@ namespace ManualDi.Sync
 {
     public sealed class DiContainer : IDiContainer
     {
-        private readonly BindingDictionary allBindings;
+        private readonly Dictionary<IntPtr, BindingNode> allBindings;
         private readonly IDiContainer? parentDiContainer;
         private readonly CancellationTokenSource cancellationTokenSource;
         
@@ -20,7 +20,7 @@ namespace ManualDi.Sync
         public Binding? InjectedBinding => injectedBinding;
         
         internal DiContainer(
-            BindingDictionary allBindings, 
+            Dictionary<IntPtr, BindingNode> allBindings, 
             IDiContainer? parentDiContainer,
             CancellationTokenSource cancellationTokenSource,
             int? initializationsCount = null, 

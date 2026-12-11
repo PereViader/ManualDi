@@ -328,7 +328,18 @@ namespace ManualDi.Async.Generators
                     bool isNullable = svcRes.ResolutionMethod.Contains("Nullable");
                     var methodSvc = DetermineDependencyMethod(svcRes.IsCyclic, isNullable);
                     sb.Append($"    d.{methodSvc}<");
-                    sb.Append(svcRes.TypeName);
+                    if (svcRes.KeyTypeName is not null)
+                    {
+                        sb.Append("global::ManualDi.Async.Keyed<");
+                        sb.Append(svcRes.TypeName);
+                        sb.Append(", ");
+                        sb.Append(svcRes.KeyTypeName);
+                        sb.Append('>');
+                    }
+                    else
+                    {
+                        sb.Append(svcRes.TypeName);
+                    }
                     sb.AppendLine(">();");
                     break;
             }

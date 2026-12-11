@@ -175,13 +175,15 @@ namespace ManualDi.Async
             return dependencyExtractor.ResolveDependencies;
         }
         
-        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool calculateDependencies)
+        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
         {
-            if (calculateDependencies)
+            parentDiContainerBindings = null;
+            if (withParent)
             {
                 binding.DependsOn(GatherDependencies());
             }
-            
+
+            binding.TryToDispose = false;
             DiContainer? subContainer = null!;
 
             return binding
@@ -190,9 +192,11 @@ namespace ManualDi.Async
                     var cts = cancellationTokenSource ?? new CancellationTokenSource();
                     subContainer = new DiContainer(
                         bindingsByType,
-                        c,
+                        withParent ? c : null,
                         disposables,
                         cts);
+
+                    c.QueueAsyncDispose(subContainer);
 
                     if (ct.CanBeCanceled)
                     {
@@ -200,9 +204,9 @@ namespace ManualDi.Async
                         subContainer.QueueDispose(registration);
                     }
 
+                    subContainer.SetupBindings();
                     await subContainer.InitializeCreate();
 
-                    c.QueueAsyncDispose(subContainer);
                     return subContainer.Resolve<TConcrete>();
                 })
                 .InjectAsync(async (_, _, _) => await subContainer.InitializeInject())
@@ -258,14 +262,15 @@ namespace ManualDi.Async
                 disposables,
                 cts);
 
-            if (ct.CanBeCanceled)
-            {
-                var registration = ct.Register(() => cts.Cancel());
-                diContainer.QueueDispose(registration);
-            }
-
             try
             {
+                if (ct.CanBeCanceled)
+                {
+                    var registration = ct.Register(() => cts.Cancel());
+                    diContainer.QueueDispose(registration);
+                }
+
+                diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
                 await diContainer.InitializeInject();
                 await diContainer.InitializeInitialize();

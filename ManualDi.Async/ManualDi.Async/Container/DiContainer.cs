@@ -39,7 +39,6 @@ namespace ManualDi.Async
             
             this.bindingsByType = bindingsByType;
             this.parentDiContainer = parentDiContainer;
-            SetupBindings();
         }
         
         public string GetFailureDebugReport()
@@ -158,7 +157,7 @@ namespace ManualDi.Async
             injectedBinding = null;
         }
 
-        private void SetupBindings()
+        internal void SetupBindings()
         {
             foreach (var node in bindingsByType.Values)
             {

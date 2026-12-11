@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace ManualDi.Sync
@@ -133,11 +134,39 @@ namespace ManualDi.Sync
             return this;
         }
         
+        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
+        {
+            parentDiContainerBindings = null;
+            binding.TryToDispose = false;
+            binding.FromDelegate = (FromDelegate)(c =>
+            {
+                var subContainer = Build(withParent ? c : null);
+                try
+                {
+                    var resolved = subContainer.Resolve<TConcrete>();
+                    c.QueueDispose(subContainer);
+                    return resolved;
+                }
+                catch
+                {
+                    subContainer.Dispose();
+                    throw;
+                }
+            });
+            return binding;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DiContainer Build()
+        {
+            return Build(parentDiContainer);
+        }
+
+        private DiContainer Build(IDiContainer? runtimeParentDiContainer)
         {
             var diContainer = new DiContainer(
                 bindingsByType,
-                parentDiContainer,
+                runtimeParentDiContainer,
                 cancellationTokenSource ?? new CancellationTokenSource(),
                 containerInitializationsCount,
                 containerDisposablesCount);

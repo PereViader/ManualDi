@@ -158,45 +158,99 @@ namespace ManualDi.Async.Generators
                 return null;
             }
 
-            var sb = new StringBuilder();
+            StringBuilder? sb = null;
             foreach (var typeParameter in typeParameters)
             {
-                var constraints = new List<string>();
+                var hasConstraint = false;
+
                 if (typeParameter.HasReferenceTypeConstraint)
                 {
-                    constraints.Add(typeParameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated
-                        ? "class?"
-                        : "class");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint,
+                        typeParameter.ReferenceTypeConstraintNullableAnnotation != NullableAnnotation.NotAnnotated
+                            ? "class?"
+                            : "class");
                 }
+
                 if (typeParameter.HasUnmanagedTypeConstraint)
                 {
-                    constraints.Add("unmanaged");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "unmanaged");
                 }
                 else if (typeParameter.HasValueTypeConstraint)
                 {
-                    constraints.Add("struct");
-                }
-                if (typeParameter.HasNotNullConstraint)
-                {
-                    constraints.Add("notnull");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "struct");
                 }
 
-                foreach (var constraintType in typeParameter.ConstraintTypes)
+                if (typeParameter.HasNotNullConstraint)
                 {
-                    constraints.Add(constraintType.ToDisplayString(FullyQualifiedWithNullabilityFormat));
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "notnull");
+                }
+
+                var constraintTypes = typeParameter.ConstraintTypes;
+                var constraintNullableAnnotations = typeParameter.ConstraintNullableAnnotations;
+                for (int i = 0; i < constraintTypes.Length; i++)
+                {
+                    var constraintType = constraintTypes[i];
+                    var formatted = constraintType.ToDisplayString(FullyQualifiedWithNullabilityFormat);
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, formatted);
+                    if (i < constraintNullableAnnotations.Length &&
+                        !formatted.EndsWith("?", StringComparison.Ordinal))
+                    {
+                        var annotation = constraintNullableAnnotations[i];
+                        if (annotation == NullableAnnotation.Annotated ||
+                            (annotation == NullableAnnotation.None && constraintType.IsReferenceType))
+                        {
+                            sb!.Append('?');
+                        }
+                    }
                 }
 
                 if (typeParameter.HasConstructorConstraint)
                 {
-                    constraints.Add("new()");
-                }
-
-                if (constraints.Count > 0)
-                {
-                    sb.Append($" where {FormatMemberName(typeParameter.Name)} : {string.Join(", ", constraints)}");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "new()");
                 }
             }
 
+            return sb?.ToString();
+        }
+
+        private static void AppendConstraint(ref StringBuilder? sb, string typeParameterName, ref bool hasConstraint, string constraint)
+        {
+            sb ??= new StringBuilder();
+            if (!hasConstraint)
+            {
+                sb.Append(" where ");
+                sb.Append(FormatMemberName(typeParameterName));
+                sb.Append(" : ");
+                hasConstraint = true;
+            }
+            else
+            {
+                sb.Append(", ");
+            }
+            sb.Append(constraint);
+        }
+
+        public static string FormatTypeArguments(ImmutableArray<ITypeSymbol> typeArguments)
+        {
+            if (typeArguments.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            if (typeArguments.Length == 1)
+            {
+                return FullyQualifyTypeWithNullable(typeArguments[0]);
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < typeArguments.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+                sb.Append(FullyQualifyTypeWithNullable(typeArguments[i]));
+            }
             return sb.ToString();
         }
 

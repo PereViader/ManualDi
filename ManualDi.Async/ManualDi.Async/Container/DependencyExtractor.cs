@@ -66,7 +66,7 @@ namespace ManualDi.Async
                 injectedBinding = node.Binding;
                 injectedBinding.Dependencies?.Invoke(this);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     injectedBinding = current.Binding;

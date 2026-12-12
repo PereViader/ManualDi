@@ -308,7 +308,9 @@ namespace ManualDi.Async.Generators
             return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
             var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 
@@ -330,38 +332,29 @@ namespace ManualDi.Async.Generators
         {
             foreach (var member in classSymbol.GetMembers())
             {
-                if (member is IMethodSymbol
-                    {
-                        Name: "Initialize",
-                        ReturnsVoid: true,
-                        IsStatic: false,
-                        Parameters.Length: 0
-                    } method &&
-                    GeneratorHelpers.IsInternallyAccessible(method.DeclaredAccessibility))
+                if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeMethodCandidate(method))
                 {
-                    return true;
+                    continue;
                 }
+
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
             }
 
             return false;
         }
 
-        private static bool HasInitializeAsyncMethod(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static bool HasInitializeAsyncMethod(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
             foreach (var member in classSymbol.GetMembers())
             {
-                if (member is IMethodSymbol
-                    {
-                        Name: "InitializeAsync",
-                        IsStatic: false,
-                        Parameters.Length: 1
-                    } method &&
-                    GeneratorHelpers.IsInternallyAccessible(method.DeclaredAccessibility) &&
-                    SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken) &&
-                    types.IsTask(method.ReturnType))
+                if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeAsyncMethodCandidate(method, types))
                 {
-                    return true;
+                    continue;
                 }
+
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
             }
 
             return false;

@@ -86,7 +86,9 @@ namespace ManualDi.Async.Generators
             );
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
             var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 

@@ -329,8 +329,9 @@ namespace ManualDi.Async.Generators
             IMethodSymbol? injectMethod = null;
             foreach (var member in classSymbol.GetMembers())
             {
-                if (member is IMethodSymbol { Name: "Inject", IsStatic: false } method &&
-                    IsInternallyAccessible(method.DeclaredAccessibility) &&
+                if (member is IMethodSymbol method &&
+                    IsInjectMethodCandidate(method) &&
+                    !IsVirtualOrOverride(method) &&
                     (injectMethod is null || method.DeclaredAccessibility > injectMethod.DeclaredAccessibility))
                 {
                     injectMethod = method;
@@ -419,6 +420,52 @@ namespace ManualDi.Async.Generators
             }
 
             return candidate;
+        }
+
+        /// <summary>
+        /// Returns whether <paramref name="method"/> matches the ManualDi <c>Inject</c> convention.
+        /// </summary>
+        public static bool IsInjectMethodCandidate(IMethodSymbol method)
+        {
+            return method is { Name: "Inject", IsStatic: false } &&
+                   IsInternallyAccessible(method.DeclaredAccessibility);
+        }
+
+        /// <summary>
+        /// Returns whether <paramref name="method"/> matches the ManualDi <c>Initialize</c> convention.
+        /// </summary>
+        public static bool IsInitializeMethodCandidate(IMethodSymbol method)
+        {
+            return method is
+            {
+                Name: "Initialize",
+                ReturnsVoid: true,
+                IsStatic: false,
+                Parameters.Length: 0
+            } && IsInternallyAccessible(method.DeclaredAccessibility);
+        }
+
+        /// <summary>
+        /// Returns whether <paramref name="method"/> is declared <c>virtual</c>, <c>abstract</c>, or <c>override</c>.
+        /// </summary>
+        public static bool IsVirtualOrOverride(IMethodSymbol method)
+        {
+            return method.IsVirtual || method.IsAbstract || method.IsOverride;
+        }
+
+        /// <summary>
+        /// Returns whether <paramref name="method"/> matches the ManualDi <c>InitializeAsync</c> convention.
+        /// </summary>
+        public static bool IsInitializeAsyncMethodCandidate(IMethodSymbol method, WellKnownTypes types)
+        {
+            return method is
+            {
+                Name: "InitializeAsync",
+                IsStatic: false,
+                Parameters.Length: 1
+            } && IsInternallyAccessible(method.DeclaredAccessibility)
+              && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
+              && types.IsTask(method.ReturnType);
         }
     }
 }

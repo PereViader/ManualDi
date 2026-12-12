@@ -306,7 +306,9 @@ namespace ManualDi.Sync.Generators
             return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
             var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 
@@ -328,17 +330,12 @@ namespace ManualDi.Sync.Generators
         {
             foreach (var member in classSymbol.GetMembers())
             {
-                if (member is IMethodSymbol
-                    {
-                        Name: "Initialize",
-                        ReturnsVoid: true,
-                        IsStatic: false,
-                        Parameters.Length: 0
-                    } method &&
-                    GeneratorHelpers.IsInternallyAccessible(method.DeclaredAccessibility))
+                if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeMethodCandidate(method))
                 {
-                    return true;
+                    continue;
                 }
+
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
             }
 
             return false;

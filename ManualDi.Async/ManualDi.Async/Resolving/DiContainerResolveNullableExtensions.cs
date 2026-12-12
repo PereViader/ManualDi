@@ -7,14 +7,6 @@ namespace ManualDi.Async
 {
     public static class DiContainerResolveNullableExtensions
     {
-        /// <summary>
-        /// Caches a single completed task returning <c>default(T)</c> so unbound nullable resolutions do not allocate.
-        /// </summary>
-        private static class CompletedTaskCache<T>
-        {
-            public static readonly Task<T> Default = Task.FromResult<T>(default!);
-        }
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T? ResolveNullable<T>(this IDiContainer diContainer)
             where T : class
@@ -35,7 +27,7 @@ namespace ManualDi.Async
             var resolution = diContainer.ResolveContainer(typeof(Task<T>));
             if (resolution is null)
             {
-                return CompletedTaskCache<T?>.Default;
+                return Task.FromResult<T?>(null);
             }
 
             return (Task<T?>)resolution;
@@ -61,7 +53,7 @@ namespace ManualDi.Async
             var resolution = diContainer.ResolveContainer(typeof(Task<T>));
             if (resolution is null)
             {
-                return CompletedTaskCache<T?>.Default;
+                return Task.FromResult<T?>(null);
             }
 
             var task = (Task<T>)resolution;
@@ -90,14 +82,13 @@ namespace ManualDi.Async
             var resolution = diContainer.ResolveContainer(taskType);
             if (resolution is null)
             {
-                return CompletedTaskCache<object?>.Default;
+                return Task.FromResult<object?>(null);
             }
 
             var task = (Task)resolution;
             if (task.Status == TaskStatus.RanToCompletion)
             {
-                var result = GetTaskResult(task, taskType);
-                return result is null ? CompletedTaskCache<object?>.Default : Task.FromResult<object?>(result);
+                return Task.FromResult<object?>(GetTaskResult(task, taskType));
             }
 
             return AwaitUntypedTask(task, taskType);

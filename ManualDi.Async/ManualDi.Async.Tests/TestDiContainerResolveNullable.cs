@@ -94,16 +94,8 @@ public class TestDiContainerResolveNullable
     {
         await using var container = await new DiContainerBindings().Build(CancellationToken.None);
 
-        var objTask1 = container.ResolveNullableAsync<object>();
-        var objTask2 = container.ResolveNullableAsync<object>();
-        Assert.That(objTask1, Is.SameAs(objTask2));
-        Assert.That(await objTask1, Is.Null);
-
-        var strTask1 = container.ResolveNullableAsync<string>();
-        var strTask2 = container.ResolveNullableAsync<string>();
-        Assert.That(strTask1, Is.SameAs(strTask2));
-        Assert.That(await strTask1, Is.Null);
-
+        Assert.That(await container.ResolveNullableAsync<object>(), Is.Null);
+        Assert.That(await container.ResolveNullableAsync<string>(), Is.Null);
         Assert.That(await container.ResolveNullableAsync<Service>(), Is.Null);
         Assert.That(await container.ResolveNullableAsync<IService>(), Is.Null);
     }
@@ -193,11 +185,7 @@ public class TestDiContainerResolveNullable
     {
         await using var container = await new DiContainerBindings().Build(CancellationToken.None);
 
-        var intTask1 = container.ResolveNullableValueAsync<int>();
-        var intTask2 = container.ResolveNullableValueAsync<int>();
-        Assert.That(intTask1, Is.SameAs(intTask2));
-
-        var resolvedInt = await intTask1;
+        var resolvedInt = await container.ResolveNullableValueAsync<int>();
         Assert.That(resolvedInt.HasValue, Is.False);
         Assert.That(resolvedInt, Is.Null);
 
@@ -282,15 +270,8 @@ public class TestDiContainerResolveNullable
     {
         await using var container = await new DiContainerBindings().Build(CancellationToken.None);
 
-        var objTask1 = container.ResolveNullableAsync(typeof(object));
-        var objTask2 = container.ResolveNullableAsync(typeof(object));
-        Assert.That(objTask1, Is.SameAs(objTask2));
-        Assert.That(await objTask1, Is.Null);
-
-        var strTask = container.ResolveNullableAsync(typeof(string));
-        Assert.That(strTask, Is.SameAs(objTask1));
-        Assert.That(await strTask, Is.Null);
-
+        Assert.That(await container.ResolveNullableAsync(typeof(object)), Is.Null);
+        Assert.That(await container.ResolveNullableAsync(typeof(string)), Is.Null);
         Assert.That(await container.ResolveNullableAsync(typeof(Service)), Is.Null);
         Assert.That(await container.ResolveNullableAsync(typeof(int)), Is.Null);
         Assert.That(await container.ResolveNullableAsync(typeof(CustomValue)), Is.Null);

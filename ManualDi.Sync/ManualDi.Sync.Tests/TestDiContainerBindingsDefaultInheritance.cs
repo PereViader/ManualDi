@@ -247,4 +247,217 @@ public class TestDiContainerBindingsDefaultInheritance
 
         Assert.That(instance.DisposeCount, Is.EqualTo(1));
     }
+
+    [ManualDi]
+    public abstract class GrandparentBase
+    {
+        public readonly List<string> Order = new();
+
+        public void Inject(object instance)
+        {
+            Order.Add("GrandparentBase.Inject");
+        }
+
+        public void Initialize()
+        {
+            Order.Add("GrandparentBase.Initialize");
+        }
+    }
+
+    public class UnmarkedMiddle : GrandparentBase
+    {
+        public void Inject(string ignored)
+        {
+            Order.Add("UnmarkedMiddle.Inject");
+        }
+
+        public new void Initialize()
+        {
+            Order.Add("UnmarkedMiddle.Initialize");
+        }
+    }
+
+    [ManualDi]
+    public class GrandparentChild : UnmarkedMiddle
+    {
+        public void Inject(int instance)
+        {
+            Order.Add("GrandparentChild.Inject");
+        }
+
+        public new void Initialize()
+        {
+            Order.Add("GrandparentChild.Initialize");
+        }
+    }
+
+    [ManualDi]
+    public class EmptyGrandparentChild : UnmarkedMiddle
+    {
+    }
+
+    [ManualDi]
+    public sealed class SealedGrandparentChild : UnmarkedMiddle
+    {
+        public void Inject(int instance)
+        {
+            Order.Add("SealedGrandparentChild.Inject");
+        }
+
+        public new void Initialize()
+        {
+            Order.Add("SealedGrandparentChild.Initialize");
+        }
+    }
+
+    [Test]
+    public void TestGrandparentInheritance_SkipsUnmarkedMiddleClass()
+    {
+        using var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<object>().FromInstance(new object());
+            b.Bind<string>().FromInstance("unused");
+            b.Bind<int>().FromInstance(42);
+            b.Bind<GrandparentChild>().Default().FromConstructor();
+            b.Bind<EmptyGrandparentChild>().Default().FromConstructor();
+            b.Bind<SealedGrandparentChild>().Default().FromConstructor();
+        }).Build();
+
+        var child = diContainer.Resolve<GrandparentChild>();
+        Assert.That(child.Order, Is.EqualTo(new[]
+        {
+            "GrandparentBase.Inject",
+            "GrandparentChild.Inject",
+            "GrandparentBase.Initialize",
+            "GrandparentChild.Initialize"
+        }));
+
+        var emptyChild = diContainer.Resolve<EmptyGrandparentChild>();
+        Assert.That(emptyChild.Order, Is.EqualTo(new[]
+        {
+            "GrandparentBase.Inject",
+            "GrandparentBase.Initialize"
+        }));
+
+        var sealedChild = diContainer.Resolve<SealedGrandparentChild>();
+        Assert.That(sealedChild.Order, Is.EqualTo(new[]
+        {
+            "GrandparentBase.Inject",
+            "SealedGrandparentChild.Inject",
+            "GrandparentBase.Initialize",
+            "SealedGrandparentChild.Initialize"
+        }));
+    }
+
+    [ManualDi]
+    public class InterleavedA
+    {
+        public readonly List<string> Order = new();
+        public void Inject(object _) => Order.Add("A.Inject");
+        public void Initialize() => Order.Add("A.Initialize");
+    }
+
+    public class InterleavedB : InterleavedA
+    {
+        public void Inject(string _) => Order.Add("B.Inject");
+        public new void Initialize() => Order.Add("B.Initialize");
+    }
+
+    [ManualDi]
+    public class InterleavedC : InterleavedB
+    {
+        public void Inject(int _) => Order.Add("C.Inject");
+        public new void Initialize() => Order.Add("C.Initialize");
+    }
+
+    public class InterleavedD : InterleavedC
+    {
+        public void Inject(double _) => Order.Add("D.Inject");
+        public new void Initialize() => Order.Add("D.Initialize");
+    }
+
+    [ManualDi]
+    public class InterleavedE : InterleavedD
+    {
+        public void Inject(bool _) => Order.Add("E.Inject");
+        public new void Initialize() => Order.Add("E.Initialize");
+    }
+
+    [Test]
+    public void TestFiveLevelInterleavedInheritance()
+    {
+        using var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<object>().FromInstance(new object());
+            b.Bind<string>().FromInstance("unused");
+            b.Bind<int>().FromInstance(1);
+            b.Bind<double>().FromInstance(2.0);
+            b.Bind<bool>().FromInstance(true);
+            b.Bind<InterleavedA>().Default().FromConstructor();
+            b.Bind<InterleavedC>().Default().FromConstructor();
+            b.Bind<InterleavedE>().Default().FromConstructor();
+        }).Build();
+
+        Assert.That(diContainer.Resolve<InterleavedA>().Order, Is.EqualTo(new[]
+        {
+            "A.Inject",
+            "A.Initialize"
+        }));
+
+        Assert.That(diContainer.Resolve<InterleavedC>().Order, Is.EqualTo(new[]
+        {
+            "A.Inject",
+            "C.Inject",
+            "A.Initialize",
+            "C.Initialize"
+        }));
+
+        Assert.That(diContainer.Resolve<InterleavedE>().Order, Is.EqualTo(new[]
+        {
+            "A.Inject",
+            "C.Inject",
+            "E.Inject",
+            "A.Initialize",
+            "C.Initialize",
+            "E.Initialize"
+        }));
+    }
+
+    public class GenericUnmarkedMiddle<T> : GenericBase<T> where T : ISomething
+    {
+    }
+
+    [ManualDi]
+    public class GenericGrandChild : GenericUnmarkedMiddle<Other>
+    {
+        public void Inject(int instance)
+        {
+            Order.Add("GenericGrandChild.Inject");
+        }
+
+        public new void Initialize()
+        {
+            Order.Add("GenericGrandChild.Initialize");
+        }
+    }
+
+    [Test]
+    public void TestGenericGrandparentInheritance()
+    {
+        using var diContainer = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<Other>().FromInstance(new Other());
+            b.Bind<int>().FromInstance(42);
+            b.Bind<GenericGrandChild>().Default().FromConstructor();
+        }).Build();
+
+        var instance = diContainer.Resolve<GenericGrandChild>();
+        Assert.That(instance.Order, Is.EqualTo(new[]
+        {
+            "GenericBase.Inject",
+            "GenericGrandChild.Inject",
+            "GenericBase.Initialize",
+            "GenericGrandChild.Initialize"
+        }));
+    }
 }

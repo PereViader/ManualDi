@@ -55,7 +55,8 @@ namespace ManualDi.Async.Generators
             var hasInitializeMethod = HasInitializeMethod(symbol);
             var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
-            var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
+            var baseDiSymbol = FindBaseDiSymbol(symbol, wellKnownTypes);
+            var baseTypeCall = GetBaseTypeCall(baseDiSymbol);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
             var baseTypesAndInterfaces = new List<string>();
@@ -70,19 +71,6 @@ namespace ManualDi.Async.Generators
             {
                 baseTypesAndInterfaces.Add(tempBase.ToDisplayString());
                 tempBase = tempBase.BaseType;
-            }
-
-            INamedTypeSymbol? baseDiSymbol = null;
-            var currentBase = symbol.BaseType;
-            int currentBaseDepth = 0;
-            while (currentBase != null && currentBaseDepth++ < 100)
-            {
-                if (wellKnownTypes.HasManualDiAttribute(currentBase))
-                {
-                    baseDiSymbol = currentBase;
-                    break;
-                }
-                currentBase = currentBase.BaseType;
             }
 
             var baseDiTypesAndInterfaces = new List<string>();
@@ -379,30 +367,39 @@ namespace ManualDi.Async.Generators
             return false;
         }
 
-        private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static INamedTypeSymbol? FindBaseDiSymbol(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
-            var baseType = classSymbol.BaseType;
-            if (baseType is null) return null;
+            var currentBase = classSymbol.BaseType;
+            int depth = 0;
+            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && depth++ < 100)
+            {
+                if (types.HasManualDiAttribute(currentBase))
+                {
+                    return currentBase;
+                }
 
-            if (baseType.SpecialType is SpecialType.System_Object)
+                currentBase = currentBase.BaseType;
+            }
+
+            return null;
+        }
+
+        private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol? baseDiSymbol)
+        {
+            if (baseDiSymbol is null)
             {
                 return null;
             }
 
-            var accessibility = GeneratorHelpers.GetSymbolAccessibility(baseType);
+            var accessibility = GeneratorHelpers.GetSymbolAccessibility(baseDiSymbol);
             if (accessibility is not (Accessibility.Public or Accessibility.Internal))
             {
                 return null;
             }
 
-            if (!types.HasManualDiAttribute(baseType))
-            {
-                return null;
-            }
-
-            var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
+            var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseDiSymbol.OriginalDefinition);
             var baseExtensionsClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Extensions");
-            var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseType);
+            var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseDiSymbol);
             return new BaseTypeCall(baseExtensionsClassName, GeneratorHelpers.FormatTypeArguments(allBaseTypeArguments));
         }
 

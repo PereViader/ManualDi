@@ -394,15 +394,15 @@ public class TestAccessibility
         Assert.That(diDiagnostics, Is.Empty);
         var diFiles = diCode.ToList();
 
-        var protIntFile = diFiles.Single(f => f.Contains("PreferProtIntOverInternal_Extensions"));
-        Assert.That(protIntFile, Does.Contain("new global::TestNs.PreferProtIntOverInternal(\r\n                    c.Resolve<global::TestNs.DepProtInt>())"));
-        Assert.That(protIntFile, Does.Contain("to.Inject(\r\n                        c.Resolve<global::TestNs.DepProtInt>())"));
+        var protIntFile = diFiles.Single(f => f.Contains("PreferProtIntOverInternal_Extensions")).Replace("\r\n", "\n");
+        Assert.That(protIntFile, Does.Contain("new global::TestNs.PreferProtIntOverInternal(\n                    c.Resolve<global::TestNs.DepProtInt>())"));
+        Assert.That(protIntFile, Does.Contain("to.Inject(\n                        c.Resolve<global::TestNs.DepProtInt>())"));
         Assert.That(protIntFile, Does.Contain(".Initialize()"));
         Assert.That(protIntFile, Does.Contain(".InitializeAsync(ct)"));
 
-        var publicFile = diFiles.Single(f => f.Contains("PreferPublicOverProtInt_Extensions"));
-        Assert.That(publicFile, Does.Contain("new global::TestNs.PreferPublicOverProtInt(\r\n                    c.Resolve<global::TestNs.DepPublic>())"));
-        Assert.That(publicFile, Does.Contain("to.Inject(\r\n                        c.Resolve<global::TestNs.DepPublic>())"));
+        var publicFile = diFiles.Single(f => f.Contains("PreferPublicOverProtInt_Extensions")).Replace("\r\n", "\n");
+        Assert.That(publicFile, Does.Contain("new global::TestNs.PreferPublicOverProtInt(\n                    c.Resolve<global::TestNs.DepPublic>())"));
+        Assert.That(publicFile, Does.Contain("to.Inject(\n                        c.Resolve<global::TestNs.DepPublic>())"));
 
         var skippedFile = diFiles.Single(f => f.Contains("ProtectedAndPrivateProtectedMembersSkipped_Extensions"));
         Assert.That(skippedFile, Does.Not.Contain("FromConstructor"));

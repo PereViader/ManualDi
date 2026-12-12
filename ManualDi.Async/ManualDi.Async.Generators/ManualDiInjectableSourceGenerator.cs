@@ -211,7 +211,7 @@ namespace ManualDi.Async.Generators
                         ? "ResolveKeyedNullableValue"
                         : typeSymbol.IsReferenceType
                             ? "ResolveKeyedNullable"
-                            : "ResolveKeyedNullableDefault";
+                            : "ResolveKeyedNullableUnconstrained";
                 }
                 else
                 {
@@ -224,7 +224,7 @@ namespace ManualDi.Async.Generators
                     ? "ResolveNullableValue"
                     : typeSymbol.IsReferenceType
                         ? "ResolveNullable"
-                        : "ResolveNullableDefault";
+                        : "ResolveNullableUnconstrained";
             }
 
             return new ServiceResolution(typeName, method, keyTypeName);

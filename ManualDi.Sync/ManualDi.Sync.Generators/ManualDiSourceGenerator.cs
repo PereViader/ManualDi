@@ -454,7 +454,7 @@ namespace ManualDi.Sync.Generators
                         ? "ResolveKeyedNullableValue"
                         : typeSymbol.IsReferenceType
                             ? "ResolveKeyedNullable"
-                            : "ResolveKeyedNullableDefault";
+                            : "ResolveKeyedNullableUnconstrained";
                 }
                 else
                 {
@@ -467,7 +467,7 @@ namespace ManualDi.Sync.Generators
                     ? "ResolveNullableValue"
                     : typeSymbol.IsReferenceType
                         ? "ResolveNullable"
-                        : "ResolveNullableDefault";
+                        : "ResolveNullableUnconstrained";
             }
 
             return new ServiceResolution(typeName, method, keyTypeName);

@@ -34,7 +34,7 @@ namespace ManualDi.Sync
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static TApparent? ResolveKeyedNullableDefault<TApparent, TKey>(this IDiContainer diContainer)
+        public static TApparent? ResolveKeyedNullableUnconstrained<TApparent, TKey>(this IDiContainer diContainer)
             where TKey : struct
         {
             var result = diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));

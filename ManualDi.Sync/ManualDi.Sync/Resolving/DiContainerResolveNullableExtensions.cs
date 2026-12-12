@@ -32,7 +32,7 @@ namespace ManualDi.Sync
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? ResolveNullableDefault<T>(this IDiContainer diContainer)
+        public static T? ResolveNullableUnconstrained<T>(this IDiContainer diContainer)
         {
             var result = diContainer.ResolveContainer(typeof(T));
             if (result is null)

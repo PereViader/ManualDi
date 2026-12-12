@@ -192,7 +192,7 @@ namespace ManualDi.Async
                     c.QueueAsyncDispose(subContainer);
                     return subContainer.Resolve<TConcrete>();
                 })
-                .InjectAsync(async (_, _, _) => await subContainer.InitializeInject())
+                .InjectAsync((_, _, _) => subContainer.InitializeInject().AsTask())
                 .InitializeAsync(async (_, ct) =>
                 {
                     await subContainer.InitializeInitialize();

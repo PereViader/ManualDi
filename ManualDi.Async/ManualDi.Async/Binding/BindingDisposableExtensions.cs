@@ -40,7 +40,7 @@ namespace ManualDi.Async
         {
             binding.Inject((o, c) =>
             {
-                c.QueueAsyncDispose(async () => await asyncDisposeObjectDelegate.Invoke(o));
+                c.QueueAsyncDispose(() => asyncDisposeObjectDelegate.Invoke(o));
             });
             return binding;
         }

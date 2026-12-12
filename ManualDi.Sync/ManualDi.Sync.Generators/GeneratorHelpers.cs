@@ -311,7 +311,7 @@ namespace ManualDi.Sync.Generators
         {
             return accessibility switch
             {
-                Accessibility.Internal => "internal",
+                Accessibility.Internal or Accessibility.ProtectedOrInternal => "internal",
                 Accessibility.Protected => "protected",
                 Accessibility.Private => "private",
                 Accessibility.Public => "public",
@@ -319,14 +319,39 @@ namespace ManualDi.Sync.Generators
             };
         }
 
+        public static bool IsInternallyAccessible(Accessibility accessibility)
+        {
+            return accessibility is Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal;
+        }
+
+        public static IMethodSymbol? GetInjectMethod(INamedTypeSymbol classSymbol)
+        {
+            IMethodSymbol? injectMethod = null;
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is IMethodSymbol { Name: "Inject", IsStatic: false } method &&
+                    IsInternallyAccessible(method.DeclaredAccessibility) &&
+                    (injectMethod is null || method.DeclaredAccessibility > injectMethod.DeclaredAccessibility))
+                {
+                    injectMethod = method;
+                    if (injectMethod.DeclaredAccessibility == Accessibility.Public)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return injectMethod;
+        }
+
         public static Accessibility GetSymbolAccessibility(ISymbol symbol)
         {
-            var visibility = symbol.DeclaredAccessibility;
+            var visibility = NormalizeAccessibility(symbol.DeclaredAccessibility);
             var currentSymbol = symbol.ContainingType;
 
             while (currentSymbol is not null)
             {
-                var parentVisibility = currentSymbol.DeclaredAccessibility;
+                var parentVisibility = NormalizeAccessibility(currentSymbol.DeclaredAccessibility);
                 if (parentVisibility < visibility)
                 {
                     visibility = parentVisibility;
@@ -335,6 +360,14 @@ namespace ManualDi.Sync.Generators
             }
 
             return visibility;
+        }
+
+        private static Accessibility NormalizeAccessibility(Accessibility accessibility)
+        {
+            // Top-level static generated classes cannot expose protected internal members; emit internal instead.
+            return accessibility == Accessibility.ProtectedOrInternal
+                ? Accessibility.Internal
+                : accessibility;
         }
 
         public static bool HasAttribute(ISymbol symbol, INamedTypeSymbol? attributeSymbol)

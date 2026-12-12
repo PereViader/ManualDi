@@ -6,57 +6,11 @@ using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
 
 namespace ManualDi.Async.Generators
 {
-    internal sealed record DiagnosticInfo(
-        string MethodName,
-        string ClassName,
-        bool HasLocation,
-        string FilePath,
-        TextSpan TextSpan,
-        LinePositionSpan LineSpan)
-    {
-        public static DiagnosticInfo Create(IMethodSymbol method, INamedTypeSymbol classSymbol)
-        {
-            var location = method.Locations.Length > 0 ? method.Locations[0] : Location.None;
-            var hasLocation = location != Location.None;
-            var lineSpan = hasLocation ? location.GetLineSpan() : default;
-            return new DiagnosticInfo(
-                MethodName: method.Name,
-                ClassName: classSymbol.Name,
-                HasLocation: hasLocation,
-                FilePath: lineSpan.Path ?? string.Empty,
-                TextSpan: hasLocation ? location.SourceSpan : default,
-                LineSpan: lineSpan.Span);
-        }
-
-        public Diagnostic ToDiagnostic()
-        {
-            var location = HasLocation
-                ? Location.Create(FilePath, TextSpan, LineSpan)
-                : Location.None;
-
-            return Diagnostic.Create(
-                GeneratorHelpers.VirtualLifecycleMethodNotSupported,
-                location,
-                MethodName,
-                ClassName);
-        }
-    }
-
     internal static class GeneratorHelpers
     {
-#pragma warning disable RS2008
-        public static readonly DiagnosticDescriptor VirtualLifecycleMethodNotSupported = new DiagnosticDescriptor(
-            id: "MDI001",
-            title: "ManualDi lifecycle methods cannot be virtual, abstract, or override",
-            messageFormat: "Method '{0}' on '{1}' cannot be virtual, abstract, or override. Use non-virtual methods instead.",
-            category: "ManualDi",
-            defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
-#pragma warning restore RS2008
         public static bool IsValidClassSyntax(SyntaxNode node, CancellationToken ct)
         {
             if (node is not ClassDeclarationSyntax classDeclarationSyntax)
@@ -417,39 +371,44 @@ namespace ManualDi.Async.Generators
         }
 
         /// <summary>
-        /// Selects the non-virtual <c>Inject</c> method to emit on <paramref name="classSymbol"/> and records diagnostics for any virtual, abstract, or override <c>Inject</c> candidates.
+        /// Returns whether <paramref name="method"/> matches the ManualDi <c>InitializeAsync</c> convention.
         /// </summary>
-        public static IMethodSymbol? SelectInjectMethod(
-            INamedTypeSymbol classSymbol,
-            ref List<DiagnosticInfo>? diagnostics)
+        public static bool IsInitializeAsyncMethodCandidate(IMethodSymbol method, WellKnownTypes types)
         {
-            IMethodSymbol? publicMethod = null;
+            return method is
+            {
+                Name: "InitializeAsync",
+                DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
+                IsStatic: false,
+                Parameters.Length: 1
+            } && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
+              && types.IsTask(method.ReturnType);
+        }
+
+        /// <summary>
+        /// Selects the non-virtual <c>Inject</c> method to emit on <paramref name="classSymbol"/>, skipping any virtual, abstract, or override candidates.
+        /// </summary>
+        public static IMethodSymbol? SelectInjectMethod(INamedTypeSymbol classSymbol)
+        {
             IMethodSymbol? internalFallback = null;
             foreach (var member in classSymbol.GetMembers())
             {
-                if (member is not IMethodSymbol method || !IsInjectMethodCandidate(method))
+                if (member is not IMethodSymbol method ||
+                    !IsInjectMethodCandidate(method) ||
+                    IsVirtualOrOverride(method))
                 {
-                    continue;
-                }
-
-                if (IsVirtualOrOverride(method))
-                {
-                    diagnostics ??= new List<DiagnosticInfo>();
-                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
                     continue;
                 }
 
                 if (method.DeclaredAccessibility == Accessibility.Public)
                 {
-                    publicMethod ??= method;
+                    return method;
                 }
-                else
-                {
-                    internalFallback ??= method;
-                }
+
+                internalFallback ??= method;
             }
 
-            return publicMethod ?? internalFallback;
+            return internalFallback;
         }
     }
 }

@@ -19,8 +19,7 @@ namespace ManualDi.Sync.Generators
             bool IsSealed,
             EquatableArray<string> BaseTypesAndInterfaces,
             EquatableArray<string> BaseDiTypesAndInterfaces,
-            bool HasBaseDi,
-            EquatableArray<DiagnosticInfo> Diagnostics = default
+            bool HasBaseDi
         );
 
         internal record RequiredMember(string Name, Resolution Resolution);

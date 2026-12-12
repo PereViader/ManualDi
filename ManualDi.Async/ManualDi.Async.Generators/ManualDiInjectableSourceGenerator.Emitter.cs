@@ -10,14 +10,6 @@ namespace ManualDi.Async.Generators
     {
         private static void GenerateInjector(SourceProductionContext context, ClassData data)
         {
-            if (data.Diagnostics.Count > 0)
-            {
-                foreach (var diagnostic in data.Diagnostics)
-                {
-                    context.ReportDiagnostic(diagnostic.ToDiagnostic());
-                }
-            }
-
             var stringBuilder = new StringBuilder();
 
             stringBuilder.AppendLine("""

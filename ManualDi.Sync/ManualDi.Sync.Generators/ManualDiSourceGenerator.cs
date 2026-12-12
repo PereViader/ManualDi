@@ -51,9 +51,8 @@ namespace ManualDi.Sync.Generators
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
-            List<DiagnosticInfo>? diagnostics = null;
-            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, ref diagnostics);
-            var hasInitializeMethod = HasInitializeMethod(symbol, ref diagnostics);
+            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
+            var hasInitializeMethod = HasInitializeMethod(symbol);
             var isDisposable = wellKnownTypes.IsIDisposable(symbol);
             var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
@@ -120,8 +119,7 @@ namespace ManualDi.Sync.Generators
                 IsSealed: symbol.IsSealed,
                 BaseTypesAndInterfaces: baseTypesAndInterfaces,
                 BaseDiTypesAndInterfaces: baseDiTypesAndInterfaces,
-                HasBaseDi: hasBaseDi,
-                Diagnostics: diagnostics is not null ? (EquatableArray<DiagnosticInfo>)diagnostics : default
+                HasBaseDi: hasBaseDi
             );
         }
 
@@ -321,10 +319,9 @@ namespace ManualDi.Sync.Generators
 
         private static EquatableArray<Resolution> GetInjectMethodParameters(
             INamedTypeSymbol classSymbol,
-            WellKnownTypes types,
-            ref List<DiagnosticInfo>? diagnostics)
+            WellKnownTypes types)
         {
-            var injectMethod = GeneratorHelpers.SelectInjectMethod(classSymbol, ref diagnostics);
+            var injectMethod = GeneratorHelpers.SelectInjectMethod(classSymbol);
 
             if (injectMethod is null)
             {
@@ -340,9 +337,7 @@ namespace ManualDi.Sync.Generators
             return parameters;
         }
 
-        private static bool HasInitializeMethod(
-            INamedTypeSymbol classSymbol,
-            ref List<DiagnosticInfo>? diagnostics)
+        private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
         {
             foreach (var member in classSymbol.GetMembers())
             {
@@ -351,14 +346,7 @@ namespace ManualDi.Sync.Generators
                     continue;
                 }
 
-                if (GeneratorHelpers.IsVirtualOrOverride(method))
-                {
-                    diagnostics ??= new List<DiagnosticInfo>();
-                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
-                    return false;
-                }
-
-                return true;
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
             }
 
             return false;

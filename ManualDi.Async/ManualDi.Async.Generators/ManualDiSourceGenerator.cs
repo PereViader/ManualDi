@@ -51,10 +51,9 @@ namespace ManualDi.Async.Generators
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
-            List<DiagnosticInfo>? diagnostics = null;
-            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, ref diagnostics);
-            var hasInitializeMethod = HasInitializeMethod(symbol, ref diagnostics);
-            var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes, ref diagnostics);
+            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
+            var hasInitializeMethod = HasInitializeMethod(symbol);
+            var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
             var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
@@ -122,8 +121,7 @@ namespace ManualDi.Async.Generators
                 IsSealed: symbol.IsSealed,
                 BaseTypesAndInterfaces: baseTypesAndInterfaces,
                 BaseDiTypesAndInterfaces: baseDiTypesAndInterfaces,
-                HasBaseDi: hasBaseDi,
-                Diagnostics: diagnostics is not null ? (EquatableArray<DiagnosticInfo>)diagnostics : default
+                HasBaseDi: hasBaseDi
             );
         }
 
@@ -323,10 +321,9 @@ namespace ManualDi.Async.Generators
 
         private static EquatableArray<Resolution> GetInjectMethodParameters(
             INamedTypeSymbol classSymbol,
-            WellKnownTypes types,
-            ref List<DiagnosticInfo>? diagnostics)
+            WellKnownTypes types)
         {
-            var injectMethod = GeneratorHelpers.SelectInjectMethod(classSymbol, ref diagnostics);
+            var injectMethod = GeneratorHelpers.SelectInjectMethod(classSymbol);
 
             if (injectMethod is null)
             {
@@ -342,9 +339,7 @@ namespace ManualDi.Async.Generators
             return parameters;
         }
 
-        private static bool HasInitializeMethod(
-            INamedTypeSymbol classSymbol,
-            ref List<DiagnosticInfo>? diagnostics)
+        private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
         {
             foreach (var member in classSymbol.GetMembers())
             {
@@ -353,14 +348,7 @@ namespace ManualDi.Async.Generators
                     continue;
                 }
 
-                if (GeneratorHelpers.IsVirtualOrOverride(method))
-                {
-                    diagnostics ??= new List<DiagnosticInfo>();
-                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
-                    return false;
-                }
-
-                return true;
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
             }
 
             return false;
@@ -368,39 +356,19 @@ namespace ManualDi.Async.Generators
 
         private static bool HasInitializeAsyncMethod(
             INamedTypeSymbol classSymbol,
-            WellKnownTypes types,
-            ref List<DiagnosticInfo>? diagnostics)
+            WellKnownTypes types)
         {
             foreach (var member in classSymbol.GetMembers())
             {
-                if (member is not IMethodSymbol method || !IsInitializeAsyncMethodCandidate(method, types))
+                if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeAsyncMethodCandidate(method, types))
                 {
                     continue;
                 }
 
-                if (GeneratorHelpers.IsVirtualOrOverride(method))
-                {
-                    diagnostics ??= new List<DiagnosticInfo>();
-                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
-                    return false;
-                }
-
-                return true;
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
             }
 
             return false;
-        }
-
-        private static bool IsInitializeAsyncMethodCandidate(IMethodSymbol method, WellKnownTypes types)
-        {
-            return method is
-            {
-                Name: "InitializeAsync",
-                DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                IsStatic: false,
-                Parameters.Length: 1
-            } && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
-              && types.IsTask(method.ReturnType);
         }
 
         private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types)

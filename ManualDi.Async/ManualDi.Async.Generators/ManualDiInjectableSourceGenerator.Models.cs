@@ -21,8 +21,7 @@ namespace ManualDi.Async.Generators
             BaseTypeCall? BaseTypeCall,
             bool IsAbstract,
             bool IsOpenGeneric,
-            bool HasUnityPreserve,
-            EquatableArray<DiagnosticInfo> Diagnostics = default
+            bool HasUnityPreserve
         );
 
         internal record BaseTypeCall(string BaseInjectorClassName, string TypeArguments);

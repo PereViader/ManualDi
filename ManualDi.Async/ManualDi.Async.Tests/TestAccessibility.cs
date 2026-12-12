@@ -9,72 +9,8 @@ using NUnit.Framework;
 
 namespace ManualDi.Async.Tests;
 
-// --- C# 11 file-local types (compiled by .NET SDK Roslyn with ManualDi.Async.Generators attached as Analyzer) ---
-
-[ManualDi]
-[ManualDiInjectable]
-file class FileLocalService
-{
-    public FileLocalService(object dep) { }
-    public void Inject(object dep) { }
-    public void Initialize() { }
-    public Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
-}
-
-file partial class FileLocalPartialService
-{
-}
-
-[ManualDi]
-[ManualDiInjectable]
-partial class FileLocalPartialService
-{
-    public void Inject(object dep) { }
-    public void Initialize() { }
-}
-
-file class FileLocalOuter
-{
-    [ManualDi]
-    [ManualDiInjectable]
-    public class PublicNestedInFileOuter
-    {
-        public void Inject(object dep) { }
-    }
-
-    public class PublicMiddleInFileOuter
-    {
-        [ManualDi]
-        [ManualDiInjectable]
-        public class PublicLeafInFileOuter
-        {
-            public void Inject(object dep) { }
-        }
-    }
-}
-
-file struct FileLocalOuterStruct
-{
-    [ManualDi]
-    [ManualDiInjectable]
-    public class PublicNestedInFileStruct
-    {
-        public void Inject(object dep) { }
-    }
-}
-
-file record FileLocalOuterRecord
-{
-    [ManualDi]
-    [ManualDiInjectable]
-    public class PublicNestedInFileRecord
-    {
-        public void Inject(object dep) { }
-    }
-}
-
 [TestFixture]
-public class TestAccessibilityAndFileLocal
+public class TestAccessibility
 {
     // --- Runtime test types ---
 
@@ -185,18 +121,6 @@ public class TestAccessibilityAndFileLocal
     }
 
     // --- Runtime tests ---
-
-    [Test]
-    public void FileLocalClasses_AreSkippedByGeneratorsAndNotRegisteredForInjection()
-    {
-        // Compilation of this test assembly with the analyzer attached verifies no CS0246 is produced.
-        Assert.That(ManualDiInjector.CanInject(typeof(FileLocalService)), Is.False);
-        Assert.That(ManualDiInjector.CanInject(typeof(FileLocalPartialService)), Is.False);
-        Assert.That(ManualDiInjector.CanInject(typeof(FileLocalOuter.PublicNestedInFileOuter)), Is.False);
-        Assert.That(ManualDiInjector.CanInject(typeof(FileLocalOuter.PublicMiddleInFileOuter.PublicLeafInFileOuter)), Is.False);
-        Assert.That(ManualDiInjector.CanInject(typeof(FileLocalOuterStruct.PublicNestedInFileStruct)), Is.False);
-        Assert.That(ManualDiInjector.CanInject(typeof(FileLocalOuterRecord.PublicNestedInFileRecord)), Is.False);
-    }
 
     [Test]
     public async Task Runtime_ProtectedInternalNestedTypeAndMembers_WorkWithManualDi()

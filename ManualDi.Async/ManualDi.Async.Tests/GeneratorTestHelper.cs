@@ -45,12 +45,12 @@ namespace ManualDi.Async.Tests
             var driver = CSharpGeneratorDriver.Create(
                 [generator.AsSourceGenerator()],
                 parseOptions: parseOptions);
-            driver.RunGeneratorsAndUpdateCompilation(compilation, out var outputCompilation, out _);
+            driver.RunGeneratorsAndUpdateCompilation(compilation, out var outputCompilation, out var generatorDiagnostics);
 
             var generatedTrees = outputCompilation.SyntaxTrees.ToList();
 
             var generatedCode = generatedTrees.Skip(1).Select(x => x.ToString());
-            return (code: generatedCode, diagnostics: outputCompilation.GetDiagnostics());
+            return (code: generatedCode, diagnostics: generatorDiagnostics.AddRange(outputCompilation.GetDiagnostics()));
         }
     }
 }

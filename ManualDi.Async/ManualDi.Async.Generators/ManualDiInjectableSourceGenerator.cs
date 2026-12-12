@@ -64,8 +64,9 @@ namespace ManualDi.Async.Generators
                 : null;
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
+            List<DiagnosticInfo>? diagnostics = null;
+            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, ref diagnostics);
             var baseTypeCall = GetBaseInjectableCall(symbol, wellKnownTypes);
-            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, baseTypeCall is not null);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
             var hasUnityPreserve = context.SemanticModel.Compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null;
 
@@ -82,20 +83,17 @@ namespace ManualDi.Async.Generators
                 BaseTypeCall: baseTypeCall,
                 IsAbstract: symbol.IsAbstract,
                 IsOpenGeneric: allTypeParameters.Length > 0,
-                HasUnityPreserve: hasUnityPreserve
+                HasUnityPreserve: hasUnityPreserve,
+                Diagnostics: diagnostics is not null ? (EquatableArray<DiagnosticInfo>)diagnostics : default
             );
         }
 
         private static EquatableArray<Resolution> GetInjectMethodParameters(
             INamedTypeSymbol classSymbol,
             WellKnownTypes types,
-            bool hasBaseCall)
+            ref List<DiagnosticInfo>? diagnostics)
         {
-            var injectMethod = GeneratorHelpers.SelectInjectMethod(
-                classSymbol,
-                types.ManualDiInjectableAttribute,
-                walkThroughUnmarkedBases: true,
-                hasBaseCall);
+            var injectMethod = GeneratorHelpers.SelectInjectMethod(classSymbol, ref diagnostics);
 
             if (injectMethod is null)
             {

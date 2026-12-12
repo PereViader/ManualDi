@@ -1,4 +1,5 @@
 using System;
+using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;
 using ManualDi.Sync.Generators;
 
@@ -58,6 +59,13 @@ public class TestGeneratorModelEquality
             new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve"))
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { RequiredMembers = diffRequiredMembers }));
+
+        // Diagnostics modification
+        var diffDiagnostics = new EquatableArray<DiagnosticInfo>(new[]
+        {
+            new DiagnosticInfo("Initialize", "TestClass", true, "File.cs", new TextSpan(0, 10), new LinePositionSpan(new LinePosition(0, 0), new LinePosition(0, 10)))
+        });
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Diagnostics = diffDiagnostics }));
     }
 
     [Test]

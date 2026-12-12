@@ -6,11 +6,57 @@ using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace ManualDi.Async.Generators
 {
+    internal sealed record DiagnosticInfo(
+        string MethodName,
+        string ClassName,
+        bool HasLocation,
+        string FilePath,
+        TextSpan TextSpan,
+        LinePositionSpan LineSpan)
+    {
+        public static DiagnosticInfo Create(IMethodSymbol method, INamedTypeSymbol classSymbol)
+        {
+            var location = method.Locations.Length > 0 ? method.Locations[0] : Location.None;
+            var hasLocation = location != Location.None;
+            var lineSpan = hasLocation ? location.GetLineSpan() : default;
+            return new DiagnosticInfo(
+                MethodName: method.Name,
+                ClassName: classSymbol.Name,
+                HasLocation: hasLocation,
+                FilePath: lineSpan.Path ?? string.Empty,
+                TextSpan: hasLocation ? location.SourceSpan : default,
+                LineSpan: lineSpan.Span);
+        }
+
+        public Diagnostic ToDiagnostic()
+        {
+            var location = HasLocation
+                ? Location.Create(FilePath, TextSpan, LineSpan)
+                : Location.None;
+
+            return Diagnostic.Create(
+                GeneratorHelpers.VirtualLifecycleMethodNotSupported,
+                location,
+                MethodName,
+                ClassName);
+        }
+    }
+
     internal static class GeneratorHelpers
     {
+#pragma warning disable RS2008
+        public static readonly DiagnosticDescriptor VirtualLifecycleMethodNotSupported = new DiagnosticDescriptor(
+            id: "MDI001",
+            title: "ManualDi lifecycle methods cannot be virtual, abstract, or override",
+            messageFormat: "Method '{0}' on '{1}' cannot be virtual, abstract, or override. Use non-virtual methods instead.",
+            category: "ManualDi",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+#pragma warning restore RS2008
         public static bool IsValidClassSyntax(SyntaxNode node, CancellationToken ct)
         {
             if (node is not ClassDeclarationSyntax classDeclarationSyntax)
@@ -363,20 +409,21 @@ namespace ManualDi.Async.Generators
         }
 
         /// <summary>
-        /// Selects the <c>Inject</c> method to emit on <paramref name="classSymbol"/>, skipping overrides already invoked virtually by an ancestor.
+        /// Returns whether <paramref name="method"/> is declared <c>virtual</c>, <c>abstract</c>, or <c>override</c>.
+        /// </summary>
+        public static bool IsVirtualOrOverride(IMethodSymbol method)
+        {
+            return method.IsVirtual || method.IsAbstract || method.IsOverride;
+        }
+
+        /// <summary>
+        /// Selects the non-virtual <c>Inject</c> method to emit on <paramref name="classSymbol"/> and records diagnostics for any virtual, abstract, or override <c>Inject</c> candidates.
         /// </summary>
         public static IMethodSymbol? SelectInjectMethod(
             INamedTypeSymbol classSymbol,
-            INamedTypeSymbol? attributeSymbol,
-            bool walkThroughUnmarkedBases,
-            bool hasBaseCall,
-            int depth = 0)
+            ref List<DiagnosticInfo>? diagnostics)
         {
-            if (depth >= 100)
-            {
-                return null;
-            }
-
+            IMethodSymbol? publicMethod = null;
             IMethodSymbol? internalFallback = null;
             foreach (var member in classSymbol.GetMembers())
             {
@@ -385,188 +432,24 @@ namespace ManualDi.Async.Generators
                     continue;
                 }
 
-                // Skip overrides whose base slot is already invoked by an ancestor in the generated base-call chain.
-                if (hasBaseCall &&
-                    method.IsOverride &&
-                    IsInjectOverrideInvokedByAncestor(classSymbol, method, attributeSymbol, walkThroughUnmarkedBases, depth))
+                if (IsVirtualOrOverride(method))
                 {
+                    diagnostics ??= new List<DiagnosticInfo>();
+                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
                     continue;
                 }
 
                 if (method.DeclaredAccessibility == Accessibility.Public)
                 {
-                    return method;
+                    publicMethod ??= method;
                 }
-
-                internalFallback ??= method;
-            }
-
-            return internalFallback;
-        }
-
-        /// <summary>
-        /// Checks whether an overridden single-signature lifecycle method (<c>Initialize</c> or <c>InitializeAsync</c>) is already invoked virtually by an ancestor.
-        /// </summary>
-        public static bool IsSingleMethodOverrideInvokedByAncestor(
-            INamedTypeSymbol classSymbol,
-            IMethodSymbol method,
-            INamedTypeSymbol? attributeSymbol,
-            INamedTypeSymbol? requiredTaskSymbol = null)
-        {
-            var overridden = method.OverriddenMethod;
-            var currentBase = classSymbol.BaseType;
-            int overrideDepth = 0;
-            int baseDepth = 0;
-
-            while (overridden is not null && currentBase is not null && overrideDepth++ < 100)
-            {
-                var targetType = overridden.ContainingType;
-                if (targetType is null)
+                else
                 {
-                    return false;
-                }
-
-                var ancestor = AdvanceToMatchingInvokedAncestor(
-                    ref currentBase,
-                    ref baseDepth,
-                    targetType,
-                    attributeSymbol,
-                    walkThroughUnmarkedBases: false,
-                    out _);
-
-                if (ancestor is null)
-                {
-                    return false;
-                }
-
-                if (overridden.DeclaredAccessibility is Accessibility.Public or Accessibility.Internal &&
-                    (requiredTaskSymbol is null || IsTaskType(overridden.ReturnType, requiredTaskSymbol)))
-                {
-                    return true;
-                }
-
-                overridden = overridden.OverriddenMethod;
-            }
-
-            return false;
-        }
-
-        private static bool IsTaskType(ITypeSymbol type, INamedTypeSymbol taskSymbol)
-        {
-            return SymbolEqualityComparer.Default.Equals(type, taskSymbol) ||
-                   (type is INamedTypeSymbol named && SymbolEqualityComparer.Default.Equals(named.ConstructedFrom, taskSymbol));
-        }
-
-        private static bool IsInjectOverrideInvokedByAncestor(
-            INamedTypeSymbol classSymbol,
-            IMethodSymbol method,
-            INamedTypeSymbol? attributeSymbol,
-            bool walkThroughUnmarkedBases,
-            int depth)
-        {
-            var overridden = method.OverriddenMethod;
-            var currentBase = classSymbol.BaseType;
-            int overrideDepth = 0;
-            int baseDepth = 0;
-
-            while (overridden is not null && currentBase is not null && overrideDepth++ < 100)
-            {
-                var targetType = overridden.ContainingType;
-                if (targetType is null)
-                {
-                    return false;
-                }
-
-                var ancestor = AdvanceToMatchingInvokedAncestor(
-                    ref currentBase,
-                    ref baseDepth,
-                    targetType,
-                    attributeSymbol,
-                    walkThroughUnmarkedBases,
-                    out var hasAttribute);
-
-                if (ancestor is null)
-                {
-                    return false;
-                }
-
-                if (hasAttribute)
-                {
-                    var ancestorHasBaseCall = HasInvokedAncestor(ancestor, attributeSymbol, walkThroughUnmarkedBases);
-                    var selectedOnAncestor = SelectInjectMethod(ancestor, attributeSymbol, walkThroughUnmarkedBases, ancestorHasBaseCall, depth + 1);
-                    if (SymbolEqualityComparer.Default.Equals(selectedOnAncestor, overridden))
-                    {
-                        return true;
-                    }
-                }
-
-                overridden = overridden.OverriddenMethod;
-            }
-
-            return false;
-        }
-
-        private static INamedTypeSymbol? AdvanceToMatchingInvokedAncestor(
-            ref INamedTypeSymbol? currentBase,
-            ref int baseDepth,
-            INamedTypeSymbol targetType,
-            INamedTypeSymbol? attributeSymbol,
-            bool walkThroughUnmarkedBases,
-            out bool hasAttribute)
-        {
-            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && baseDepth++ < 100)
-            {
-                hasAttribute = HasAttribute(currentBase, attributeSymbol);
-                if (hasAttribute)
-                {
-                    if (GetSymbolAccessibility(currentBase) is not (Accessibility.Public or Accessibility.Internal))
-                    {
-                        currentBase = null;
-                        return null;
-                    }
-                }
-                else if (!walkThroughUnmarkedBases)
-                {
-                    currentBase = null;
-                    return null;
-                }
-
-                var candidate = currentBase;
-                currentBase = currentBase.BaseType;
-
-                if (SymbolEqualityComparer.Default.Equals(candidate, targetType))
-                {
-                    return candidate;
+                    internalFallback ??= method;
                 }
             }
 
-            hasAttribute = false;
-            return null;
-        }
-
-        private static bool HasInvokedAncestor(
-            INamedTypeSymbol classSymbol,
-            INamedTypeSymbol? attributeSymbol,
-            bool walkThroughUnmarkedBases)
-        {
-            var currentBase = classSymbol.BaseType;
-            int depth = 0;
-            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && depth++ < 100)
-            {
-                if (HasAttribute(currentBase, attributeSymbol))
-                {
-                    return GetSymbolAccessibility(currentBase) is Accessibility.Public or Accessibility.Internal;
-                }
-
-                if (!walkThroughUnmarkedBases)
-                {
-                    return false;
-                }
-
-                currentBase = currentBase.BaseType;
-            }
-
-            return false;
+            return publicMethod ?? internalFallback;
         }
     }
 }

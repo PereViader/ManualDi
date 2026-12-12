@@ -8,6 +8,14 @@ namespace ManualDi.Sync.Generators
     {
         private static void Generate(SourceProductionContext context, ClassData data)
         {
+            if (data.Diagnostics.Count > 0)
+            {
+                foreach (var diagnostic in data.Diagnostics)
+                {
+                    context.ReportDiagnostic(diagnostic.ToDiagnostic());
+                }
+            }
+
             var stringBuilder = new StringBuilder();
 
             stringBuilder.AppendLine($$"""

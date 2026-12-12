@@ -294,7 +294,7 @@ namespace ManualDi.Sync.Tests
         }
 
         [Test]
-        public void TestVirtualOverride_SkipsDuplicateCallsInGeneratedCode()
+        public void TestVirtualAbstractOverrideLifecycleMethods_ReportsMdi001AndSkipsEmission()
         {
             var code = @"
 using ManualDi.Sync;
@@ -304,47 +304,57 @@ namespace TestNs
     public class Dep { }
 
     [ManualDi]
-    public class Base
+    public abstract class AbstractBase
+    {
+        public abstract void Inject(Dep dep);
+        public abstract void Initialize();
+    }
+
+    [ManualDi]
+    public class VirtualBase
     {
         public virtual void Inject(Dep dep) { }
         public virtual void Initialize() { }
     }
 
     [ManualDi]
-    public class Derived : Base
+    public class OverrideDerived : VirtualBase
     {
         public override void Inject(Dep dep) { }
         public override void Initialize() { }
     }
 
     [ManualDi]
-    public sealed class SealedDerived : Derived
+    public sealed class SealedOverrideDerived : OverrideDerived
     {
-        public override void Inject(Dep dep) { }
-        public override void Initialize() { }
+        public sealed override void Inject(Dep dep) { }
+        public sealed override void Initialize() { }
+    }
+
+    [ManualDi]
+    public class InternalVirtualAndNewVirtual : VirtualBase
+    {
+        internal virtual void Inject() { }
+        public new virtual void Initialize() { }
     }
 }
 ";
             var (generatedCode, diagnostics) = GeneratorTestHelper.Generate(code);
-            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error), Is.Empty);
 
-            var baseGenerated = generatedCode.Single(x => x.Contains("class ManualDi_TestNs_Base_Extensions"));
-            Assert.That(baseGenerated, Does.Contain(".Initialize("));
-            Assert.That(baseGenerated, Does.Contain(".Inject("));
+            var mdi001 = diagnostics.Where(d => d.Id == "MDI001").ToList();
+            Assert.That(mdi001, Has.Count.EqualTo(10));
+            Assert.That(mdi001, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Error));
+            Assert.That(mdi001, Is.All.Matches<Diagnostic>(d => d.Location != Location.None));
 
-            var derivedGenerated = generatedCode.Single(x => x.Contains("class ManualDi_TestNs_Derived_Extensions"));
-            Assert.That(derivedGenerated, Does.Contain("ManualDi_TestNs_Base_Extensions.DefaultImpl<TDefaultImpl>(binding);"));
-            Assert.That(derivedGenerated, Does.Not.Contain(".Initialize("));
-            Assert.That(derivedGenerated, Does.Not.Contain(".Inject("));
-
-            var sealedGenerated = generatedCode.Single(x => x.Contains("class ManualDi_TestNs_SealedDerived_Extensions"));
-            Assert.That(sealedGenerated, Does.Contain("ManualDi_TestNs_Derived_Extensions.DefaultImpl<global::TestNs.SealedDerived>(binding);"));
-            Assert.That(sealedGenerated, Does.Not.Contain(".Initialize("));
-            Assert.That(sealedGenerated, Does.Not.Contain(".Inject("));
+            foreach (var generated in generatedCode)
+            {
+                Assert.That(generated, Does.Not.Contain(".Inject("));
+                Assert.That(generated, Does.Not.Contain(".Initialize("));
+            }
         }
 
         [Test]
-        public void TestVirtualOverride_Injectable_SkipsDuplicateCallsInGeneratedCode()
+        public void TestVirtualAbstractOverrideInjectable_ReportsMdi001AndSkipsEmission()
         {
             var code = @"
 using ManualDi.Sync;
@@ -354,114 +364,153 @@ namespace TestNs
     public class Dep { }
 
     [ManualDiInjectable]
-    public class Base
+    public abstract class AbstractInjectable
+    {
+        public abstract void Inject(Dep dep);
+    }
+
+    [ManualDiInjectable]
+    public class VirtualInjectable
     {
         public virtual void Inject(Dep dep) { }
     }
 
-    public class UnmarkedMiddle : Base
+    [ManualDiInjectable]
+    public class OverrideInjectable : VirtualInjectable
     {
         public override void Inject(Dep dep) { }
     }
 
     [ManualDiInjectable]
-    public class Derived : UnmarkedMiddle
+    public sealed class SealedOverrideInjectable : OverrideInjectable
     {
-        public override void Inject(Dep dep) { }
+        public sealed override void Inject(Dep dep) { }
     }
 }
 ";
             var (generatedCode, diagnostics) = GeneratorTestHelper.GenerateInjectable(code);
-            Assert.That(diagnostics.Where(x => x.Severity == DiagnosticSeverity.Error), Is.Empty);
 
-            var baseInjector = generatedCode.Single(x => x.Contains("class ManualDi_TestNs_Base_Injector"));
-            Assert.That(baseInjector, Does.Contain("target.Inject("));
+            var mdi001 = diagnostics.Where(d => d.Id == "MDI001").ToList();
+            Assert.That(mdi001, Has.Count.EqualTo(4));
+            Assert.That(mdi001, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Error));
 
-            var derivedInjector = generatedCode.Single(x => x.Contains("class ManualDi_TestNs_Derived_Injector"));
-            Assert.That(derivedInjector, Does.Contain("ManualDi_TestNs_Base_Injector.Inject(target, container);"));
-            Assert.That(derivedInjector, Does.Not.Contain("target.Inject("));
+            foreach (var generated in generatedCode)
+            {
+                Assert.That(generated, Does.Not.Contain("target.Inject("));
+            }
         }
 
         [Test]
-        public void TestVirtualOverride_InDifferentAssembly_SkipsDuplicateCalls()
+        public void TestVirtualInjectOverloadAlongsideNonVirtual_ReportsMdi001AndEmitsNonVirtual()
         {
-            var baseCode = @"
+            var code = @"
 using ManualDi.Sync;
 
-namespace AssemblyA
+namespace TestNs
 {
-    public class Dep { }
+    public class DepA { }
+    public class DepB { }
 
     [ManualDi]
     [ManualDiInjectable]
-    public class Base
+    public class NonVirtualFirst
     {
-        public virtual void Inject(Dep dep) { }
+        public void Inject(DepA a) { }
+        public virtual void Inject(DepB b) { }
+    }
+
+    [ManualDi]
+    [ManualDiInjectable]
+    public class VirtualFirst
+    {
+        public virtual void Inject(DepB b) { }
+        public void Inject(DepA a) { }
+    }
+}
+";
+            var (diCode, diDiag) = GeneratorTestHelper.Generate(code);
+            Assert.That(diDiag.Where(d => d.Id == "MDI001").Count(), Is.EqualTo(2));
+            foreach (var generated in diCode)
+            {
+                Assert.That(generated, Does.Contain("c.Resolve<global::TestNs.DepA>()"));
+                Assert.That(generated, Does.Not.Contain("DepB"));
+            }
+
+            var (injCode, injDiag) = GeneratorTestHelper.GenerateInjectable(code);
+            Assert.That(injDiag.Where(d => d.Id == "MDI001").Count(), Is.EqualTo(2));
+            foreach (var generated in injCode.Where(x => !x.Contains("ManualDi_Injection_Registration")))
+            {
+                Assert.That(generated, Does.Contain("container.Resolve<global::TestNs.DepA>()"));
+                Assert.That(generated, Does.Not.Contain("DepB"));
+            }
+        }
+
+        [Test]
+        public void TestAllowedNonVirtualInterfaceAndProtectedVirtual_NoDiagnostics()
+        {
+            var code = @"
+using ManualDi.Sync;
+
+namespace TestNs
+{
+    public class Dep { }
+
+    public interface ILifecycle
+    {
+        void Inject(Dep dep);
+        void Initialize();
+    }
+
+    [ManualDi]
+    [ManualDiInjectable]
+    public class InterfaceImpl : ILifecycle
+    {
+        public void Inject(Dep dep) { }
+        public void Initialize() { }
+    }
+
+    [ManualDi]
+    [ManualDiInjectable]
+    public class BaseNonVirtual
+    {
+        public void Inject(Dep dep) { }
+        public void Initialize() { }
+    }
+
+    [ManualDi]
+    [ManualDiInjectable]
+    public class DerivedHidingWithNew : BaseNonVirtual
+    {
+        public new void Inject(Dep dep) { }
+        public new void Initialize() { }
+    }
+
+    [ManualDi]
+    [ManualDiInjectable]
+    public class ProtectedVirtualOnly
+    {
+        protected virtual void Inject(Dep dep) { }
+        protected virtual void Initialize() { }
+    }
+
+    [ManualDiInjectable]
+    public class InjectableWithVirtualInitialize
+    {
+        public void Inject(Dep dep) { }
         public virtual void Initialize() { }
     }
 }
 ";
-            var references = AppDomain.CurrentDomain
-                .GetAssemblies()
-                .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location) && !a.Location.Contains("ManualDi.Sync.Tests.dll"))
-                .Select(a => MetadataReference.CreateFromFile(a.Location))
-                .ToList();
-            references.Add(MetadataReference.CreateFromFile(typeof(IDiContainer).Assembly.Location));
+            var (diCode, diDiag) = GeneratorTestHelper.Generate(code);
+            Assert.That(diDiag, Is.Empty);
+            var ifaceDi = diCode.Single(x => x.Contains("class ManualDi_TestNs_InterfaceImpl_Extensions"));
+            Assert.That(ifaceDi, Does.Contain(".Inject("));
+            Assert.That(ifaceDi, Does.Contain(".Initialize("));
 
-            var compA = CSharpCompilation.Create("AssemblyA",
-                [CSharpSyntaxTree.ParseText(baseCode)],
-                references,
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-            var driverA = CSharpGeneratorDriver.Create(
-                new ManualDiSourceGenerator().AsSourceGenerator(),
-                new ManualDiInjectableSourceGenerator().AsSourceGenerator());
-            driverA.RunGeneratorsAndUpdateCompilation(compA, out var outputCompA, out _);
-
-            using var ms = new System.IO.MemoryStream();
-            var emitResult = outputCompA.Emit(ms);
-            Assert.That(emitResult.Success, Is.True);
-            ms.Position = 0;
-            var refA = MetadataReference.CreateFromStream(ms);
-
-            var subclassCode = @"
-using AssemblyA;
-using ManualDi.Sync;
-
-namespace AssemblyB
-{
-    [ManualDi]
-    [ManualDiInjectable]
-    public class Derived : Base
-    {
-        public override void Inject(Dep dep) { }
-        public override void Initialize() { }
-    }
-}
-";
-            var referencesB = new List<MetadataReference>(references) { refA };
-            var compB = CSharpCompilation.Create("AssemblyB",
-                [CSharpSyntaxTree.ParseText(subclassCode)],
-                referencesB,
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-            var driverB = CSharpGeneratorDriver.Create(
-                new ManualDiSourceGenerator().AsSourceGenerator(),
-                new ManualDiInjectableSourceGenerator().AsSourceGenerator());
-            driverB.RunGeneratorsAndUpdateCompilation(compB, out var outputCompB, out _);
-
-            var errors = outputCompB.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error).ToList();
-            Assert.That(errors, Is.Empty);
-
-            var generatedTrees = outputCompB.SyntaxTrees.Skip(1).Select(t => t.ToString()).ToList();
-            var derivedExtensions = generatedTrees.Single(x => x.Contains("class ManualDi_AssemblyB_Derived_Extensions"));
-            Assert.That(derivedExtensions, Does.Contain("ManualDi_AssemblyA_Base_Extensions.DefaultImpl"));
-            Assert.That(derivedExtensions, Does.Not.Contain(".Initialize("));
-            Assert.That(derivedExtensions, Does.Not.Contain(".Inject("));
-
-            var derivedInjector = generatedTrees.Single(x => x.Contains("class ManualDi_AssemblyB_Derived_Injector"));
-            Assert.That(derivedInjector, Does.Contain("ManualDi_AssemblyA_Base_Injector.Inject(target, container);"));
-            Assert.That(derivedInjector, Does.Not.Contain("target.Inject("));
+            var (injCode, injDiag) = GeneratorTestHelper.GenerateInjectable(code);
+            Assert.That(injDiag, Is.Empty);
+            var ifaceInj = injCode.Single(x => x.Contains("class ManualDi_TestNs_InterfaceImpl_Injector"));
+            Assert.That(ifaceInj, Does.Contain("target.Inject("));
         }
     }
 }

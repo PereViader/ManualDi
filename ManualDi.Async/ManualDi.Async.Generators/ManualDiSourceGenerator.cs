@@ -51,12 +51,12 @@ namespace ManualDi.Async.Generators
 
             var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
             var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
-            var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
-            var hasBaseCall = baseTypeCall is not null;
-            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, hasBaseCall);
-            var hasInitializeMethod = HasInitializeMethod(symbol, wellKnownTypes, hasBaseCall);
-            var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes, hasBaseCall);
+            List<DiagnosticInfo>? diagnostics = null;
+            var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes, ref diagnostics);
+            var hasInitializeMethod = HasInitializeMethod(symbol, ref diagnostics);
+            var hasInitializeAsyncMethod = HasInitializeAsyncMethod(symbol, wellKnownTypes, ref diagnostics);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
+            var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
             var baseTypesAndInterfaces = new List<string>();
@@ -122,7 +122,8 @@ namespace ManualDi.Async.Generators
                 IsSealed: symbol.IsSealed,
                 BaseTypesAndInterfaces: baseTypesAndInterfaces,
                 BaseDiTypesAndInterfaces: baseDiTypesAndInterfaces,
-                HasBaseDi: hasBaseDi
+                HasBaseDi: hasBaseDi,
+                Diagnostics: diagnostics is not null ? (EquatableArray<DiagnosticInfo>)diagnostics : default
             );
         }
 
@@ -323,13 +324,9 @@ namespace ManualDi.Async.Generators
         private static EquatableArray<Resolution> GetInjectMethodParameters(
             INamedTypeSymbol classSymbol,
             WellKnownTypes types,
-            bool hasBaseCall)
+            ref List<DiagnosticInfo>? diagnostics)
         {
-            var injectMethod = GeneratorHelpers.SelectInjectMethod(
-                classSymbol,
-                types.ManualDiAttribute,
-                walkThroughUnmarkedBases: false,
-                hasBaseCall);
+            var injectMethod = GeneratorHelpers.SelectInjectMethod(classSymbol, ref diagnostics);
 
             if (injectMethod is null)
             {
@@ -347,8 +344,7 @@ namespace ManualDi.Async.Generators
 
         private static bool HasInitializeMethod(
             INamedTypeSymbol classSymbol,
-            WellKnownTypes types,
-            bool hasBaseCall)
+            ref List<DiagnosticInfo>? diagnostics)
         {
             foreach (var member in classSymbol.GetMembers())
             {
@@ -357,9 +353,14 @@ namespace ManualDi.Async.Generators
                     continue;
                 }
 
-                return !(hasBaseCall &&
-                         method.IsOverride &&
-                         GeneratorHelpers.IsSingleMethodOverrideInvokedByAncestor(classSymbol, method, types.ManualDiAttribute));
+                if (GeneratorHelpers.IsVirtualOrOverride(method))
+                {
+                    diagnostics ??= new List<DiagnosticInfo>();
+                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
+                    return false;
+                }
+
+                return true;
             }
 
             return false;
@@ -368,7 +369,7 @@ namespace ManualDi.Async.Generators
         private static bool HasInitializeAsyncMethod(
             INamedTypeSymbol classSymbol,
             WellKnownTypes types,
-            bool hasBaseCall)
+            ref List<DiagnosticInfo>? diagnostics)
         {
             foreach (var member in classSymbol.GetMembers())
             {
@@ -377,9 +378,14 @@ namespace ManualDi.Async.Generators
                     continue;
                 }
 
-                return !(hasBaseCall &&
-                         method.IsOverride &&
-                         GeneratorHelpers.IsSingleMethodOverrideInvokedByAncestor(classSymbol, method, types.ManualDiAttribute, types.Task));
+                if (GeneratorHelpers.IsVirtualOrOverride(method))
+                {
+                    diagnostics ??= new List<DiagnosticInfo>();
+                    diagnostics.Add(DiagnosticInfo.Create(method, classSymbol));
+                    return false;
+                }
+
+                return true;
             }
 
             return false;

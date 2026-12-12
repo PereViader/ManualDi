@@ -433,153 +433,116 @@ public class TestGeneratorIncrementalCaching
     }
 
     [Test]
-    public void ManualDiSourceGenerator_OverrideVsNew_Regenerates()
+    public void ManualDiSourceGenerator_VirtualToNonVirtual_RegeneratesAndClearsDiagnostic()
     {
-        const string withOverride = """
+        const string virtualCode = """
             using ManualDi.Sync;
             namespace TestNs
             {
                 [ManualDi]
-                public class Base
+                public class Service
                 {
                     public virtual void Inject() { }
                     public virtual void Initialize() { }
                 }
-
-                [ManualDi]
-                public class Derived : Base
-                {
-                    public override void Inject() { }
-                    public override void Initialize() { }
-                }
             }
             """;
 
-        const string withNew = """
+        const string nonVirtualCode = """
             using ManualDi.Sync;
             namespace TestNs
             {
                 [ManualDi]
-                public class Base
+                public class Service
                 {
-                    public virtual void Inject() { }
-                    public virtual void Initialize() { }
-                }
-
-                [ManualDi]
-                public class Derived : Base
-                {
-                    public new void Inject() { }
-                    public new void Initialize() { }
+                    public void Inject() { }
+                    public void Initialize() { }
                 }
             }
             """;
 
-        var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), withOverride, withNew);
+        var tree1 = CSharpSyntaxTree.ParseText(SourceText.From(virtualCode, Encoding.UTF8));
+        var compilation1 = CSharpCompilation.Create(
+            "AssemblyName",
+            [tree1],
+            References,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+                .WithNullableContextOptions(NullableContextOptions.Enable));
 
-        Assert.That(gen1, Does.Contain("class ManualDi_TestNs_Derived_Extensions"));
-        Assert.That(gen1.Split("to.Inject(").Length - 1, Is.EqualTo(1));
-        Assert.That(gen1.Split(").Initialize()").Length - 1, Is.EqualTo(1));
-        Assert.That(gen2.Split("to.Inject(").Length - 1, Is.EqualTo(2));
-        Assert.That(gen2.Split(").Initialize()").Length - 1, Is.EqualTo(2));
-        Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new ManualDiSourceGenerator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(default, trackIncrementalGeneratorSteps: true));
+
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation1, out var output1, out var genDiag1);
+        Assert.That(genDiag1.Where(d => d.Id == "MDI001").Count(), Is.EqualTo(2));
+        var gen1 = string.Join("\n", output1.SyntaxTrees.Skip(1).Select(t => t.ToString()));
+        Assert.That(gen1, Does.Not.Contain(".Inject("));
+        Assert.That(gen1, Does.Not.Contain(".Initialize("));
+
+        var tree2 = CSharpSyntaxTree.ParseText(SourceText.From(nonVirtualCode, Encoding.UTF8));
+        var compilation2 = compilation1.ReplaceSyntaxTree(tree1, tree2);
+
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation2, out var output2, out var genDiag2);
+        Assert.That(genDiag2, Is.Empty);
+        Assert.That(output2.GetDiagnostics(), Is.Empty);
+        var gen2 = string.Join("\n", output2.SyntaxTrees.Skip(1).Select(t => t.ToString()));
+        Assert.That(gen2, Does.Contain("to.Inject("));
+        Assert.That(gen2, Does.Contain(").Initialize()"));
+        Assert.That(GetOutputReasons(driver.GetRunResult().Results[0]), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
     }
 
     [Test]
-    public void ManualDiSourceGenerator_VirtualOverride_UnrelatedEdit_RemainsCached()
+    public void ManualDiInjectableSourceGenerator_VirtualToNonVirtual_RegeneratesAndClearsDiagnostic()
     {
-        const string initial = """
-            using ManualDi.Sync;
-            namespace TestNs
-            {
-                [ManualDi]
-                public class Base
-                {
-                    public virtual void Inject() { }
-                    public virtual void Initialize() { }
-                }
-
-                [ManualDi]
-                public class Derived : Base
-                {
-                    public override void Inject() { }
-                    public override void Initialize() { }
-                    public int Compute() => 1;
-                }
-            }
-            """;
-
-        const string updated = """
-            using ManualDi.Sync;
-            namespace TestNs
-            {
-                [ManualDi]
-                public class Base
-                {
-                    public virtual void Inject() { }
-                    public virtual void Initialize() { }
-                }
-
-                [ManualDi]
-                public class Derived : Base
-                {
-                    public override void Inject() { }
-                    public override void Initialize() { }
-                    public int Compute() => 2;
-                }
-            }
-            """;
-
-        var (_, _, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated);
-
-        var reasons = GetOutputReasons(runResult);
-        Assert.That(reasons, Is.Not.Empty);
-        Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
-    }
-
-    [Test]
-    public void ManualDiInjectableSourceGenerator_OverrideVsNew_Regenerates()
-    {
-        const string withOverride = """
+        const string virtualCode = """
             using ManualDi.Sync;
             namespace TestNs
             {
                 [ManualDiInjectable]
-                public class Base
+                public class Service
                 {
                     public virtual void Inject() { }
-                }
-
-                [ManualDiInjectable]
-                public class Derived : Base
-                {
-                    public override void Inject() { }
                 }
             }
             """;
 
-        const string withNew = """
+        const string nonVirtualCode = """
             using ManualDi.Sync;
             namespace TestNs
             {
                 [ManualDiInjectable]
-                public class Base
+                public class Service
                 {
-                    public virtual void Inject() { }
-                }
-
-                [ManualDiInjectable]
-                public class Derived : Base
-                {
-                    public new void Inject() { }
+                    public void Inject() { }
                 }
             }
             """;
 
-        var (gen1, gen2, runResult) = RunIncremental(new ManualDiInjectableSourceGenerator(), withOverride, withNew);
+        var tree1 = CSharpSyntaxTree.ParseText(SourceText.From(virtualCode, Encoding.UTF8));
+        var compilation1 = CSharpCompilation.Create(
+            "AssemblyName",
+            [tree1],
+            References,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+                .WithNullableContextOptions(NullableContextOptions.Enable));
 
-        Assert.That(gen1.Split("target.Inject(").Length - 1, Is.EqualTo(1));
-        Assert.That(gen2.Split("target.Inject(").Length - 1, Is.EqualTo(2));
-        Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new ManualDiInjectableSourceGenerator().AsSourceGenerator()],
+            driverOptions: new GeneratorDriverOptions(default, trackIncrementalGeneratorSteps: true));
+
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation1, out var output1, out var genDiag1);
+        Assert.That(genDiag1.Where(d => d.Id == "MDI001").Count(), Is.EqualTo(1));
+        var gen1 = string.Join("\n", output1.SyntaxTrees.Skip(1).Select(t => t.ToString()));
+        Assert.That(gen1, Does.Not.Contain("target.Inject("));
+
+        var tree2 = CSharpSyntaxTree.ParseText(SourceText.From(nonVirtualCode, Encoding.UTF8));
+        var compilation2 = compilation1.ReplaceSyntaxTree(tree1, tree2);
+
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation2, out var output2, out var genDiag2);
+        Assert.That(genDiag2, Is.Empty);
+        Assert.That(output2.GetDiagnostics(), Is.Empty);
+        var gen2 = string.Join("\n", output2.SyntaxTrees.Skip(1).Select(t => t.ToString()));
+        Assert.That(gen2, Does.Contain("target.Inject("));
+        Assert.That(GetOutputReasons(driver.GetRunResult().Results[0]), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
     }
 }

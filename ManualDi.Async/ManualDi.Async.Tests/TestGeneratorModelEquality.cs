@@ -92,11 +92,18 @@ public class TestGeneratorModelEquality
         var res2 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", false);
         var res3 = new ManualDiSourceGenerator.ServiceResolution("String", "Resolve", false);
         var res4 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve", true);
+        var res5 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", false, "KeyA");
+        var res6 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", false, "KeyA");
+        var res7 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", false, "KeyB");
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
         Assert.That(res1, Is.Not.EqualTo(res3));
         Assert.That(res1, Is.Not.EqualTo(res4));
+        Assert.That(res1, Is.Not.EqualTo(res5));
+        Assert.That(res5, Is.EqualTo(res6));
+        Assert.That(res5.GetHashCode(), Is.EqualTo(res6.GetHashCode()));
+        Assert.That(res5, Is.Not.EqualTo(res7));
     }
 
     [Test]

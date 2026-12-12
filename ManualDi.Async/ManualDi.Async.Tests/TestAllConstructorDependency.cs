@@ -418,4 +418,32 @@ public class TestAllConstructorDependency
         Assert.That(consumer.Foos, Is.Empty);
         Assert.That(consumer.NullableFoos, Is.Null);
     }
+
+    private sealed class NumberedFoo(int id) : IFoo
+    {
+        public int Id { get; } = id;
+    }
+
+    [Test]
+    public async Task TestConsumerWiredBeforeManyBindingsResolvesAllInOrder()
+    {
+        const int count = 500;
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<FooConsumer>().Default().FromConstructor();
+            for (int i = 0; i < count; i++)
+            {
+                var id = i;
+                b.Bind<IFoo, NumberedFoo>().FromMethod(_ => new NumberedFoo(id));
+            }
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<FooConsumer>();
+
+        Assert.That(consumer.Foos, Has.Count.EqualTo(count));
+        for (int i = 0; i < count; i++)
+        {
+            Assert.That(((NumberedFoo)consumer.Foos[i]).Id, Is.EqualTo(i));
+        }
+    }
 }

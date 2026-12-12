@@ -42,32 +42,19 @@ namespace ManualDi.Sync
         internal void AddBinding(Binding binding, Type type)
         {
             var typeIntPtr = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(typeIntPtr, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[typeIntPtr];
-#elif NETSTANDARD2_0
-            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
-            {
-                bindingsByType.Add(typeIntPtr, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
-                var nextChainNode = new BindingChainNode(binding);
-                bindingsByType[typeIntPtr] = new BindingNode(node.Binding, nextChainNode);
+                bindingsByType[typeIntPtr] = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {
-                var current = node.Next;
-                while (current.Next is not null)
-                {
-                    current = current.Next;
-                }
-                current.Next = new BindingChainNode(binding);
+                node.Next.Append(binding);
             }
         }
 
@@ -144,16 +131,20 @@ namespace ManualDi.Sync
 
             try
             {
-                if (disposeActions.Count > 0)
+                if (disposeActions.Count == 1)
+                {
+                    diContainer.QueueDispose(disposeActions[0]);
+                }
+                else if (disposeActions.Count > 1)
                 {
                     var actions = disposeActions;
-                    diContainer.QueueDispose(new ActionDisposableWrapper(() =>
+                    diContainer.QueueDispose(() =>
                     {
                         for (int i = actions.Count - 1; i >= 0; i--)
                         {
                             actions[i].Invoke();
                         }
-                    }));
+                    });
                 }
 
                 diContainer.Initialize();

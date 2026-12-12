@@ -32,10 +32,10 @@ namespace ManualDi.Async
                 ? injectionAsyncDelegate 
                 : binding.InjectionDelegate switch
                 {
-                    InjectDelegate existingSync => (InjectAsyncDelegate)(async (o, c, ct) =>
+                    InjectDelegate existingSync => (InjectAsyncDelegate)((o, c, ct) =>
                     {
                         existingSync(o, c);
-                        await injectionAsyncDelegate(o, c, ct);
+                        return injectionAsyncDelegate(o, c, ct);
                     }),
                     InjectAsyncDelegate existingAsync => (InjectAsyncDelegate)(async (o, c, ct) =>
                     {

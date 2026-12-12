@@ -41,32 +41,19 @@ namespace ManualDi.Async
         internal void AddBinding(Binding binding, Type type)
         {
             var apparentType = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(apparentType, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[apparentType];
-#elif NETSTANDARD2_0
-            if (!bindingsByType.TryGetValue(apparentType, out var node))
-            {
-                bindingsByType.Add(apparentType, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
-                var nextChainNode = new BindingChainNode(binding);
-                bindingsByType[apparentType] = new BindingNode(node.Binding, nextChainNode);
+                bindingsByType[apparentType] = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {
-                var current = node.Next;
-                while (current.Next is not null)
-                {
-                    current = current.Next;
-                }
-                current.Next = new BindingChainNode(binding);
+                node.Next.Append(binding);
             }
         }
         
@@ -205,7 +192,7 @@ namespace ManualDi.Async
                     c.QueueAsyncDispose(subContainer);
                     return subContainer.Resolve<TConcrete>();
                 })
-                .InjectAsync(async (_, _, _) => await subContainer.InitializeInject())
+                .InjectAsync((_, _, _) => subContainer.InitializeInject().AsTask())
                 .InitializeAsync(async (_, ct) =>
                 {
                     await subContainer.InitializeInitialize();

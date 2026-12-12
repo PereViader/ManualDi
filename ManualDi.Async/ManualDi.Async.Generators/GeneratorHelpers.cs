@@ -158,45 +158,99 @@ namespace ManualDi.Async.Generators
                 return null;
             }
 
-            var sb = new StringBuilder();
+            StringBuilder? sb = null;
             foreach (var typeParameter in typeParameters)
             {
-                var constraints = new List<string>();
+                var hasConstraint = false;
+
                 if (typeParameter.HasReferenceTypeConstraint)
                 {
-                    constraints.Add(typeParameter.ReferenceTypeConstraintNullableAnnotation == NullableAnnotation.Annotated
-                        ? "class?"
-                        : "class");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint,
+                        typeParameter.ReferenceTypeConstraintNullableAnnotation != NullableAnnotation.NotAnnotated
+                            ? "class?"
+                            : "class");
                 }
+
                 if (typeParameter.HasUnmanagedTypeConstraint)
                 {
-                    constraints.Add("unmanaged");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "unmanaged");
                 }
                 else if (typeParameter.HasValueTypeConstraint)
                 {
-                    constraints.Add("struct");
-                }
-                if (typeParameter.HasNotNullConstraint)
-                {
-                    constraints.Add("notnull");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "struct");
                 }
 
-                foreach (var constraintType in typeParameter.ConstraintTypes)
+                if (typeParameter.HasNotNullConstraint)
                 {
-                    constraints.Add(constraintType.ToDisplayString(FullyQualifiedWithNullabilityFormat));
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "notnull");
+                }
+
+                var constraintTypes = typeParameter.ConstraintTypes;
+                var constraintNullableAnnotations = typeParameter.ConstraintNullableAnnotations;
+                for (int i = 0; i < constraintTypes.Length; i++)
+                {
+                    var constraintType = constraintTypes[i];
+                    var formatted = constraintType.ToDisplayString(FullyQualifiedWithNullabilityFormat);
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, formatted);
+                    if (i < constraintNullableAnnotations.Length &&
+                        !formatted.EndsWith("?", StringComparison.Ordinal))
+                    {
+                        var annotation = constraintNullableAnnotations[i];
+                        if (annotation == NullableAnnotation.Annotated ||
+                            (annotation == NullableAnnotation.None && constraintType.IsReferenceType))
+                        {
+                            sb!.Append('?');
+                        }
+                    }
                 }
 
                 if (typeParameter.HasConstructorConstraint)
                 {
-                    constraints.Add("new()");
-                }
-
-                if (constraints.Count > 0)
-                {
-                    sb.Append($" where {FormatMemberName(typeParameter.Name)} : {string.Join(", ", constraints)}");
+                    AppendConstraint(ref sb, typeParameter.Name, ref hasConstraint, "new()");
                 }
             }
 
+            return sb?.ToString();
+        }
+
+        private static void AppendConstraint(ref StringBuilder? sb, string typeParameterName, ref bool hasConstraint, string constraint)
+        {
+            sb ??= new StringBuilder();
+            if (!hasConstraint)
+            {
+                sb.Append(" where ");
+                sb.Append(FormatMemberName(typeParameterName));
+                sb.Append(" : ");
+                hasConstraint = true;
+            }
+            else
+            {
+                sb.Append(", ");
+            }
+            sb.Append(constraint);
+        }
+
+        public static string FormatTypeArguments(ImmutableArray<ITypeSymbol> typeArguments)
+        {
+            if (typeArguments.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            if (typeArguments.Length == 1)
+            {
+                return FullyQualifyTypeWithNullable(typeArguments[0]);
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < typeArguments.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+                sb.Append(FullyQualifyTypeWithNullable(typeArguments[i]));
+            }
             return sb.ToString();
         }
 
@@ -257,7 +311,7 @@ namespace ManualDi.Async.Generators
         {
             return accessibility switch
             {
-                Accessibility.Internal => "internal",
+                Accessibility.Internal or Accessibility.ProtectedOrInternal => "internal",
                 Accessibility.Protected => "protected",
                 Accessibility.Private => "private",
                 Accessibility.Public => "public",
@@ -265,14 +319,40 @@ namespace ManualDi.Async.Generators
             };
         }
 
+        public static bool IsInternallyAccessible(Accessibility accessibility)
+        {
+            return accessibility is Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal;
+        }
+
+        public static IMethodSymbol? GetInjectMethod(INamedTypeSymbol classSymbol)
+        {
+            IMethodSymbol? injectMethod = null;
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is IMethodSymbol method &&
+                    IsInjectMethodCandidate(method) &&
+                    !IsVirtualOrOverride(method) &&
+                    (injectMethod is null || method.DeclaredAccessibility > injectMethod.DeclaredAccessibility))
+                {
+                    injectMethod = method;
+                    if (injectMethod.DeclaredAccessibility == Accessibility.Public)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            return injectMethod;
+        }
+
         public static Accessibility GetSymbolAccessibility(ISymbol symbol)
         {
-            var visibility = symbol.DeclaredAccessibility;
+            var visibility = NormalizeAccessibility(symbol.DeclaredAccessibility);
             var currentSymbol = symbol.ContainingType;
 
             while (currentSymbol is not null)
             {
-                var parentVisibility = currentSymbol.DeclaredAccessibility;
+                var parentVisibility = NormalizeAccessibility(currentSymbol.DeclaredAccessibility);
                 if (parentVisibility < visibility)
                 {
                     visibility = parentVisibility;
@@ -281,6 +361,14 @@ namespace ManualDi.Async.Generators
             }
 
             return visibility;
+        }
+
+        private static Accessibility NormalizeAccessibility(Accessibility accessibility)
+        {
+            // Top-level static generated classes cannot expose protected internal members; emit internal instead.
+            return accessibility == Accessibility.ProtectedOrInternal
+                ? Accessibility.Internal
+                : accessibility;
         }
 
         public static bool HasAttribute(ISymbol symbol, INamedTypeSymbol? attributeSymbol)
@@ -339,12 +427,8 @@ namespace ManualDi.Async.Generators
         /// </summary>
         public static bool IsInjectMethodCandidate(IMethodSymbol method)
         {
-            return method is
-            {
-                Name: "Inject",
-                DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                IsStatic: false
-            };
+            return method is { Name: "Inject", IsStatic: false } &&
+                   IsInternallyAccessible(method.DeclaredAccessibility);
         }
 
         /// <summary>
@@ -355,11 +439,10 @@ namespace ManualDi.Async.Generators
             return method is
             {
                 Name: "Initialize",
-                DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
                 ReturnsVoid: true,
                 IsStatic: false,
                 Parameters.Length: 0
-            };
+            } && IsInternallyAccessible(method.DeclaredAccessibility);
         }
 
         /// <summary>
@@ -378,37 +461,11 @@ namespace ManualDi.Async.Generators
             return method is
             {
                 Name: "InitializeAsync",
-                DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
                 IsStatic: false,
                 Parameters.Length: 1
-            } && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
+            } && IsInternallyAccessible(method.DeclaredAccessibility)
+              && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
               && types.IsTask(method.ReturnType);
-        }
-
-        /// <summary>
-        /// Selects the non-virtual <c>Inject</c> method to emit on <paramref name="classSymbol"/>, skipping any virtual, abstract, or override candidates.
-        /// </summary>
-        public static IMethodSymbol? SelectInjectMethod(INamedTypeSymbol classSymbol)
-        {
-            IMethodSymbol? internalFallback = null;
-            foreach (var member in classSymbol.GetMembers())
-            {
-                if (member is not IMethodSymbol method ||
-                    !IsInjectMethodCandidate(method) ||
-                    IsVirtualOrOverride(method))
-                {
-                    continue;
-                }
-
-                if (method.DeclaredAccessibility == Accessibility.Public)
-                {
-                    return method;
-                }
-
-                internalFallback ??= method;
-            }
-
-            return internalFallback;
         }
     }
 }

@@ -131,20 +131,9 @@ namespace ManualDi.Sync
 
             try
             {
-                if (disposeActions.Count == 1)
+                for (int i = 0; i < disposeActions.Count; i++)
                 {
-                    diContainer.QueueDispose(disposeActions[0]);
-                }
-                else if (disposeActions.Count > 1)
-                {
-                    var actions = disposeActions;
-                    diContainer.QueueDispose(() =>
-                    {
-                        for (int i = actions.Count - 1; i >= 0; i--)
-                        {
-                            actions[i].Invoke();
-                        }
-                    });
+                    diContainer.QueueDispose(disposeActions[i]);
                 }
 
                 diContainer.Initialize();
@@ -166,9 +155,16 @@ namespace ManualDi.Sync
 
                 return diContainer;
             }
-            catch (Exception)
+            catch (Exception buildException)
             {
-                diContainer.Dispose();
+                try
+                {
+                    diContainer.Dispose();
+                }
+                catch (Exception disposeException)
+                {
+                    throw new AggregateException(buildException, disposeException);
+                }
                 throw;
             }
         }

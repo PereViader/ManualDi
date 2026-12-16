@@ -21,8 +21,8 @@ namespace ManualDi.Sync.Tests
         [ManualDi]
         public class RuntimeUnmanaged<T> where T : unmanaged
         {
-            public T Value { get; }
-            public RuntimeUnmanaged(T value) => Value = value;
+            public string Value { get; }
+            public RuntimeUnmanaged(string value) => Value = value;
         }
 
         [ManualDi]
@@ -35,15 +35,15 @@ namespace ManualDi.Sync.Tests
         [ManualDi]
         public class RuntimeNullableInterface<T> where T : IConstraintService?
         {
-            public T? Injected { get; private set; }
-            public void Inject(T value) => Injected = value;
+            public IConstraintService? Injected { get; private set; }
+            public void Inject(IConstraintService value) => Injected = value;
         }
 
         [ManualDi]
         public class RuntimeNullableValueBase<T>
         {
-            public int BaseInjected { get; private set; }
-            public void Inject(int value) => BaseInjected = value;
+            public object? BaseInjected { get; private set; }
+            public void Inject(object value) => BaseInjected = value;
         }
 
         [ManualDi]
@@ -63,8 +63,8 @@ namespace ManualDi.Sync.Tests
         [ManualDiInjectable]
         public class RuntimeInjectableUnmanaged<T> where T : unmanaged
         {
-            public int Injected { get; private set; }
-            public void Inject(int value) => Injected = value;
+            public object? Injected { get; private set; }
+            public void Inject(object value) => Injected = value;
         }
 
         [ManualDiInjectable]
@@ -77,8 +77,8 @@ namespace ManualDi.Sync.Tests
         [ManualDiInjectable]
         public class RuntimeInjectableBase<T>
         {
-            public int BaseInjected { get; private set; }
-            public void Inject(int value) => BaseInjected = value;
+            public object? BaseInjected { get; private set; }
+            public void Inject(object value) => BaseInjected = value;
         }
 
         [ManualDiInjectable]
@@ -93,12 +93,12 @@ namespace ManualDi.Sync.Tests
         {
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(42);
+                b.Bind<string>().FromInstance("42");
                 b.Bind<RuntimeUnmanaged<int>>().Default().FromConstructor();
             }).Build();
 
             var resolved = container.Resolve<RuntimeUnmanaged<int>>();
-            Assert.That(resolved.Value, Is.EqualTo(42));
+            Assert.That(resolved.Value, Is.EqualTo("42"));
         }
 
         [Test]
@@ -120,40 +120,42 @@ namespace ManualDi.Sync.Tests
         [Test]
         public void Runtime_NullableValueTypeBaseArgument_InjectsBaseAndDerived()
         {
+            var baseDep = new object();
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(7);
+                b.Bind<object>().FromInstance(baseDep);
                 b.Bind<string>().FromInstance("derived");
                 b.Bind<RuntimeNullableValueDerived>().Default().FromConstructor();
                 b.Bind<RuntimeNullableValueSealedDerived>().Default().FromConstructor();
             }).Build();
 
             var derived = container.Resolve<RuntimeNullableValueDerived>();
-            Assert.That(derived.BaseInjected, Is.EqualTo(7));
+            Assert.That(derived.BaseInjected, Is.SameAs(baseDep));
             Assert.That(derived.DerivedInjected, Is.EqualTo("derived"));
 
             var sealedDerived = container.Resolve<RuntimeNullableValueSealedDerived>();
-            Assert.That(sealedDerived.BaseInjected, Is.EqualTo(7));
+            Assert.That(sealedDerived.BaseInjected, Is.SameAs(baseDep));
             Assert.That(sealedDerived.DerivedInjected, Is.EqualTo("derived"));
         }
 
         [Test]
         public void Runtime_Injectable_UnmanagedAndNullableValueTypeBase_InjectsBaseAndDerived()
         {
+            var baseDep = new object();
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(99);
+                b.Bind<object>().FromInstance(baseDep);
                 b.Bind<string>().FromInstance("inj");
             }).Build();
 
             var unmanagedDerived = new RuntimeInjectableUnmanagedDerived();
             ManualDiInjector.Inject(unmanagedDerived, container);
-            Assert.That(unmanagedDerived.Injected, Is.EqualTo(99));
+            Assert.That(unmanagedDerived.Injected, Is.SameAs(baseDep));
             Assert.That(unmanagedDerived.DerivedInjected, Is.EqualTo("inj"));
 
             var nullableDerived = new RuntimeInjectableNullableValueDerived();
             ManualDiInjector.Inject(nullableDerived, container);
-            Assert.That(nullableDerived.BaseInjected, Is.EqualTo(99));
+            Assert.That(nullableDerived.BaseInjected, Is.SameAs(baseDep));
             Assert.That(nullableDerived.DerivedInjected, Is.EqualTo("inj"));
         }
 
@@ -172,31 +174,31 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class UnmanagedOnly<T> where T : unmanaged
                     {
-                        public UnmanagedOnly(int x) { }
-                        public void Inject(int x) { }
+                        public UnmanagedOnly(object x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public sealed class SealedUnmanaged<T> where T : unmanaged, IComparable<T>
                     {
-                        public SealedUnmanaged(int x) { }
-                        public void Inject(int x) { }
+                        public SealedUnmanaged(object x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class DerivedUnmanaged : UnmanagedOnly<int>
                     {
-                        public DerivedUnmanaged(int x) : base(x) { }
+                        public DerivedUnmanaged(object x) : base(x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class StructOnly<T> where T : struct, IComparable<T>
                     {
-                        public StructOnly(int x) { }
-                        public void Inject(int x) { }
+                        public StructOnly(object x) { }
+                        public void Inject(object x) { }
                     }
                 """;
 
@@ -219,10 +221,10 @@ namespace ManualDi.Sync.Tests
                     {
                         public static void Call(IDiContainer c)
                         {
-                            ManualDi_TestNamespace_UnmanagedOnly_T_Injector.Inject<int>(new UnmanagedOnly<int>(1), c);
-                            ManualDi_TestNamespace_SealedUnmanaged_T_Injector.Inject<int>(new SealedUnmanaged<int>(1), c);
-                            ManualDi_TestNamespace_DerivedUnmanaged_Injector.Inject(new DerivedUnmanaged(1), c);
-                            ManualDi_TestNamespace_StructOnly_T_Injector.Inject<int>(new StructOnly<int>(1), c);
+                            ManualDi_TestNamespace_UnmanagedOnly_T_Injector.Inject<int>(new UnmanagedOnly<int>(new object()), c);
+                            ManualDi_TestNamespace_SealedUnmanaged_T_Injector.Inject<int>(new SealedUnmanaged<int>(new object()), c);
+                            ManualDi_TestNamespace_DerivedUnmanaged_Injector.Inject(new DerivedUnmanaged(new object()), c);
+                            ManualDi_TestNamespace_StructOnly_T_Injector.Inject<int>(new StructOnly<int>(new object()), c);
                         }
                     }
                 }
@@ -259,28 +261,28 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class NullableClassOnly<T> where T : class?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableClassWithNew<T> where T : class?, new()
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableClassWithInterface<T> where T : class?, IFoo?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NonNullableClass<T> where T : class
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
@@ -351,35 +353,35 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class NullableInterface<T> where T : IFoo?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableBaseClass<T> where T : BaseConstraint?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableGenericInterface<T> where T : IGenericFoo<string?>?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableTypeParamRef<T, U> where U : class where T : U?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableTypeParamUnconstrained<T, U> where T : U?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
                 """;
 
@@ -442,7 +444,7 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class Base<T>
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
@@ -467,7 +469,7 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class BaseNullableRef<T> where T : class?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
@@ -480,7 +482,7 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class MultiBase<T1, T2> where T2 : class?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
@@ -495,7 +497,7 @@ namespace ManualDi.Sync.Tests
                         [ManualDiInjectable]
                         public class NestedBase<TInner>
                         {
-                            public void Inject(int x) { }
+                            public void Inject(object x) { }
                         }
                     }
 
@@ -562,20 +564,20 @@ namespace ManualDi.Sync.Tests
                         where @class : class?
                         where @int : IFoo?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NotNullAndUnconstrained<TNotNull, TPlain> where TNotNull : notnull, IFoo
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDiInjectable]
                     public class InjectableGenericBase<T>
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     public class UnattributedMiddle : InjectableGenericBase<int?>
@@ -592,14 +594,14 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class NullableDisabledClassConstraint<T> where T : class
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class NullableDisabledBase<T>
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
@@ -671,35 +673,35 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class ObliviousClass<T> where T : class
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class ObliviousInterface<T> where T : IFoo
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class ObliviousEnum<T> where T : Enum
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class ObliviousDelegate<T> where T : Delegate
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class ObliviousTypeParamUnconstrained<T, U> where T : U
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
                 #nullable restore
 
@@ -717,7 +719,7 @@ namespace ManualDi.Sync.Tests
                         [ManualDiInjectable]
                         public class InnerConstrained<TInner> where TInner : unmanaged
                         {
-                            public void Inject(int x) { }
+                            public void Inject(object x) { }
                         }
                     }
 
@@ -729,7 +731,7 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class KeywordAsConstraint<T, @event> where @event : class where T : @event?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
@@ -739,15 +741,15 @@ namespace ManualDi.Sync.Tests
                         where T2 : IEquatable<int?>
                         where T3 : GenericBase<string?>
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class UnmanagedWithNullableParam<T> where T : unmanaged
                     {
-                        public UnmanagedWithNullableParam(T? value) { }
-                        public void Inject(T? value) { }
+                        public UnmanagedWithNullableParam(object? value) { }
+                        public void Inject(object? value) { }
                     }
                 """;
 
@@ -823,21 +825,21 @@ namespace ManualDi.Sync.Tests
                     [ManualDiInjectable]
                     public class ExternalBase<T>
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class ExternalNullableClassBase<T> where T : class?
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class ExternalUnmanagedBase<T> where T : unmanaged
                     {
-                        public void Inject(int x) { }
+                        public void Inject(object x) { }
                     }
                 }
                 """;

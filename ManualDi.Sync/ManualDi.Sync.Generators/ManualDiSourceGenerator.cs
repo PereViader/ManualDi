@@ -384,7 +384,13 @@ namespace ManualDi.Sync.Generators
                 return OutResolution.Instance;
             }
 
-            return CreateResolution(parameter.Type, parameter.GetAttributes(), types);
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types);
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(GeneratorHelpers.FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
         }
 
         private static Resolution CreateResolution(ITypeSymbol typeSymbol, ImmutableArray<AttributeData> attributes, WellKnownTypes types)
@@ -409,7 +415,7 @@ namespace ManualDi.Sync.Generators
             }
 
             // Enumerable check
-            var arraySymbol = (typeSymbol as IArrayTypeSymbol)?.ElementType;
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
             var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
 
             if (listGenericType is not null)
@@ -427,15 +433,10 @@ namespace ManualDi.Sync.Generators
 
             // Standard resolution
             var typeName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeSymbol);
-            var method = "Resolve";
-            if (keyTypeName is not null)
-            {
-                method = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
-            }
-            else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
-            {
-                method = typeSymbol.IsValueType ? "ResolveNullableValue" : "ResolveNullable";
-            }
+            var isNullable = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol);
+            var method = keyTypeName is not null
+                ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
+                : (isNullable ? "ResolveNullable" : "Resolve");
 
             return new ServiceResolution(typeName, method, keyTypeName);
         }

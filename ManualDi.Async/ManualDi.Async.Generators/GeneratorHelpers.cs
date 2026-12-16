@@ -427,7 +427,7 @@ namespace ManualDi.Async.Generators
         /// </summary>
         public static bool IsInjectMethodCandidate(IMethodSymbol method)
         {
-            return method is { Name: "Inject", IsStatic: false } &&
+            return method is { Name: "Inject", ReturnsVoid: true, IsStatic: false, IsGenericMethod: false } &&
                    IsInternallyAccessible(method.DeclaredAccessibility);
         }
 
@@ -441,6 +441,7 @@ namespace ManualDi.Async.Generators
                 Name: "Initialize",
                 ReturnsVoid: true,
                 IsStatic: false,
+                IsGenericMethod: false,
                 Parameters.Length: 0
             } && IsInternallyAccessible(method.DeclaredAccessibility);
         }
@@ -462,8 +463,10 @@ namespace ManualDi.Async.Generators
             {
                 Name: "InitializeAsync",
                 IsStatic: false,
+                IsGenericMethod: false,
                 Parameters.Length: 1
             } && IsInternallyAccessible(method.DeclaredAccessibility)
+              && method.Parameters[0].RefKind == RefKind.None
               && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
               && types.IsTask(method.ReturnType);
         }

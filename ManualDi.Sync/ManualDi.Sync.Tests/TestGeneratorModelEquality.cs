@@ -113,6 +113,23 @@ public class TestGeneratorModelEquality
     }
 
     [Test]
+    public void Test_Resolution_RefResolution_Equality()
+    {
+        var inner1 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve");
+        var inner2 = new ManualDiSourceGenerator.ServiceResolution("String", "Resolve");
+
+        var res1 = new ManualDiSourceGenerator.RefResolution("int", inner1);
+        var res2 = new ManualDiSourceGenerator.RefResolution("int", inner1);
+        var res3 = new ManualDiSourceGenerator.RefResolution("string", inner1);
+        var res4 = new ManualDiSourceGenerator.RefResolution("int", inner2);
+
+        Assert.That(res1, Is.EqualTo(res2));
+        Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
+        Assert.That(res1, Is.Not.EqualTo(res3));
+        Assert.That(res1, Is.Not.EqualTo(res4));
+    }
+
+    [Test]
     public void Test_Singleton_Resolutions_Equality()
     {
         Assert.That(ManualDiSourceGenerator.OutResolution.Instance, Is.EqualTo(new ManualDiSourceGenerator.OutResolution()));

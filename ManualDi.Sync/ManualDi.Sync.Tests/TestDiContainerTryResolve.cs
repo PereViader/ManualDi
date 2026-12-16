@@ -9,12 +9,12 @@ public class TestDiContainerTryResolve
     {
         var container = new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
+            b.Bind<string>().FromInstance("1");
         }).Build();
 
-        var success = container.TryResolve<int>(out int resolution);
+        var success = container.TryResolve<string>(out string? resolution);
         Assert.That(success, Is.True);
-        Assert.That(resolution, Is.EqualTo(1));
+        Assert.That(resolution, Is.EqualTo("1"));
     }
 
     [Test]
@@ -22,7 +22,7 @@ public class TestDiContainerTryResolve
     {
         var container = new DiContainerBindings().Build();
 
-        var success = container.TryResolve<int>(out _);
+        var success = container.TryResolve<string>(out _);
         Assert.That(success, Is.False);
     }
 }

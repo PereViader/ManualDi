@@ -163,6 +163,7 @@ namespace ManualDi.Async
         }
         
         internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool calculateDependencies)
+            where TConcrete : class
         {
             if (calculateDependencies)
             {
@@ -192,7 +193,7 @@ namespace ManualDi.Async
                     c.QueueAsyncDispose(subContainer);
                     return subContainer.Resolve<TConcrete>();
                 })
-                .InjectAsync((_, _, _) => subContainer.InitializeInject().AsTask())
+                .Inject((_, _) => subContainer.InitializeInject())
                 .InitializeAsync(async (_, ct) =>
                 {
                     await subContainer.InitializeInitialize();
@@ -254,7 +255,7 @@ namespace ManualDi.Async
             try
             {
                 await diContainer.InitializeCreate();
-                await diContainer.InitializeInject();
+                diContainer.InitializeInject();
                 await diContainer.InitializeInitialize();
             
                 foreach (var injectDelegate in injectDelegates)

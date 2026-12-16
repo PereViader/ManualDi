@@ -137,7 +137,7 @@ namespace ManualDi.Sync.Tests
     public class Other : ISomething {}
 
     [ManualDi]
-    public class Base<T> where T : ISomething
+    public class Base<T> where T : class, ISomething
     {
         public void Inject(T dependency) {}
     }
@@ -304,7 +304,7 @@ namespace ManualDi.Sync.Tests
     [ManualDi]
     public class GrandBase
     {
-        public void Inject(int x) { }
+        public void Inject(object x) { }
         public void Initialize() { }
     }
 
@@ -347,12 +347,12 @@ namespace ManualDi.Sync.Tests
     public class Other : ISomething {}
 
     [ManualDi]
-    public class Base<TKey, TValue> where TValue : ISomething
+    public class Base<TKey, TValue> where TKey : class where TValue : class, ISomething
     {
         public void Inject(TKey key, TValue value) { }
     }
 
-    public class Middle<U> : Base<string, U> where U : ISomething
+    public class Middle<U> : Base<string, U> where U : class, ISomething
     {
     }
 
@@ -362,7 +362,7 @@ namespace ManualDi.Sync.Tests
     }
 
     [ManualDi]
-    public class GenericChild<T> : Middle<T> where T : ISomething
+    public class GenericChild<T> : Middle<T> where T : class, ISomething
     {
     }
 }
@@ -389,7 +389,7 @@ namespace AssemblyA
     public class Other : ISomething {}
 
     [ManualDi]
-    public class Base<T> where T : ISomething
+    public class Base<T> where T : class, ISomething
     {
         public void Inject(T dep) { }
         public void Initialize() { }
@@ -421,7 +421,7 @@ using AssemblyA;
 
 namespace AssemblyB
 {
-    public class Middle<T> : Base<T> where T : ISomething
+    public class Middle<T> : Base<T> where T : class, ISomething
     {
     }
 }
@@ -477,7 +477,7 @@ namespace ManualDi.Sync.Tests
         [ManualDi]
         protected internal class ProtectedInternalBase
         {
-            public void Inject(int x) { }
+            public void Inject(object x) { }
         }
 
         internal class UnmarkedMiddle : ProtectedInternalBase
@@ -509,7 +509,7 @@ namespace ManualDi.Sync.Tests
     [ManualDi]
     public class PublicGrandBase
     {
-        public void Inject(int x) { }
+        public void Inject(object x) { }
     }
 
     public class Outer

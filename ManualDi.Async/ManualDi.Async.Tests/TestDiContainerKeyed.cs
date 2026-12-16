@@ -14,16 +14,6 @@ namespace ManualDi.Async.Tests
         public struct PrimaryKey { }
         public struct SecondaryKey { }
 
-        public readonly struct CustomValue
-        {
-            public int Number { get; }
-
-            public CustomValue(int number)
-            {
-                Number = number;
-            }
-        }
-
         public interface IStorage
         {
             string Name { get; }
@@ -273,28 +263,17 @@ namespace ManualDi.Async.Tests
             }
         }
 
-        private class ManualKeyedValueConsumer
+        private class ManualKeyedConsumer
         {
-            public ManualKeyedValueConsumer(int value) { }
+            public ManualKeyedConsumer(IStorage storage) { }
         }
 
         [ManualDi]
-        public class GeneratedKeyedValueConsumer
+        public class GeneratedKeyedConsumer
         {
-            public int Value { get; }
+            public string Value { get; }
 
-            public GeneratedKeyedValueConsumer([Keyed(typeof(PrimaryKey))] int value)
-            {
-                Value = value;
-            }
-        }
-
-        [ManualDiInjectable]
-        public class InjectableKeyedValueTarget
-        {
-            public int Value { get; private set; }
-
-            public void Inject([Keyed(typeof(PrimaryKey))] int value)
+            public GeneratedKeyedConsumer([Keyed(typeof(PrimaryKey))] string value)
             {
                 Value = value;
             }
@@ -374,12 +353,6 @@ namespace ManualDi.Async.Tests
                 StorageInitializedBeforeConsumerInit = storage.IsInitialized;
                 return Task.CompletedTask;
             }
-        }
-
-        [ManualDi]
-        public class KeyedValueConsumer([Keyed(typeof(SecondaryKey))] int value)
-        {
-            public int Value => value;
         }
 
         [ManualDi]
@@ -471,32 +444,6 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task TestBindKeyed_ValueType_ResolvesCorrectValues()
-        {
-            await using var container = await new DiContainerBindings().Install(b =>
-            {
-                b.BindKeyed<int, PrimaryKey>().FromInstance(42);
-                b.BindKeyed<CustomValue, SecondaryKey>().FromInstance(new CustomValue(7));
-            }).Build(CancellationToken.None);
-
-            Assert.That(container.ResolveKeyed<int, PrimaryKey>(), Is.EqualTo(42));
-            Assert.That(container.ResolveKeyed<CustomValue, SecondaryKey>().Number, Is.EqualTo(7));
-        }
-
-        [Test]
-        public async Task TestBindKeyed_ValueType_DefaultValue_ResolvesDefault()
-        {
-            await using var container = await new DiContainerBindings().Install(b =>
-            {
-                b.BindKeyed<int, PrimaryKey>().FromInstance(0);
-                b.BindKeyed<CustomValue, SecondaryKey>().FromInstance(default);
-            }).Build(CancellationToken.None);
-
-            Assert.That(container.ResolveKeyed<int, PrimaryKey>(), Is.EqualTo(0));
-            Assert.That(container.ResolveKeyed<CustomValue, SecondaryKey>(), Is.EqualTo(default(CustomValue)));
-        }
-
-        [Test]
         public async Task TestResolveKeyed_ReferenceType_ThrowsWhenNotBound()
         {
             await using var container = await new DiContainerBindings().Build(CancellationToken.None);
@@ -507,31 +454,15 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task TestResolveKeyed_ValueType_ThrowsInvalidOperationExceptionWhenNotBound()
-        {
-            await using var container = await new DiContainerBindings().Build(CancellationToken.None);
-
-            var intEx = Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<int, PrimaryKey>());
-            Assert.That(intEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<int, PrimaryKey>).FullName} injected into null"));
-
-            var structEx = Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<CustomValue, PrimaryKey>());
-            Assert.That(structEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<CustomValue, PrimaryKey>).FullName} injected into null"));
-        }
-
-        [Test]
         public async Task TestResolveKeyed_ThrowsWhenDifferentKeyBound()
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
                 b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
-                b.BindKeyed<int, PrimaryKey>().FromInstance(42);
             }).Build(CancellationToken.None);
 
             var refEx = Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<IStorage, SecondaryKey>());
             Assert.That(refEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<IStorage, SecondaryKey>).FullName} injected into null"));
-
-            var valEx = Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<int, SecondaryKey>());
-            Assert.That(valEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<int, SecondaryKey>).FullName} injected into null"));
         }
 
         [Test]
@@ -540,14 +471,10 @@ namespace ManualDi.Async.Tests
             await using var container = await new DiContainerBindings().Install(b =>
             {
                 b.Bind<IStorage, SqlStorage>().Default().FromConstructor();
-                b.Bind<int>().FromInstance(42);
             }).Build(CancellationToken.None);
 
             var refEx = Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<IStorage, PrimaryKey>());
             Assert.That(refEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<IStorage, PrimaryKey>).FullName} injected into null"));
-
-            var valEx = Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<int, PrimaryKey>());
-            Assert.That(valEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<int, PrimaryKey>).FullName} injected into null"));
         }
 
         [Test]
@@ -557,53 +484,49 @@ namespace ManualDi.Async.Tests
             {
                 await new DiContainerBindings().Install(b =>
                 {
-                    b.Bind<ManualKeyedValueConsumer>().FromMethod(c => new ManualKeyedValueConsumer(c.ResolveKeyed<int, PrimaryKey>()));
+                    b.Bind<ManualKeyedConsumer>().FromMethod(c => new ManualKeyedConsumer(c.ResolveKeyed<IStorage, PrimaryKey>()));
                 }).Build(CancellationToken.None);
             });
 
-            Assert.That(ex!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<int, PrimaryKey>).FullName} injected into {typeof(ManualKeyedValueConsumer).FullName}"));
+            Assert.That(ex!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<IStorage, PrimaryKey>).FullName} injected into {typeof(ManualKeyedConsumer).FullName}"));
         }
 
         [Test]
-        public async Task TestResolveKeyed_SourceGeneratedConstructor_ValueType_ResolvesAndThrowsWhenMissing()
+        public async Task TestResolveKeyed_SourceGeneratedConstructor_ResolvesAndThrowsWhenMissing()
         {
             await using var boundContainer = await new DiContainerBindings().Install(b =>
             {
-                b.BindKeyed<int, PrimaryKey>().FromInstance(123);
-                b.Bind<GeneratedKeyedValueConsumer>().Default().FromConstructor();
+                b.BindKeyed<string, PrimaryKey>().FromInstance("123");
+                b.Bind<GeneratedKeyedConsumer>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
-            Assert.That(boundContainer.Resolve<GeneratedKeyedValueConsumer>().Value, Is.EqualTo(123));
+            Assert.That(boundContainer.Resolve<GeneratedKeyedConsumer>().Value, Is.EqualTo("123"));
 
             var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
             {
                 await new DiContainerBindings().Install(b =>
                 {
-                    b.BindKeyed<int, SecondaryKey>().FromInstance(456);
-                    b.Bind<GeneratedKeyedValueConsumer>().Default().FromConstructor();
+                    b.BindKeyed<string, SecondaryKey>().FromInstance("456");
+                    b.Bind<GeneratedKeyedConsumer>().Default().FromConstructor();
                 }).Build(CancellationToken.None);
             });
 
-            Assert.That(ex!.Message, Is.EqualTo($"Type {typeof(Keyed<int, PrimaryKey>).FullName} injected into {typeof(GeneratedKeyedValueConsumer).FullName} is not registered."));
+            Assert.That(ex!.Message, Is.EqualTo($"Type {typeof(Keyed<string, PrimaryKey>).FullName} injected into {typeof(GeneratedKeyedConsumer).FullName} is not registered."));
         }
 
         [Test]
-        public async Task TestResolveKeyed_ManualDiInjector_ValueType_ResolvesAndThrowsWhenNotBound()
+        public async Task TestResolveKeyed_ManualDiInjector_ResolvesAndThrowsWhenNotBound()
         {
             await using var boundContainer = await new DiContainerBindings().Install(b =>
             {
-                b.BindKeyed<int, PrimaryKey>().FromInstance(77);
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
-            var boundTarget = new InjectableKeyedValueTarget();
+            var boundTarget = new InjectableKeyedRefTarget();
             ManualDiInjector.Inject(boundTarget, boundContainer);
-            Assert.That(boundTarget.Value, Is.EqualTo(77));
+            Assert.That(boundTarget.Storage, Is.TypeOf<SqlStorage>());
 
             await using var emptyContainer = await new DiContainerBindings().Build(CancellationToken.None);
-
-            var valueTarget = new InjectableKeyedValueTarget();
-            var valEx = Assert.Throws<InvalidOperationException>(() => ManualDiInjector.Inject(valueTarget, emptyContainer));
-            Assert.That(valEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<int, PrimaryKey>).FullName} injected into null"));
 
             var refTarget = new InjectableKeyedRefTarget();
             var refEx = Assert.Throws<InvalidOperationException>(() => ManualDiInjector.Inject(refTarget, emptyContainer));
@@ -616,7 +539,6 @@ namespace ManualDi.Async.Tests
             await using var parentContainer = await new DiContainerBindings().Install(b =>
             {
                 b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
-                b.BindKeyed<int, PrimaryKey>().FromInstance(99);
             }).Build(CancellationToken.None);
 
             await using var childContainer = await new DiContainerBindings()
@@ -624,10 +546,8 @@ namespace ManualDi.Async.Tests
                 .Build(CancellationToken.None);
 
             Assert.That(childContainer.ResolveKeyed<IStorage, PrimaryKey>(), Is.TypeOf<SqlStorage>());
-            Assert.That(childContainer.ResolveKeyed<int, PrimaryKey>(), Is.EqualTo(99));
 
             Assert.Throws<InvalidOperationException>(() => childContainer.ResolveKeyed<IStorage, SecondaryKey>());
-            Assert.Throws<InvalidOperationException>(() => childContainer.ResolveKeyed<int, SecondaryKey>());
         }
 
         [Test]
@@ -971,20 +891,6 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task TestKeyedValueType_ResolvesAndOrdersCorrectly()
-        {
-            await using var container = await new DiContainerBindings().Install(b =>
-            {
-                b.Bind<KeyedValueConsumer>().Default().FromConstructor();
-                b.BindKeyed<int, PrimaryKey>().FromInstance(10);
-                b.BindKeyed<int, SecondaryKey>().FromInstance(20);
-            }).Build(CancellationToken.None);
-
-            var consumer = container.Resolve<KeyedValueConsumer>();
-            Assert.That(consumer.Value, Is.EqualTo(20));
-        }
-
-        [Test]
         public async Task TestKeyedInheritedInject_PreservesKeyedDependsOn()
         {
             var log = new LifecycleLog();
@@ -1132,14 +1038,10 @@ namespace ManualDi.Async.Tests
             {
                 b.BindKeyed<string, PrimaryKey>().FromInstance("Alpha");
                 b.BindKeyed<string, SecondaryKey>().FromInstance("Beta");
-                b.BindKeyed<int, PrimaryKey>().FromInstance(10);
-                b.BindKeyed<int, SecondaryKey>().FromInstance(20);
             }).Build(CancellationToken.None);
 
             Assert.That(container.ResolveKeyed<string, PrimaryKey>(), Is.EqualTo("Alpha"));
             Assert.That(container.ResolveKeyed<string, SecondaryKey>(), Is.EqualTo("Beta"));
-            Assert.That(container.ResolveKeyed<int, PrimaryKey>(), Is.EqualTo(10));
-            Assert.That(container.ResolveKeyed<int, SecondaryKey>(), Is.EqualTo(20));
         }
 
         [Test]
@@ -1186,11 +1088,7 @@ namespace ManualDi.Async.Tests
                         createCountA++;
                         return new LifecycleTrackingStorage("Primary");
                     })
-                    .InjectAsync(async (o, _, _) =>
-                    {
-                        await Task.Yield();
-                        ((LifecycleTrackingStorage)o).InjectCount++;
-                    })
+                    .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
                     .InitializeAsync(async (o, _) =>
                     {
                         await Task.Yield();
@@ -1314,9 +1212,8 @@ namespace ManualDi.Async.Tests
                         events.Add("Create:Secondary");
                         return new OrderedStorage("Secondary");
                     })
-                    .InjectAsync(async (o, _, _) =>
+                    .Inject((o, _) =>
                     {
-                        await Task.Yield();
                         events.Add("Inject:Secondary");
                         ((OrderedStorage)o).IsInjected = true;
                     })

@@ -106,28 +106,13 @@ namespace ManualDi.Async
             }
         }
 
-        internal async ValueTask InitializeInject()
+        internal void InitializeInject()
         {
-            var ct = CancellationToken;
             var count = bindings.Count;
             for (int i = 0; i < count; i++)
             {
                 injectedBinding = bindings[i];
-
-                switch (injectedBinding.InjectionDelegate)
-                {
-                    case InjectAsyncDelegate injectAsyncDelegate:
-                    {
-                        await injectAsyncDelegate.Invoke(injectedBinding.Instance!, this, ct);
-                        break;
-                    }
-
-                    case InjectDelegate injectDelegate:
-                    {
-                        injectDelegate.Invoke(injectedBinding.Instance!, this);
-                        break;
-                    }
-                }
+                injectedBinding.InjectionDelegate?.Invoke(injectedBinding.Instance!, this);
             }
         }
 
@@ -191,6 +176,7 @@ namespace ManualDi.Async
         
         /// <inheritdoc />
         public void ConstructorDependency<T>()
+            where T : class
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
@@ -208,6 +194,7 @@ namespace ManualDi.Async
         
         /// <inheritdoc />
         public void NullableConstructorDependency<T>()
+            where T : class
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
@@ -221,6 +208,7 @@ namespace ManualDi.Async
 
         /// <inheritdoc />
         public void AllConstructorDependency<T>()
+            where T : class
         {
             var apparentType = typeof(T);
             if (bindingsByType.TryGetValue(apparentType.TypeHandle.Value, out var node))
@@ -258,6 +246,7 @@ namespace ManualDi.Async
 
         /// <inheritdoc />
         public void InjectionDependency<T>()
+            where T : class
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
@@ -273,6 +262,7 @@ namespace ManualDi.Async
         
         /// <inheritdoc />
         public void NullableInjectionDependency<T>()
+            where T : class
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)

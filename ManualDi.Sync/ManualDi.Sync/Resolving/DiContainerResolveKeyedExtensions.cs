@@ -6,6 +6,7 @@ namespace ManualDi.Sync
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TApparent ResolveKeyed<TApparent, TKey>(this IDiContainer diContainer)
+            where TApparent : class
             where TKey : struct
         {
             var resolution = diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));

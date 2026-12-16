@@ -5,16 +5,16 @@ namespace ManualDi.Sync.Unity3d.Examples.Example2
     [ManualDi]
     internal class Example2Context : MonoBehaviour
     {
-        private PrimitiveType _primitiveType;
+        private Example2Data _data;
 
-        public void Inject(PrimitiveType primitiveType)
+        public void Inject(Example2Data data)
         {
-            _primitiveType = primitiveType;
+            _data = data;
         }
 
         public void Run()
         {
-            GameObject.CreatePrimitive(_primitiveType);
+            GameObject.CreatePrimitive(_data.PrimitiveType);
         }
     }
 }

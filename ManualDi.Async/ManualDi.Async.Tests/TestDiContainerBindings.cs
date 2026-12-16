@@ -43,12 +43,12 @@ public class TestDiContainerBindings
     {
         var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
-            b.Unbind<int>();
+            b.Bind<string>().FromInstance("1");
+            b.Unbind<string>();
         }).Build(CancellationToken.None);
 
-        var resolved = container.ResolveNullableValue<int>();
-        Assert.That(resolved.HasValue, Is.EqualTo(false));
+        var resolved = container.ResolveNullable<string>();
+        Assert.That(resolved, Is.Null);
     }
     
     [Test]
@@ -176,9 +176,9 @@ public class TestDiContainerBindings
     public async Task TestContainerBindingsCapacityOnUnbindAll()
     {
         var bindings = new DiContainerBindings();
-        bindings.Bind<int>().FromInstance(1);
+        bindings.Bind<object>().FromInstance(new object());
         bindings.Unbind<string>();
-        bindings.Unbind<int>();
+        bindings.Unbind<object>();
 
         await using var container = await bindings.Build(CancellationToken.None);
         var containerBindings = GetContainerBindings(container);
@@ -190,14 +190,14 @@ public class TestDiContainerBindings
     public async Task TestContainerBindingsCapacityOnSingleTypeRebind()
     {
         var bindings = new DiContainerBindings();
-        bindings.Bind<int>().FromInstance(1);
-        bindings.Rebind<int>().FromInstance(2);
+        bindings.Bind<string>().FromInstance("1");
+        bindings.Rebind<string>().FromInstance("2");
 
         await using var container = await bindings.Build(CancellationToken.None);
         var containerBindings = GetContainerBindings(container);
         Assert.That(containerBindings.Count, Is.EqualTo(1));
         Assert.That(containerBindings.Capacity, Is.EqualTo(1));
-        Assert.That(container.Resolve<int>(), Is.EqualTo(2));
+        Assert.That(container.Resolve<string>(), Is.EqualTo("2"));
     }
 
     [Test]
@@ -314,43 +314,51 @@ public class TestDiContainerBindings
         Assert.Throws<ArgumentOutOfRangeException>(() => new DiContainerBindings(bindingsCapacity: -1));
 
         await using var empty = await new DiContainerBindings(bindingsCapacity: 0).Build(CancellationToken.None);
-        Assert.That(empty.WouldResolve<int>(), Is.False);
+        Assert.That(empty.WouldResolve<NumberedItem>(), Is.False);
 
+        var item1 = new NumberedItem(1);
+        var item2 = new NumberedItem(2);
         await using var grownFromZero = await new DiContainerBindings(bindingsCapacity: 0).Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
-            b.Bind<int>().FromInstance(2);
+            b.Bind<NumberedItem>().FromInstance(item1);
+            b.Bind<NumberedItem>().FromInstance(item2);
             b.Bind<string>().FromInstance("ok");
         }).Build(CancellationToken.None);
-        Assert.That(grownFromZero.ResolveAll<int>(), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(grownFromZero.ResolveAll<NumberedItem>(), Is.EqualTo(new[] { item1, item2 }));
         Assert.That(grownFromZero.Resolve<string>(), Is.EqualTo("ok"));
 
+        var p0 = new Pair<S0, S0>(10);
+        var p1 = new Pair<S0, S1>(25);
+        var p2 = new Pair<S0, S2>(3);
+        var p3 = new Pair<S0, S3>(1);
         await using var grownFromOne = await new DiContainerBindings(bindingsCapacity: 1).Install(b =>
         {
-            b.Bind<int>().FromInstance(10);
+            b.Bind<Pair<S0, S0>>().FromInstance(p0);
             b.Bind<string>().FromInstance("a");
-            b.Bind<double>().FromInstance(2.5);
-            b.Bind<long>().FromInstance(3L);
-            b.Bind<bool>().FromInstance(true);
+            b.Bind<Pair<S0, S1>>().FromInstance(p1);
+            b.Bind<Pair<S0, S2>>().FromInstance(p2);
+            b.Bind<Pair<S0, S3>>().FromInstance(p3);
         }).Build(CancellationToken.None);
-        Assert.That(grownFromOne.Resolve<int>(), Is.EqualTo(10));
+        Assert.That(grownFromOne.Resolve<Pair<S0, S0>>(), Is.SameAs(p0));
         Assert.That(grownFromOne.Resolve<string>(), Is.EqualTo("a"));
-        Assert.That(grownFromOne.Resolve<double>(), Is.EqualTo(2.5));
-        Assert.That(grownFromOne.Resolve<long>(), Is.EqualTo(3L));
-        Assert.That(grownFromOne.Resolve<bool>(), Is.True);
+        Assert.That(grownFromOne.Resolve<Pair<S0, S1>>(), Is.SameAs(p1));
+        Assert.That(grownFromOne.Resolve<Pair<S0, S2>>(), Is.SameAs(p2));
+        Assert.That(grownFromOne.Resolve<Pair<S0, S3>>(), Is.SameAs(p3));
     }
 
     [Test]
     public void TestResolveInstanceWithMultipleBindingsReturnsFirstAndRespectsUnbind()
     {
+        var first = new NumberedItem(10);
+        var second = new NumberedItem(20);
         var bindings = new DiContainerBindings();
-        bindings.Bind<int>().FromInstance(10);
-        bindings.Bind<int>().FromInstance(20);
+        bindings.Bind<NumberedItem>().FromInstance(first);
+        bindings.Bind<NumberedItem>().FromInstance(second);
 
-        Assert.That(bindings.ResolveInstance<int>(), Is.EqualTo(10));
+        Assert.That(bindings.ResolveInstance<NumberedItem>(), Is.SameAs(first));
 
-        bindings.Unbind<int>();
-        Assert.That(bindings.TryResolveInstance<int>(out _), Is.False);
+        bindings.Unbind<NumberedItem>();
+        Assert.That(bindings.TryResolveInstance<NumberedItem>(out _), Is.False);
     }
 
     private struct S0; private struct S1; private struct S2; private struct S3;

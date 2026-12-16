@@ -43,11 +43,11 @@ public class TestDiContainerFromMethods
     [Test]
     public async Task TestFromContainer()
     {
-        int instance = 5;
+        string instance = "5";
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(instance);
-            b.Bind<object, int>().FromContainerResolve();
+            b.Bind<string>().FromInstance(instance);
+            b.Bind<object, string>().FromContainerResolve();
         }).Build(CancellationToken.None);
 
         var resolved = container.Resolve<object>();
@@ -216,60 +216,7 @@ public class TestDiContainerFromMethods
     }
 
     [Test]
-    public async Task TestBindSubContainer_AsyncInject_AwaitsBeforeInitialize()
-    {
-        var events = new List<string>();
-        var injectStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var injectGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var cts = new CancellationTokenSource();
-        CancellationToken receivedToken = default;
-
-        var buildTask = new DiContainerBindings().Install(b =>
-        {
-            b.BindSubContainer<object>(sub =>
-            {
-                sub.Bind<object>()
-                    .FromInstance(new object())
-                    .InjectAsync(async (_, _, ct) =>
-                    {
-                        receivedToken = ct;
-                        events.Add("sub_inject_start");
-                        injectStarted.SetResult();
-                        await injectGate.Task;
-                        events.Add("sub_inject_end");
-                    })
-                    .Initialize(_ => events.Add("sub_initialize"));
-
-                sub.QueueInject(_ => events.Add("sub_queue_inject"));
-                sub.QueueInitialize(_ => events.Add("sub_queue_initialize"));
-            });
-
-            b.Bind<string>()
-                .FromInstance("parent")
-                .Initialize(_ => events.Add("parent_initialize"));
-        }).Build(cts.Token).AsTask();
-
-        await injectStarted.Task;
-        Assert.That(buildTask.IsCompleted, Is.False);
-        Assert.That(events, Is.EqualTo(new[] { "sub_inject_start" }));
-
-        injectGate.SetResult();
-        await using var container = await buildTask;
-
-        Assert.That(receivedToken.CanBeCanceled, Is.True);
-        Assert.That(events, Is.EqualTo(new[]
-        {
-            "sub_inject_start",
-            "sub_inject_end",
-            "sub_initialize",
-            "sub_queue_inject",
-            "sub_queue_initialize",
-            "parent_initialize",
-        }));
-    }
-
-    [Test]
-    public async Task TestBindSubContainer_NestedSubContainers_SyncAndAsyncInject_AwaitsAllInOrder()
+    public async Task TestBindSubContainer_NestedSubContainers_SyncInject_ExecutesAllInOrder()
     {
         var events = new List<string>();
 
@@ -282,12 +229,6 @@ public class TestDiContainerFromMethods
                     inner.Bind<object>()
                         .FromInstance(new object())
                         .Inject((_, _) => events.Add("inner_sync_inject"))
-                        .InjectAsync(async (_, _, _) =>
-                        {
-                            events.Add("inner_async_inject_start");
-                            await Task.Yield();
-                            events.Add("inner_async_inject_end");
-                        })
                         .Initialize(_ => events.Add("inner_initialize"));
                 });
 
@@ -302,17 +243,14 @@ public class TestDiContainerFromMethods
         Assert.That(events, Is.EqualTo(new[]
         {
             "inner_sync_inject",
-            "inner_async_inject_start",
-            "inner_async_inject_end",
             "outer_sync_inject",
             "inner_initialize",
             "outer_initialize",
         }));
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void TestBindSubContainer_WhenInjectThrows_PropagatesAndDisposesParentAndSubContainer(bool asyncInject)
+    [Test]
+    public void TestBindSubContainer_WhenInjectThrows_PropagatesAndDisposesParentAndSubContainer()
     {
         var expected = new SubContainerInjectException();
         var parentDisposed = false;
@@ -326,19 +264,9 @@ public class TestDiContainerFromMethods
                 b.BindSubContainer<object>(sub =>
                 {
                     sub.QueueDispose(() => subDisposed = true);
-                    var binding = sub.Bind<object>().FromInstance(new object());
-                    if (asyncInject)
-                    {
-                        binding.InjectAsync(async (_, _, _) =>
-                        {
-                            await Task.Yield();
-                            throw expected;
-                        });
-                    }
-                    else
-                    {
-                        binding.Inject((_, _) => throw expected);
-                    }
+                    sub.Bind<object>()
+                        .FromInstance(new object())
+                        .Inject((_, _) => throw expected);
                 });
             }).Build(CancellationToken.None);
         });
@@ -362,12 +290,7 @@ public class TestDiContainerFromMethods
                 {
                     sub.Bind<object>()
                         .FromInstance(new object())
-                        .InjectAsync(async (_, _, _) =>
-                        {
-                            events.Add("sub_async_inject_start");
-                            await Task.Yield();
-                            events.Add("sub_async_inject_end");
-                        });
+                        .Inject((_, _) => events.Add("sub_sync_inject"));
                 })
                 .Initialize(_ => events.Add("parent_initialize"));
         }).Build(CancellationToken.None);
@@ -376,8 +299,7 @@ public class TestDiContainerFromMethods
         Assert.That(events, Is.EqualTo(new[]
         {
             "prior_sync_inject",
-            "sub_async_inject_start",
-            "sub_async_inject_end",
+            "sub_sync_inject",
             "parent_initialize",
         }));
     }

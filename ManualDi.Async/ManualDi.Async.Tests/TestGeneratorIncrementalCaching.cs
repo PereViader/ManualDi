@@ -610,7 +610,7 @@ public class TestGeneratorIncrementalCaching
                 [ManualDi]
                 public class Child : Middle
                 {
-                    public void Inject(int x) { }
+                    public void Inject(object x) { }
                 }
             }
             """;
@@ -634,7 +634,7 @@ public class TestGeneratorIncrementalCaching
                 [ManualDi]
                 public class Child : Middle
                 {
-                    public void Inject(int x) { }
+                    public void Inject(object x) { }
                 }
             }
             """;

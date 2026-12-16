@@ -33,6 +33,8 @@ namespace ManualDi.Async.Generators
 
         internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic) : Resolution;
 
+        internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;
+
         internal sealed record OutResolution : Resolution
         {
             public static readonly OutResolution Instance = new();

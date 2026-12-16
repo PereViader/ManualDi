@@ -26,7 +26,7 @@ public class TestDiContainerBindingsDefaultInheritance
     [ManualDi]
     public class Child : Base
     {
-        public void Inject(int instance)
+        public void Inject(string instance)
         {
             Order.Add("Child.Inject");
         }
@@ -43,7 +43,7 @@ public class TestDiContainerBindingsDefaultInheritance
         using var diContainer = new DiContainerBindings().Install(b =>
         {
             b.Bind<object>().FromInstance(new object());
-            b.Bind<int>().FromInstance(42);
+            b.Bind<string>().FromInstance("42");
             b.Bind<Child>().Default().FromConstructor();
         }).Build();
 
@@ -61,7 +61,7 @@ public class TestDiContainerBindingsDefaultInheritance
     public class Other : ISomething {}
 
     [ManualDi]
-    public abstract class GenericBase<T> where T : ISomething
+    public abstract class GenericBase<T> where T : class, ISomething
     {
         public readonly List<string> Order = new();
 
@@ -79,7 +79,7 @@ public class TestDiContainerBindingsDefaultInheritance
     [ManualDi]
     public class GenericChild : GenericBase<Other>
     {
-        public void Inject(int instance)
+        public void Inject(string instance)
         {
             Order.Add("GenericChild.Inject");
         }
@@ -96,7 +96,7 @@ public class TestDiContainerBindingsDefaultInheritance
         using var diContainer = new DiContainerBindings().Install(b =>
         {
             b.Bind<Other>().FromInstance(new Other());
-            b.Bind<int>().FromInstance(42);
+            b.Bind<string>().FromInstance("42");
             b.Bind<GenericChild>().Default().FromConstructor();
         }).Build();
 
@@ -277,10 +277,14 @@ public class TestDiContainerBindingsDefaultInheritance
         }
     }
 
+    public sealed class DepC { }
+    public sealed class DepD { }
+    public sealed class DepE { }
+
     [ManualDi]
     public class GrandparentChild : UnmarkedMiddle
     {
-        public void Inject(int instance)
+        public void Inject(DepC instance)
         {
             Order.Add("GrandparentChild.Inject");
         }
@@ -299,7 +303,7 @@ public class TestDiContainerBindingsDefaultInheritance
     [ManualDi]
     public sealed class SealedGrandparentChild : UnmarkedMiddle
     {
-        public void Inject(int instance)
+        public void Inject(DepC instance)
         {
             Order.Add("SealedGrandparentChild.Inject");
         }
@@ -317,7 +321,7 @@ public class TestDiContainerBindingsDefaultInheritance
         {
             b.Bind<object>().FromInstance(new object());
             b.Bind<string>().FromInstance("unused");
-            b.Bind<int>().FromInstance(42);
+            b.Bind<DepC>().FromInstance(new DepC());
             b.Bind<GrandparentChild>().Default().FromConstructor();
             b.Bind<EmptyGrandparentChild>().Default().FromConstructor();
             b.Bind<SealedGrandparentChild>().Default().FromConstructor();
@@ -366,20 +370,20 @@ public class TestDiContainerBindingsDefaultInheritance
     [ManualDi]
     public class InterleavedC : InterleavedB
     {
-        public void Inject(int _) => Order.Add("C.Inject");
+        public void Inject(DepC _) => Order.Add("C.Inject");
         public new void Initialize() => Order.Add("C.Initialize");
     }
 
     public class InterleavedD : InterleavedC
     {
-        public void Inject(double _) => Order.Add("D.Inject");
+        public void Inject(DepD _) => Order.Add("D.Inject");
         public new void Initialize() => Order.Add("D.Initialize");
     }
 
     [ManualDi]
     public class InterleavedE : InterleavedD
     {
-        public void Inject(bool _) => Order.Add("E.Inject");
+        public void Inject(DepE _) => Order.Add("E.Inject");
         public new void Initialize() => Order.Add("E.Initialize");
     }
 
@@ -390,9 +394,9 @@ public class TestDiContainerBindingsDefaultInheritance
         {
             b.Bind<object>().FromInstance(new object());
             b.Bind<string>().FromInstance("unused");
-            b.Bind<int>().FromInstance(1);
-            b.Bind<double>().FromInstance(2.0);
-            b.Bind<bool>().FromInstance(true);
+            b.Bind<DepC>().FromInstance(new DepC());
+            b.Bind<DepD>().FromInstance(new DepD());
+            b.Bind<DepE>().FromInstance(new DepE());
             b.Bind<InterleavedA>().Default().FromConstructor();
             b.Bind<InterleavedC>().Default().FromConstructor();
             b.Bind<InterleavedE>().Default().FromConstructor();
@@ -423,14 +427,14 @@ public class TestDiContainerBindingsDefaultInheritance
         }));
     }
 
-    public class GenericUnmarkedMiddle<T> : GenericBase<T> where T : ISomething
+    public class GenericUnmarkedMiddle<T> : GenericBase<T> where T : class, ISomething
     {
     }
 
     [ManualDi]
     public class GenericGrandChild : GenericUnmarkedMiddle<Other>
     {
-        public void Inject(int instance)
+        public void Inject(string instance)
         {
             Order.Add("GenericGrandChild.Inject");
         }
@@ -447,7 +451,7 @@ public class TestDiContainerBindingsDefaultInheritance
         using var diContainer = new DiContainerBindings().Install(b =>
         {
             b.Bind<Other>().FromInstance(new Other());
-            b.Bind<int>().FromInstance(42);
+            b.Bind<string>().FromInstance("42");
             b.Bind<GenericGrandChild>().Default().FromConstructor();
         }).Build();
 

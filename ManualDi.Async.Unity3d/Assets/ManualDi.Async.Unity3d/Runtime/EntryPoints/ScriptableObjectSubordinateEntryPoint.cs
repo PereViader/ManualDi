@@ -62,6 +62,7 @@ namespace ManualDi.Async.Unity3d
     }
 
     public abstract class ScriptableObjectSubordinateEntryPoint<TData, TContext> : ScriptableObject, IInstaller, IAsyncDisposable
+        where TContext : class
     {
         public bool IsInitialized => Container is not null;
         public IDiContainer? Container { get; private set; }

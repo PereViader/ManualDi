@@ -427,7 +427,7 @@ namespace ManualDi.Sync.Generators
         /// </summary>
         public static bool IsInjectMethodCandidate(IMethodSymbol method)
         {
-            return method is { Name: "Inject", IsStatic: false } &&
+            return method is { Name: "Inject", ReturnsVoid: true, IsStatic: false, IsGenericMethod: false } &&
                    IsInternallyAccessible(method.DeclaredAccessibility);
         }
 
@@ -441,6 +441,7 @@ namespace ManualDi.Sync.Generators
                 Name: "Initialize",
                 ReturnsVoid: true,
                 IsStatic: false,
+                IsGenericMethod: false,
                 Parameters.Length: 0
             } && IsInternallyAccessible(method.DeclaredAccessibility);
         }

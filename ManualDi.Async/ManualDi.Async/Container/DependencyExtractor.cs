@@ -17,6 +17,7 @@ namespace ManualDi.Async
         }
 
         public void ConstructorDependency<T>()
+            where T : class
         {
             if (GetBinding(typeof(T)) is not null)
             {
@@ -26,6 +27,7 @@ namespace ManualDi.Async
         }
 
         public void NullableConstructorDependency<T>()
+            where T : class
         {
             if (GetBinding(typeof(T)) is not null)
             {
@@ -35,11 +37,13 @@ namespace ManualDi.Async
         }
 
         public void AllConstructorDependency<T>()
+            where T : class
         {
             parentResolver!.AllConstructorDependency<T>();
         }
 
         public void InjectionDependency<T>()
+            where T : class
         {
             if (GetBinding(typeof(T)) is not null)
             {
@@ -49,6 +53,7 @@ namespace ManualDi.Async
         }
 
         public void NullableInjectionDependency<T>()
+            where T : class
         {
             if (GetBinding(typeof(T)) is not null)
             {

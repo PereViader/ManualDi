@@ -4,7 +4,6 @@ namespace ManualDi.Async.Generators
 {
     internal readonly struct WellKnownTypes(Compilation compilation)
     {
-        private readonly Compilation _compilation = compilation;
         public readonly INamedTypeSymbol? List = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1");
         public readonly INamedTypeSymbol? IList = compilation.GetTypeByMetadataName("System.Collections.Generic.IList`1");
         public readonly INamedTypeSymbol? IReadOnlyList = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1");
@@ -88,28 +87,6 @@ namespace ManualDi.Async.Generators
                 }
 
                 current = current.BaseType;
-            }
-
-            return false;
-        }
-
-        public bool IsValueTask(ITypeSymbol type)
-        {
-            if (type is not INamedTypeSymbol { TypeKind: TypeKind.Struct, Name: "ValueTask" } named)
-            {
-                return false;
-            }
-
-            if (named.Arity == 0)
-            {
-                var valueTask = _compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask");
-                return valueTask is not null && SymbolEqualityComparer.Default.Equals(named, valueTask);
-            }
-
-            if (named.Arity == 1)
-            {
-                var valueTaskGeneric = _compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
-                return valueTaskGeneric is not null && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, valueTaskGeneric);
             }
 
             return false;

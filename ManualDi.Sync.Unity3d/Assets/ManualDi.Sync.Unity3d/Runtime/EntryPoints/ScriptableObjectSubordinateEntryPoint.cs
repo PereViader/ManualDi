@@ -44,6 +44,7 @@ namespace ManualDi.Sync.Unity3d
     }
     
     public abstract class ScriptableObjectSubordinateEntryPoint<TData, TContext> : ScriptableObject, IInstaller, IDisposable
+        where TContext : class
     {
         public bool IsInitialized => Container is not null;
         public IDiContainer? Container { get; private set; }

@@ -167,14 +167,7 @@ namespace ManualDi.Async.Generators
             if (data.InjectMethodParameters.HasValue)
             {
                 stringBuilder.AppendLine();
-                if (data.InjectAsyncKind != InjectAsyncKind.None)
-                {
-                    stringBuilder.AppendLine("                .InjectAsync(static (o, c, ct) =>");
-                }
-                else
-                {
-                    stringBuilder.AppendLine("                .Inject(static (o, c) =>");
-                }
+                stringBuilder.AppendLine("                .Inject(static (o, c) =>");
                 stringBuilder.AppendLine("                {");
                 stringBuilder.Append("                    ");
                 stringBuilder.Append(data.ClassName);
@@ -182,10 +175,10 @@ namespace ManualDi.Async.Generators
                 stringBuilder.Append(data.ClassName);
                 stringBuilder.AppendLine(")o;");
                 AppendRefLocals(stringBuilder, data.InjectMethodParameters, "                    ");
-                stringBuilder.Append(data.InjectAsyncKind != InjectAsyncKind.None ? "                    return to.Inject(" : "                    to.Inject(");
+                stringBuilder.Append("                    to.Inject(");
                 AppendArguments(stringBuilder, data.InjectMethodParameters, "                        ");
 
-                stringBuilder.AppendLine(data.InjectAsyncKind == InjectAsyncKind.ValueTask ? ").AsTask();" : ");");
+                stringBuilder.AppendLine(");");
                 stringBuilder.Append("                })");
 
                 // Inject Dependencies (DependsOn)

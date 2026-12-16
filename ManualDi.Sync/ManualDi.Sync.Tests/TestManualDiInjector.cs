@@ -7,6 +7,10 @@ namespace ManualDi.Sync.Tests
 {
     public class TestManualDiInjector
     {
+        public record IntBox(int Value);
+        public record DoubleBox(double Value);
+        public record BoolBox(bool Value);
+
         [ManualDiInjectable]
         public class SimpleTarget
         {
@@ -15,10 +19,10 @@ namespace ManualDi.Sync.Tests
             public IDiContainer? Container { get; private set; }
             public CancellationToken CancellationToken { get; private set; }
 
-            public void Inject(string name, int value, IDiContainer container, CancellationToken cancellationToken)
+            public void Inject(string name, IntBox value, IDiContainer container, CancellationToken cancellationToken)
             {
                 Name = name;
-                Value = value;
+                Value = value.Value;
                 Container = container;
                 CancellationToken = cancellationToken;
             }
@@ -30,7 +34,7 @@ namespace ManualDi.Sync.Tests
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("hello");
-                b.Bind<int>().FromInstance(42);
+                b.Bind<IntBox>().FromInstance(new IntBox(42));
             }).Build();
 
             var target = new SimpleTarget();
@@ -60,18 +64,18 @@ namespace ManualDi.Sync.Tests
 
         public class MiddleB : BaseA
         {
-            public void Inject(int ignore)
+            public void Inject(IntBox ignore)
             {
-                CallOrder.Add($"MiddleB:{ignore}");
+                CallOrder.Add($"MiddleB:{ignore.Value}");
             }
         }
 
         [ManualDiInjectable]
         public class ChildC : MiddleB
         {
-            public new void Inject(int count)
+            public new void Inject(IntBox count)
             {
-                CallOrder.Add($"ChildC:{count}");
+                CallOrder.Add($"ChildC:{count.Value}");
             }
         }
 
@@ -81,7 +85,7 @@ namespace ManualDi.Sync.Tests
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("message_from_di");
-                b.Bind<int>().FromInstance(123);
+                b.Bind<IntBox>().FromInstance(new IntBox(123));
             }).Build();
 
             // 1. ChildC is decorated and should inject BaseA then ChildC, skipping MiddleB
@@ -113,7 +117,7 @@ namespace ManualDi.Sync.Tests
         // --- Generic base class inheritance ---
 
         [ManualDiInjectable]
-        public class GenericBase<T>
+        public class GenericBase<T> where T : class
         {
             public List<string> InjectedValues { get; } = new();
 
@@ -123,16 +127,16 @@ namespace ManualDi.Sync.Tests
             }
         }
 
-        public class InBetweenGeneric<T> : GenericBase<T>
+        public class InBetweenGeneric<T> : GenericBase<T> where T : class
         {
         }
 
         [ManualDiInjectable]
         public class ConcreteChild : InBetweenGeneric<string>
         {
-            public void Inject(int number)
+            public void Inject(IntBox number)
             {
-                InjectedValues.Add($"ConcreteChild:{number}");
+                InjectedValues.Add($"ConcreteChild:{number.Value}");
             }
         }
 
@@ -142,7 +146,7 @@ namespace ManualDi.Sync.Tests
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("generic_arg");
-                b.Bind<int>().FromInstance(555);
+                b.Bind<IntBox>().FromInstance(new IntBox(555));
             }).Build();
 
             var concrete = new ConcreteChild();
@@ -179,9 +183,9 @@ namespace ManualDi.Sync.Tests
         [ManualDiInjectable]
         public class Level4 : Level3
         {
-            public void Inject(int i)
+            public void Inject(IntBox i)
             {
-                Calls.Add($"L4:{i}");
+                Calls.Add($"L4:{i.Value}");
             }
         }
 
@@ -191,7 +195,7 @@ namespace ManualDi.Sync.Tests
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("deep");
-                b.Bind<int>().FromInstance(4);
+                b.Bind<IntBox>().FromInstance(new IntBox(4));
             }).Build();
 
             var l4 = new Level4();
@@ -222,9 +226,9 @@ namespace ManualDi.Sync.Tests
         {
             public int DerivedInt { get; private set; }
 
-            public void Inject(int i)
+            public void Inject(IntBox i)
             {
-                DerivedInt = i;
+                DerivedInt = i.Value;
             }
         }
 
@@ -234,7 +238,7 @@ namespace ManualDi.Sync.Tests
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("abstract_base");
-                b.Bind<int>().FromInstance(77);
+                b.Bind<IntBox>().FromInstance(new IntBox(77));
             }).Build();
 
             var derived = new DerivedFromAbstract();
@@ -289,21 +293,21 @@ namespace ManualDi.Sync.Tests
         {
             public string? KeyedA { get; private set; }
             public string? KeyedB { get; private set; }
-            public int? NullableInt { get; private set; }
-            public double? NullableDouble { get; private set; }
+            public IntBox? NullableInt { get; private set; }
+            public DoubleBox? NullableDouble { get; private set; }
             public string? NullableString { get; private set; }
             public UnboundService? NullableUnbound { get; private set; }
-            public List<int>? IntList { get; private set; }
+            public List<IntBox>? IntList { get; private set; }
             public string[]? StringArray { get; private set; }
 
             public void Inject(
                 [Keyed(typeof(KeyA))] string keyedA,
                 [Keyed(typeof(KeyB))] string? keyedB,
-                int? nullableInt,
-                double? nullableDouble,
+                IntBox? nullableInt,
+                DoubleBox? nullableDouble,
                 string? nullableString,
                 UnboundService? nullableUnbound,
-                List<int> intList,
+                List<IntBox> intList,
                 string[] stringArray,
                 out string outParam)
             {
@@ -322,11 +326,13 @@ namespace ManualDi.Sync.Tests
         [Test]
         public void TestComplexParameterResolutions()
         {
+            var box1 = new IntBox(1);
+            var box2 = new IntBox(2);
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.BindKeyed<string, KeyA>().FromInstance("keyed_a_value");
-                b.Bind<int>().FromInstance(1);
-                b.Bind<int>().FromInstance(2);
+                b.Bind<IntBox>().FromInstance(box1);
+                b.Bind<IntBox>().FromInstance(box2);
                 b.Bind<string>().FromInstance("str1");
                 b.Bind<string>().FromInstance("str2");
             }).Build();
@@ -336,11 +342,11 @@ namespace ManualDi.Sync.Tests
 
             Assert.That(target.KeyedA, Is.EqualTo("keyed_a_value"));
             Assert.That(target.KeyedB, Is.Null);
-            Assert.That(target.NullableInt, Is.EqualTo(1));
+            Assert.That(target.NullableInt, Is.EqualTo(box1));
             Assert.That(target.NullableDouble, Is.Null);
             Assert.That(target.NullableString, Is.EqualTo("keyed_a_value"));
             Assert.That(target.NullableUnbound, Is.Null);
-            Assert.That(target.IntList, Is.EquivalentTo(new[] { 1, 2 }));
+            Assert.That(target.IntList, Is.EquivalentTo(new[] { box1, box2 }));
             Assert.That(target.StringArray, Is.EquivalentTo(new[] { "keyed_a_value", "str1", "str2" }));
         }
 
@@ -384,7 +390,7 @@ namespace TestNamespace
     [ManualDiInjectable]
     public class Child : Middle
     {
-        public void Inject(int num) {}
+        public void Inject(object num) {}
     }
 }
 ";
@@ -459,18 +465,18 @@ namespace TestUnityNamespace
 
         public class InterleavedB : InterleavedA
         {
-            public void Inject(int num)
+            public void Inject(IntBox num)
             {
-                Sequence.Add($"B:{num}");
+                Sequence.Add($"B:{num.Value}");
             }
         }
 
         [ManualDiInjectable]
         public class InterleavedC : InterleavedB
         {
-            public new void Inject(int num)
+            public new void Inject(IntBox num)
             {
-                Sequence.Add($"C:{num}");
+                Sequence.Add($"C:{num.Value}");
             }
         }
 
@@ -481,9 +487,9 @@ namespace TestUnityNamespace
         [ManualDiInjectable]
         public class InterleavedE : InterleavedD
         {
-            public void Inject(bool flag)
+            public void Inject(BoolBox flag)
             {
-                Sequence.Add($"E:{flag}");
+                Sequence.Add($"E:{flag.Value}");
             }
         }
 
@@ -493,8 +499,8 @@ namespace TestUnityNamespace
             using var diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("str");
-                b.Bind<int>().FromInstance(42);
-                b.Bind<bool>().FromInstance(true);
+                b.Bind<IntBox>().FromInstance(new IntBox(42));
+                b.Bind<BoolBox>().FromInstance(new BoolBox(true));
             }).Build();
 
             // InterleavedE should execute A, then C, then E (skipping B and D)
@@ -579,7 +585,7 @@ namespace TestUnityNamespace
         {
             using var diContainer = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(789);
+                b.Bind<IntBox>().FromInstance(new IntBox(789));
             }).Build();
 
             var custom = new CustomTarget();
@@ -588,7 +594,7 @@ namespace TestUnityNamespace
 
             ManualDiInjector.Register(typeof(CustomTarget), (target, container) =>
             {
-                ((CustomTarget)target).InjectedNumber = container.Resolve<int>();
+                ((CustomTarget)target).InjectedNumber = container.Resolve<IntBox>().Value;
             });
 
             Assert.That(ManualDiInjector.CanInject(custom), Is.True);

@@ -10,7 +10,10 @@ namespace ManualDi.Sync.Tests
     {
         // --- Runtime test types ---
 
-        public class Outer<T>
+        public record IntBox(int Value);
+        public record LongBox(long Value);
+
+        public class Outer<T> where T : class
         {
             [ManualDi]
             public class Inner
@@ -47,7 +50,7 @@ namespace ManualDi.Sync.Tests
             }
 
             [ManualDi]
-            public class GenericInner<U>
+            public class GenericInner<U> where U : class
             {
                 public T First { get; }
                 public U Second { get; private set; } = default!;
@@ -65,7 +68,7 @@ namespace ManualDi.Sync.Tests
 
             public class Middle
             {
-                public class Deep<U>
+                public class Deep<U> where U : class
                 {
                     [ManualDi]
                     public class Leaf
@@ -96,23 +99,23 @@ namespace ManualDi.Sync.Tests
             [ManualDi]
             public class DerivedSibling : BaseInner
             {
-                public void Inject(int extra)
+                public void Inject(IntBox extra)
                 {
-                    Calls.Add($"Sibling:{extra}");
+                    Calls.Add($"Sibling:{extra.Value}");
                 }
             }
 
             [ManualDi]
             public sealed class SealedDerivedSibling : BaseInner
             {
-                public void Inject(int extra)
+                public void Inject(IntBox extra)
                 {
-                    Calls.Add($"SealedSibling:{extra}");
+                    Calls.Add($"SealedSibling:{extra.Value}");
                 }
             }
 
             [ManualDi]
-            public class GenericBaseInner<U>
+            public class GenericBaseInner<U> where U : class
             {
                 public List<string> Calls { get; } = new();
 
@@ -134,7 +137,7 @@ namespace ManualDi.Sync.Tests
             }
 
             [ManualDiInjectable]
-            public class InjectableGenericBase<U>
+            public class InjectableGenericBase<U> where U : class
             {
                 public List<string> Calls { get; } = new();
 
@@ -148,36 +151,36 @@ namespace ManualDi.Sync.Tests
         [ManualDi]
         public class DerivedFromNestedGeneric : Outer<string>.BaseInner
         {
-            public void Inject(int extra)
+            public void Inject(IntBox extra)
             {
-                Calls.Add($"Derived:{extra}");
+                Calls.Add($"Derived:{extra.Value}");
             }
         }
 
         [ManualDi]
-        public class DerivedFromNestedGenericWithInnerTypeParam : Outer<string>.GenericBaseInner<long>
+        public class DerivedFromNestedGenericWithInnerTypeParam : Outer<string>.GenericBaseInner<LongBox>
         {
-            public void Inject(int extra)
+            public void Inject(IntBox extra)
             {
-                Calls.Add($"Derived2:{extra}");
+                Calls.Add($"Derived2:{extra.Value}");
             }
         }
 
         [ManualDiInjectable]
         public class ConcreteInjectableDerived : Outer<string>.InjectableBase
         {
-            public void Inject(int extra)
+            public void Inject(IntBox extra)
             {
-                Calls.Add($"ConcreteDerived:{extra}");
+                Calls.Add($"ConcreteDerived:{extra.Value}");
             }
         }
 
         [ManualDiInjectable]
-        public class ConcreteInjectableGenericDerived : Outer<string>.InjectableGenericBase<long>
+        public class ConcreteInjectableGenericDerived : Outer<string>.InjectableGenericBase<LongBox>
         {
-            public void Inject(int extra)
+            public void Inject(IntBox extra)
             {
-                Calls.Add($"ConcreteGenericDerived:{extra}");
+                Calls.Add($"ConcreteGenericDerived:{extra.Value}");
             }
         }
 
@@ -233,31 +236,33 @@ namespace ManualDi.Sync.Tests
         [Test]
         public void Runtime_NestedGenericAndMultiLevel_ResolvesAndInjects()
         {
+            var box = new IntBox(42);
             using var container = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("outer");
-                b.Bind<int>().FromInstance(42);
-                b.Bind<Outer<string>.GenericInner<int>>().Default().FromConstructor();
-                b.Bind<Outer<string>.Middle.Deep<int>.Leaf>().Default().FromConstructor();
+                b.Bind<IntBox>().FromInstance(box);
+                b.Bind<Outer<string>.GenericInner<IntBox>>().Default().FromConstructor();
+                b.Bind<Outer<string>.Middle.Deep<IntBox>.Leaf>().Default().FromConstructor();
             }).Build();
 
-            var genericInner = container.Resolve<Outer<string>.GenericInner<int>>();
+            var genericInner = container.Resolve<Outer<string>.GenericInner<IntBox>>();
             Assert.That(genericInner.First, Is.EqualTo("outer"));
-            Assert.That(genericInner.Second, Is.EqualTo(42));
+            Assert.That(genericInner.Second, Is.EqualTo(box));
 
-            var leaf = container.Resolve<Outer<string>.Middle.Deep<int>.Leaf>();
+            var leaf = container.Resolve<Outer<string>.Middle.Deep<IntBox>.Leaf>();
             Assert.That(leaf.OuterVal, Is.EqualTo("outer"));
-            Assert.That(leaf.DeepVal, Is.EqualTo(42));
+            Assert.That(leaf.DeepVal, Is.EqualTo(box));
         }
 
         [Test]
         public void Runtime_InheritanceFromNestedGenericBase_CallsBaseAndDerivedInject()
         {
+            var longBox = new LongBox(35L);
             using var container = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("str");
-                b.Bind<int>().FromInstance(7);
-                b.Bind<long>().FromInstance(35L);
+                b.Bind<IntBox>().FromInstance(new IntBox(7));
+                b.Bind<LongBox>().FromInstance(longBox);
                 b.Bind<Outer<string>.DerivedSibling>().Default().FromConstructor();
                 b.Bind<Outer<string>.SealedDerivedSibling>().Default().FromConstructor();
                 b.Bind<DerivedFromNestedGeneric>().Default().FromConstructor();
@@ -274,7 +279,7 @@ namespace ManualDi.Sync.Tests
             Assert.That(derived.Calls, Is.EqualTo(new[] { "Base:str", "Derived:7" }));
 
             var derived2 = container.Resolve<DerivedFromNestedGenericWithInnerTypeParam>();
-            Assert.That(derived2.Calls, Is.EqualTo(new[] { "GenericBase:str,35", "Derived2:7" }));
+            Assert.That(derived2.Calls, Is.EqualTo(new[] { $"GenericBase:str,{longBox}", "Derived2:7" }));
         }
 
         [Test]
@@ -298,15 +303,16 @@ namespace ManualDi.Sync.Tests
         [Test]
         public void Runtime_ManualDiInjectable_NestedGenericNotRegistered_ConcreteDerivedWorks()
         {
+            var longBox = new LongBox(25L);
             using var container = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("abc");
-                b.Bind<int>().FromInstance(99);
-                b.Bind<long>().FromInstance(25L);
+                b.Bind<IntBox>().FromInstance(new IntBox(99));
+                b.Bind<LongBox>().FromInstance(longBox);
             }).Build();
 
             Assert.That(ManualDiInjector.CanInject(typeof(Outer<string>.InjectableBase)), Is.False);
-            Assert.That(ManualDiInjector.CanInject(typeof(Outer<string>.InjectableGenericBase<long>)), Is.False);
+            Assert.That(ManualDiInjector.CanInject(typeof(Outer<string>.InjectableGenericBase<LongBox>)), Is.False);
 
             var derived = new ConcreteInjectableDerived();
             Assert.That(ManualDiInjector.CanInject(derived), Is.True);
@@ -316,7 +322,7 @@ namespace ManualDi.Sync.Tests
             var derived2 = new ConcreteInjectableGenericDerived();
             Assert.That(ManualDiInjector.CanInject(derived2), Is.True);
             ManualDiInjector.Inject(derived2, container);
-            Assert.That(derived2.Calls, Is.EqualTo(new[] { "InjectableGenericBase:abc,25", "ConcreteGenericDerived:99" }));
+            Assert.That(derived2.Calls, Is.EqualTo(new[] { $"InjectableGenericBase:abc,{longBox}", "ConcreteGenericDerived:99" }));
         }
 
         // --- Generator compilation tests ---
@@ -350,7 +356,7 @@ namespace ManualDi.Sync.Tests
                         [ManualDi]
                         public class Inner
                         {
-                            public Inner(T value) { }
+                            public Inner(string value) { }
                         }
                     }
 
@@ -359,7 +365,7 @@ namespace ManualDi.Sync.Tests
                         [ManualDi]
                         public class Inner
                         {
-                            public Inner(T value) { }
+                            public Inner(string value) { }
                         }
                     }
 
@@ -368,7 +374,7 @@ namespace ManualDi.Sync.Tests
                         [ManualDi]
                         public class Inner
                         {
-                            public Inner(T value) { }
+                            public Inner(string value) { }
                         }
                     }
                 }
@@ -421,13 +427,13 @@ namespace ManualDi.Sync.Tests
                         [ManualDi]
                         public class Base
                         {
-                            public void Inject(T value) { }
+                            public void Inject(string value) { }
                         }
 
                         [ManualDiInjectable]
                         public class InjectableBase
                         {
-                            public void Inject(T value) { }
+                            public void Inject(string value) { }
                         }
                     }
 
@@ -527,7 +533,7 @@ namespace ManualDi.Sync.Tests
 
                 namespace TestNamespace
                 {
-                    public class Outer<TDefaultImpl>
+                    public class Outer<TDefaultImpl> where TDefaultImpl : class
                     {
                         [ManualDi]
                         public class Inner
@@ -556,7 +562,7 @@ namespace ManualDi.Sync.Tests
                     public class Outer<T> where T : class
                     {
                         [ManualDi]
-                        public class Inner<U> where U : T
+                        public class Inner<U> where U : class, T
                         {
                             public required T RequiredProp { get; init; }
                             public Inner([Keyed(typeof(MyKey))] T keyed, T? optional, IEnumerable<T> items, U sub) { }

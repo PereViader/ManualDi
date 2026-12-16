@@ -10,7 +10,7 @@ namespace ManualDi.Sync.Unity3d.Examples.Example1
         {
             var entryPointInstance = Object.Instantiate(entryPointPrefab);
             
-            var facade = entryPointInstance.Initiate(5);
+            var facade = entryPointInstance.Initiate("5");
 
             // You can now start using the gameobject system throught the facade
             facade.DoStuff();

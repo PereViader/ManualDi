@@ -26,7 +26,7 @@ public class TestDiContainerBindingsDefaultInheritance
     [ManualDi]
     public class Child : Base
     {
-        public void Inject(int instance)
+        public void Inject(string instance)
         {
             Order.Add("Child.Inject");
         }
@@ -43,7 +43,7 @@ public class TestDiContainerBindingsDefaultInheritance
         using var diContainer = new DiContainerBindings().Install(b =>
         {
             b.Bind<object>().FromInstance(new object());
-            b.Bind<int>().FromInstance(42);
+            b.Bind<string>().FromInstance("42");
             b.Bind<Child>().Default().FromConstructor();
         }).Build();
 
@@ -61,7 +61,7 @@ public class TestDiContainerBindingsDefaultInheritance
     public class Other : ISomething {}
 
     [ManualDi]
-    public abstract class GenericBase<T> where T : ISomething
+    public abstract class GenericBase<T> where T : class, ISomething
     {
         public readonly List<string> Order = new();
 
@@ -79,7 +79,7 @@ public class TestDiContainerBindingsDefaultInheritance
     [ManualDi]
     public class GenericChild : GenericBase<Other>
     {
-        public void Inject(int instance)
+        public void Inject(string instance)
         {
             Order.Add("GenericChild.Inject");
         }
@@ -96,7 +96,7 @@ public class TestDiContainerBindingsDefaultInheritance
         using var diContainer = new DiContainerBindings().Install(b =>
         {
             b.Bind<Other>().FromInstance(new Other());
-            b.Bind<int>().FromInstance(42);
+            b.Bind<string>().FromInstance("42");
             b.Bind<GenericChild>().Default().FromConstructor();
         }).Build();
 

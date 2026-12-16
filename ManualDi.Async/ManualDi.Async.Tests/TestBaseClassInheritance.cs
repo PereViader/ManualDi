@@ -153,7 +153,7 @@ namespace ManualDi.Async.Tests
     public class Other : ISomething {}
 
     [ManualDi]
-    public class Base<T> where T : ISomething
+    public class Base<T> where T : class, ISomething
     {
         public void Inject(T dependency) {}
     }

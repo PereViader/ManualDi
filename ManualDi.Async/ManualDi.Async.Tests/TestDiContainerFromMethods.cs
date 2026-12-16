@@ -41,11 +41,11 @@ public class TestDiContainerFromMethods
     [Test]
     public async Task TestFromContainer()
     {
-        int instance = 5;
+        string instance = "5";
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(instance);
-            b.Bind<object, int>().FromContainerResolve();
+            b.Bind<string>().FromInstance(instance);
+            b.Bind<object, string>().FromContainerResolve();
         }).Build(CancellationToken.None);
 
         var resolved = container.Resolve<object>();

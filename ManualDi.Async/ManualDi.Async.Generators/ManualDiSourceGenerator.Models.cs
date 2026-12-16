@@ -2,13 +2,6 @@ namespace ManualDi.Async.Generators
 {
     public partial class ManualDiSourceGenerator
     {
-        internal enum InjectAsyncKind
-        {
-            None,
-            Task,
-            ValueTask
-        }
-
         internal record ClassData(
             string FileName,
             string ClassName,
@@ -20,7 +13,6 @@ namespace ManualDi.Async.Generators
             EquatableArray<Resolution> ConstructorParameters,
             EquatableArray<RequiredMember> RequiredMembers,
             EquatableArray<Resolution> InjectMethodParameters,
-            InjectAsyncKind InjectAsyncKind,
             bool HasInitializeMethod,
             bool HasInitializeAsyncMethod,
             bool IsDisposable,

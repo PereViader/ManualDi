@@ -5,6 +5,7 @@ namespace ManualDi.Async
     /// Never instantiated at runtime.
     /// </summary>
     public readonly struct Keyed<TService, TKey>
+        where TService : class
         where TKey : struct
     {
     }

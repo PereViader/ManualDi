@@ -22,7 +22,7 @@ public class TestRequiredMembers
     {
         public required DepB InitProp { get; init; }
         public required DepB? NullableProp { get; set; }
-        public required int? NullableValueField;
+        public required string? NullableField;
         [Keyed(typeof(PrimaryKey))]
         public required IDep KeyedProp { get; init; }
         public required IReadOnlyList<IDep> CollectionProp { get; init; }
@@ -79,7 +79,7 @@ public class TestRequiredMembers
         Assert.That(service.CtorDep, Is.Not.Null);
         Assert.That(service.InitProp, Is.Not.Null);
         Assert.That(service.NullableProp, Is.Not.Null);
-        Assert.That(service.NullableValueField, Is.Null);
+        Assert.That(service.NullableField, Is.Null);
         Assert.That(service.KeyedProp, Is.TypeOf<DepA>());
         Assert.That(service.CollectionProp, Has.Count.EqualTo(3));
         Assert.That(service.Container, Is.SameAs(container));

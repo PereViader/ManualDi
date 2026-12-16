@@ -39,12 +39,12 @@ public class TestDiContainerBindings
     {
         var container = new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
-            b.Unbind<int>();
+            b.Bind<string>().FromInstance("1");
+            b.Unbind<string>();
         }).Build();
 
-        var resolved = container.ResolveNullableValue<int>();
-        Assert.That(resolved.HasValue, Is.EqualTo(false));
+        var resolved = container.ResolveNullable<string>();
+        Assert.That(resolved, Is.Null);
     }
     
     [Test]

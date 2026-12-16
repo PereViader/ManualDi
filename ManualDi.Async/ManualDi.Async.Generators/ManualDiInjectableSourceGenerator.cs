@@ -91,7 +91,7 @@ namespace ManualDi.Async.Generators
             var injectMethod = classSymbol
                 .GetMembers()
                 .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false, IsGenericMethod: false })
+                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, ReturnsVoid: true, IsStatic: false, IsGenericMethod: false })
                 .OrderByDescending(x => x.DeclaredAccessibility)
                 .FirstOrDefault();
 
@@ -202,30 +202,10 @@ namespace ManualDi.Async.Generators
 
             // Standard resolution
             var typeName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeSymbol);
-            var method = "Resolve";
-            if (keyTypeName is not null)
-            {
-                if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
-                {
-                    method = typeSymbol.IsValueType
-                        ? "ResolveKeyedNullableValue"
-                        : typeSymbol.IsReferenceType
-                            ? "ResolveKeyedNullable"
-                            : "ResolveKeyedNullableUnconstrained";
-                }
-                else
-                {
-                    method = "ResolveKeyed";
-                }
-            }
-            else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
-            {
-                method = typeSymbol.IsValueType
-                    ? "ResolveNullableValue"
-                    : typeSymbol.IsReferenceType
-                        ? "ResolveNullable"
-                        : "ResolveNullableUnconstrained";
-            }
+            var isNullable = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol);
+            var method = keyTypeName is not null
+                ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
+                : (isNullable ? "ResolveNullable" : "Resolve");
 
             return new ServiceResolution(typeName, method, keyTypeName);
         }

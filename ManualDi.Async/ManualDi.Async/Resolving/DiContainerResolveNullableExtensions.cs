@@ -35,48 +35,6 @@ namespace ManualDi.Async
             }
             return (T)result;
         }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? ResolveNullableValue<T>(this IDiContainer diContainer)
-            where T : struct
-        {
-            var result = diContainer.ResolveContainer(typeof(T));
-            if (result is null)
-            {
-                return null;
-            }
-
-            return (T)result;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static T? ResolveNullableUnconstrained<T>(this IDiContainer diContainer)
-        {
-            var result = diContainer.ResolveContainer(typeof(T));
-            if (result is null)
-            {
-                return default;
-            }
-
-            return (T)result;
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static async Task<T?> ResolveNullableValueAsync<T>(this IDiContainer diContainer)
-            where T : struct
-        {
-            var resolution = diContainer.ResolveContainer(typeof(Task<T>));
-            if (resolution is null)
-            {
-                ThrowHelper.ThrowCouldNotResolveAsyncElement(typeof(T), diContainer);
-            }
-            var result = await (Task<object?>)resolution;
-            if (result is null)
-            {
-                return default;
-            }
-            return (T)result;
-        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static object? ResolveNullable(this IDiContainer diContainer, Type type)

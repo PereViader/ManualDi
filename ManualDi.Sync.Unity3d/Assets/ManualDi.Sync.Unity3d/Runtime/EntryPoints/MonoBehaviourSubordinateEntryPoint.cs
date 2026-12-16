@@ -51,6 +51,7 @@ namespace ManualDi.Sync.Unity3d
     }
     
     public abstract class MonoBehaviourSubordinateEntryPoint<TData, TContext> : MonoBehaviour, IInstaller, IDisposable
+        where TContext : class
     {
         public bool IsInitialized => Container is not null;
         public IDiContainer? Container { get; private set; }

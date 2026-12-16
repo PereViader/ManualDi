@@ -43,12 +43,12 @@ public class TestDiContainerBindings
     {
         var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
-            b.Unbind<int>();
+            b.Bind<string>().FromInstance("1");
+            b.Unbind<string>();
         }).Build(CancellationToken.None);
 
-        var resolved = container.ResolveNullableValue<int>();
-        Assert.That(resolved.HasValue, Is.EqualTo(false));
+        var resolved = container.ResolveNullable<string>();
+        Assert.That(resolved, Is.Null);
     }
     
     [Test]
@@ -176,9 +176,9 @@ public class TestDiContainerBindings
     public async Task TestContainerBindingsCapacityOnUnbindAll()
     {
         var bindings = new DiContainerBindings();
-        bindings.Bind<int>().FromInstance(1);
+        bindings.Bind<object>().FromInstance(new object());
         bindings.Unbind<string>();
-        bindings.Unbind<int>();
+        bindings.Unbind<object>();
 
         await using var container = await bindings.Build(CancellationToken.None);
         var containerBindings = GetContainerBindings(container);
@@ -190,14 +190,14 @@ public class TestDiContainerBindings
     public async Task TestContainerBindingsCapacityOnSingleTypeRebind()
     {
         var bindings = new DiContainerBindings();
-        bindings.Bind<int>().FromInstance(1);
-        bindings.Rebind<int>().FromInstance(2);
+        bindings.Bind<string>().FromInstance("1");
+        bindings.Rebind<string>().FromInstance("2");
 
         await using var container = await bindings.Build(CancellationToken.None);
         var containerBindings = GetContainerBindings(container);
         Assert.That(containerBindings.Count, Is.EqualTo(1));
         Assert.That(containerBindings.Capacity, Is.EqualTo(1));
-        Assert.That(container.Resolve<int>(), Is.EqualTo(2));
+        Assert.That(container.Resolve<string>(), Is.EqualTo("2"));
     }
 
     [Test]

@@ -19,6 +19,7 @@ namespace ManualDi.Sync
     }
 
     public sealed class Binding<TConcrete> : Binding
+        where TConcrete : class
     {
         public override Type ConcreteType => typeof(TConcrete);
     }

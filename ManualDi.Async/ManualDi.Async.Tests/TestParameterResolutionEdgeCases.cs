@@ -14,30 +14,31 @@ namespace ManualDi.Async.Tests
         public struct KeyA { }
         public struct KeyB { }
         public interface IMarker { }
-        public struct MarkerStruct : IMarker { }
         public class MarkerClass : IMarker { }
+        public record IntBox(int Value);
+        public record LongBox(long Value);
 
         // --- Runtime test types ---
 
         [ManualDi]
-        public class KeyedNullableValueService
+        public class KeyedNullableService
         {
-            public int? Primary { get; }
-            public int? Missing { get; }
-            public int? InjectedPrimary { get; private set; }
-            public int? InjectedMissing { get; private set; }
+            public IntBox? Primary { get; }
+            public IntBox? Missing { get; }
+            public IntBox? InjectedPrimary { get; private set; }
+            public IntBox? InjectedMissing { get; private set; }
 
-            public KeyedNullableValueService(
-                [Keyed(typeof(KeyA))] int? primary,
-                [Keyed(typeof(KeyB))] int? missing)
+            public KeyedNullableService(
+                [Keyed(typeof(KeyA))] IntBox? primary,
+                [Keyed(typeof(KeyB))] IntBox? missing)
             {
                 Primary = primary;
                 Missing = missing;
             }
 
             public void Inject(
-                [Keyed(typeof(KeyA))] int? primary,
-                [Keyed(typeof(KeyB))] int? missing)
+                [Keyed(typeof(KeyA))] IntBox? primary,
+                [Keyed(typeof(KeyB))] IntBox? missing)
             {
                 InjectedPrimary = primary;
                 InjectedMissing = missing;
@@ -45,13 +46,13 @@ namespace ManualDi.Async.Tests
         }
 
         [ManualDi]
-        public class UnconstrainedGenericNullableService<T>
+        public class GenericNullableService<T> where T : class
         {
             public T? Value { get; }
             public T? KeyedValue { get; }
             public T? InjectedValue { get; private set; }
 
-            public UnconstrainedGenericNullableService(
+            public GenericNullableService(
                 T? value,
                 [Keyed(typeof(KeyA))] T? keyedValue)
             {
@@ -87,22 +88,22 @@ namespace ManualDi.Async.Tests
         [ManualDi]
         public class RefParameterService
         {
-            public int CtorInt { get; }
+            public IntBox CtorIntBox { get; }
             public IEnumerable<string> CtorItems { get; }
-            public int InjectedInt { get; private set; }
+            public IntBox? InjectedIntBox { get; private set; }
             public IReadOnlyList<string> InjectedItems { get; private set; } = Array.Empty<string>();
             public bool HasContainer { get; private set; }
 
-            public RefParameterService(ref int value, ref IEnumerable<string> items)
+            public RefParameterService(ref IntBox value, ref IEnumerable<string> items)
             {
-                CtorInt = value;
-                value = -1;
+                CtorIntBox = value;
+                value = new IntBox(-1);
                 CtorItems = items;
             }
 
-            public void Inject(ref int value, ref IReadOnlyList<string> items, ref IDiContainer container)
+            public void Inject(ref IntBox value, ref IReadOnlyList<string> items, ref IDiContainer container)
             {
-                InjectedInt = value;
+                InjectedIntBox = value;
                 InjectedItems = items;
                 HasContainer = container is not null;
             }
@@ -111,12 +112,12 @@ namespace ManualDi.Async.Tests
         [ManualDi]
         public class RefWithRequiredMemberService
         {
-            public int CtorInt { get; }
+            public IntBox CtorIntBox { get; }
             public required string RequiredProp { get; init; }
 
-            public RefWithRequiredMemberService(ref int value)
+            public RefWithRequiredMemberService(ref IntBox value)
             {
-                CtorInt = value;
+                CtorIntBox = value;
             }
         }
 
@@ -172,198 +173,215 @@ namespace ManualDi.Async.Tests
         }
 
         [ManualDi]
-        public class AsyncInjectService
+        public class TaskInjectIgnoredService
         {
-            public bool InjectCompleted { get; private set; }
-            public bool SawInjectCompletedDuringInitialize { get; private set; }
-            public string? Value { get; private set; }
+            public bool InjectCalled { get; private set; }
 
             public async Task Inject(string value, CancellationToken ct)
             {
-                await Task.Delay(25, ct);
-                Value = value;
-                InjectCompleted = true;
-            }
-
-            public void Initialize()
-            {
-                SawInjectCompletedDuringInitialize = InjectCompleted;
-            }
-        }
-
-        [ManualDi]
-        public class TaskReturningRefInjectService
-        {
-            public int RefValue { get; private set; }
-            public bool Completed { get; private set; }
-
-            public Task Inject(ref int refVal)
-            {
-                RefValue = refVal;
-                return CompleteAsync();
-            }
-
-            private async Task CompleteAsync()
-            {
-                await Task.Delay(10);
-                Completed = true;
-            }
-        }
-
-        [ManualDi]
-        public class AsyncInjectThrowingService
-        {
-            public async Task Inject(string value)
-            {
+                InjectCalled = true;
                 await Task.Yield();
-                throw new InvalidOperationException("Async inject boom: " + value);
             }
         }
 
         [ManualDi]
-        public class AsyncInjectBase
+        public class ValueTaskInjectIgnoredService
         {
-            public List<string> Events { get; } = new();
-
-            public async Task Inject(string value)
-            {
-                await Task.Delay(15);
-                Events.Add("Base:" + value);
-            }
-        }
-
-        [ManualDi]
-        public class AsyncInjectDerived : AsyncInjectBase
-        {
-            public async Task Inject(int value)
-            {
-                await Task.Delay(5);
-                Events.Add("Derived:" + value);
-            }
-        }
-
-        [ManualDi]
-        public class AsyncTaskOfTInjectService
-        {
-            public int Result { get; private set; }
-
-            public async Task<int> Inject(int value)
-            {
-                await Task.Delay(10);
-                Result = value * 2;
-                return Result;
-            }
-        }
-
-        [ManualDi]
-        public class AsyncValueTaskInjectService
-        {
-            public bool InjectCompleted { get; private set; }
-            public bool SawInjectCompletedDuringInitialize { get; private set; }
-            public string? Value { get; private set; }
+            public bool InjectCalled { get; private set; }
 
             public async ValueTask Inject(string value, CancellationToken ct)
             {
-                await Task.Delay(25, ct);
-                Value = value;
-                InjectCompleted = true;
-            }
-
-            public void Initialize()
-            {
-                SawInjectCompletedDuringInitialize = InjectCompleted;
+                InjectCalled = true;
+                await Task.Yield();
             }
         }
 
         [ManualDi]
-        public class AsyncValueTaskOfTInjectService
+        public class IntReturningInjectIgnoredService
         {
-            public int Result { get; private set; }
+            public bool InjectCalled { get; private set; }
 
-            public async ValueTask<int> Inject(int value)
+            public int Inject(string value)
             {
-                await Task.Delay(10);
-                Result = value * 3;
-                return Result;
+                InjectCalled = true;
+                return value.Length;
             }
         }
 
         [ManualDi]
-        public class AsyncValueTaskInjectThrowingService
+        public class NonVoidAndVoidOverloadInjectService
         {
+            public bool TaskInjectCalled { get; private set; }
+            public IntBox? VoidInjectedValue { get; private set; }
+
+            public Task Inject(string value)
+            {
+                TaskInjectCalled = true;
+                return Task.CompletedTask;
+            }
+
+            public void Inject(IntBox value)
+            {
+                VoidInjectedValue = value;
+            }
+        }
+
+        [ManualDi]
+        public class PublicNonVoidAndInternalVoidInjectService
+        {
+            public bool TaskInjectCalled { get; private set; }
+            public IntBox? InternalVoidInjectedValue { get; private set; }
+
+            public Task Inject(string value)
+            {
+                TaskInjectCalled = true;
+                return Task.CompletedTask;
+            }
+
+            internal void Inject(IntBox value)
+            {
+                InternalVoidInjectedValue = value;
+            }
+        }
+
+        [ManualDiInjectable]
+        public class InjectableNonVoidTaskTarget
+        {
+            public bool InjectCalled { get; private set; }
+
+            public async Task Inject(string value)
+            {
+                InjectCalled = true;
+                await Task.Yield();
+            }
+        }
+
+        [ManualDiInjectable]
+        public class InjectableNonVoidValueTaskTarget
+        {
+            public bool InjectCalled { get; private set; }
+
             public async ValueTask Inject(string value)
             {
+                InjectCalled = true;
                 await Task.Yield();
-                throw new InvalidOperationException("Async ValueTask inject boom: " + value);
+            }
+        }
+
+        [ManualDiInjectable]
+        public class InjectableNonVoidIntTarget
+        {
+            public bool InjectCalled { get; private set; }
+
+            public int Inject(string value)
+            {
+                InjectCalled = true;
+                return value.Length;
+            }
+        }
+
+        [ManualDiInjectable]
+        public class InjectableNonVoidAndVoidOverloadTarget
+        {
+            public bool TaskInjectCalled { get; private set; }
+            public IntBox? VoidInjectedValue { get; private set; }
+
+            public Task Inject(string value)
+            {
+                TaskInjectCalled = true;
+                return Task.CompletedTask;
+            }
+
+            public void Inject(IntBox value)
+            {
+                VoidInjectedValue = value;
+            }
+        }
+
+        [ManualDiInjectable]
+        public class InjectablePublicNonVoidAndInternalVoidTarget
+        {
+            public bool TaskInjectCalled { get; private set; }
+            public IntBox? InternalVoidInjectedValue { get; private set; }
+
+            public Task Inject(string value)
+            {
+                TaskInjectCalled = true;
+                return Task.CompletedTask;
+            }
+
+            internal void Inject(IntBox value)
+            {
+                InternalVoidInjectedValue = value;
             }
         }
 
         [ManualDiInjectable]
         public class InjectableEdgeCaseTarget
         {
-            public int? KeyedInt { get; private set; }
-            public int? MissingKeyedInt { get; private set; }
+            public IntBox? KeyedIntBox { get; private set; }
+            public IntBox? MissingKeyedIntBox { get; private set; }
             public int[,]? Matrix { get; private set; }
-            public long RefLong { get; private set; }
+            public LongBox? RefLongBox { get; private set; }
 
             public void Inject(
-                [Keyed(typeof(KeyA))] int? keyedInt,
-                [Keyed(typeof(KeyB))] int? missingKeyedInt,
+                [Keyed(typeof(KeyA))] IntBox? keyedIntBox,
+                [Keyed(typeof(KeyB))] IntBox? missingKeyedIntBox,
                 int[,] matrix,
-                ref long refLong)
+                ref LongBox refLongBox)
             {
-                KeyedInt = keyedInt;
-                MissingKeyedInt = missingKeyedInt;
+                KeyedIntBox = keyedIntBox;
+                MissingKeyedIntBox = missingKeyedIntBox;
                 Matrix = matrix;
-                RefLong = refLong;
-                refLong = -1;
+                RefLongBox = refLongBox;
+                refLongBox = new LongBox(-1);
             }
         }
 
         // --- Runtime tests ---
 
         [Test]
-        public async Task Runtime_KeyedNullableValueType_ResolvesBoundAndMissing()
+        public async Task Runtime_KeyedNullableReferenceType_ResolvesBoundAndMissing()
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.BindKeyed<int, KeyA>().FromInstance(42);
-                b.Bind<KeyedNullableValueService>().Default().FromConstructor();
+                b.BindKeyed<IntBox, KeyA>().FromInstance(new IntBox(42));
+                b.Bind<KeyedNullableService>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
-            var service = container.Resolve<KeyedNullableValueService>();
-            Assert.That(service.Primary, Is.EqualTo(42));
+            var service = container.Resolve<KeyedNullableService>();
+            Assert.That(service.Primary, Is.EqualTo(new IntBox(42)));
             Assert.That(service.Missing, Is.Null);
-            Assert.That(service.InjectedPrimary, Is.EqualTo(42));
+            Assert.That(service.InjectedPrimary, Is.EqualTo(new IntBox(42)));
             Assert.That(service.InjectedMissing, Is.Null);
         }
 
         [Test]
-        public async Task Runtime_UnconstrainedGenericNullable_ResolvesBoundAndMissing()
+        public async Task Runtime_GenericNullable_ResolvesBoundAndMissing()
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("bound");
-                b.BindKeyed<int, KeyA>().FromInstance(7);
-                b.Bind<UnconstrainedGenericNullableService<string>>().Default().FromConstructor();
-                b.Bind<UnconstrainedGenericNullableService<int>>().Default().FromConstructor();
-                b.Bind<UnconstrainedGenericNullableService<double>>().Default().FromConstructor();
+                b.BindKeyed<IntBox, KeyA>().FromInstance(new IntBox(7));
+                b.Bind<GenericNullableService<string>>().Default().FromConstructor();
+                b.Bind<GenericNullableService<IntBox>>().Default().FromConstructor();
+                b.Bind<GenericNullableService<LongBox>>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
-            var strSvc = container.Resolve<UnconstrainedGenericNullableService<string>>();
+            var strSvc = container.Resolve<GenericNullableService<string>>();
             Assert.That(strSvc.Value, Is.EqualTo("bound"));
             Assert.That(strSvc.KeyedValue, Is.Null);
             Assert.That(strSvc.InjectedValue, Is.EqualTo("bound"));
 
-            var intSvc = container.Resolve<UnconstrainedGenericNullableService<int>>();
-            Assert.That(intSvc.Value, Is.EqualTo(7));
-            Assert.That(intSvc.KeyedValue, Is.EqualTo(7));
-            Assert.That(intSvc.InjectedValue, Is.EqualTo(7));
+            var intSvc = container.Resolve<GenericNullableService<IntBox>>();
+            Assert.That(intSvc.Value, Is.EqualTo(new IntBox(7)));
+            Assert.That(intSvc.KeyedValue, Is.EqualTo(new IntBox(7)));
+            Assert.That(intSvc.InjectedValue, Is.EqualTo(new IntBox(7)));
 
-            var doubleSvc = container.Resolve<UnconstrainedGenericNullableService<double>>();
-            Assert.That(doubleSvc.Value, Is.EqualTo(0d));
-            Assert.That(doubleSvc.KeyedValue, Is.EqualTo(0d));
-            Assert.That(doubleSvc.InjectedValue, Is.EqualTo(0d));
+            var longSvc = container.Resolve<GenericNullableService<LongBox>>();
+            Assert.That(longSvc.Value, Is.Null);
+            Assert.That(longSvc.KeyedValue, Is.Null);
+            Assert.That(longSvc.InjectedValue, Is.Null);
         }
 
         [Test]
@@ -388,7 +406,7 @@ namespace ManualDi.Async.Tests
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(123);
+                b.Bind<IntBox>().FromInstance(new IntBox(123));
                 b.Bind<string>().FromInstance("a");
                 b.Bind<string>().FromInstance("b");
                 b.Bind<RefParameterService>().Default().FromConstructor();
@@ -396,14 +414,14 @@ namespace ManualDi.Async.Tests
             }).Build(CancellationToken.None);
 
             var service = container.Resolve<RefParameterService>();
-            Assert.That(service.CtorInt, Is.EqualTo(123));
+            Assert.That(service.CtorIntBox, Is.EqualTo(new IntBox(123)));
             Assert.That(service.CtorItems, Is.EqualTo(new[] { "a", "b" }));
-            Assert.That(service.InjectedInt, Is.EqualTo(123));
+            Assert.That(service.InjectedIntBox, Is.EqualTo(new IntBox(123)));
             Assert.That(service.InjectedItems, Is.EqualTo(new[] { "a", "b" }));
             Assert.That(service.HasContainer, Is.True);
 
             var withReq = container.Resolve<RefWithRequiredMemberService>();
-            Assert.That(withReq.CtorInt, Is.EqualTo(123));
+            Assert.That(withReq.CtorIntBox, Is.EqualTo(new IntBox(123)));
             Assert.That(withReq.RequiredProp, Is.EqualTo("a"));
         }
 
@@ -428,72 +446,52 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task Runtime_AsyncTaskInject_IsAwaitedBeforeInitializeAndCompletesBeforeBuildReturns()
+        public async Task Runtime_NonVoidInject_IsIgnoredForManualDiAndInjectable()
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("hello");
-                b.Bind<int>().FromInstance(55);
-                b.Bind<AsyncInjectService>().Default().FromConstructor();
-                b.Bind<TaskReturningRefInjectService>().Default().FromConstructor();
-                b.Bind<AsyncInjectDerived>().Default().FromConstructor();
-                b.Bind<AsyncTaskOfTInjectService>().Default().FromConstructor();
-                b.Bind<AsyncValueTaskInjectService>().Default().FromConstructor();
-                b.Bind<AsyncValueTaskOfTInjectService>().Default().FromConstructor();
+                b.Bind<IntBox>().FromInstance(new IntBox(55));
+                b.Bind<TaskInjectIgnoredService>().Default().FromConstructor();
+                b.Bind<ValueTaskInjectIgnoredService>().Default().FromConstructor();
+                b.Bind<IntReturningInjectIgnoredService>().Default().FromConstructor();
+                b.Bind<NonVoidAndVoidOverloadInjectService>().Default().FromConstructor();
+                b.Bind<PublicNonVoidAndInternalVoidInjectService>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
-            var service = container.Resolve<AsyncInjectService>();
-            Assert.That(service.InjectCompleted, Is.True);
-            Assert.That(service.SawInjectCompletedDuringInitialize, Is.True);
-            Assert.That(service.Value, Is.EqualTo("hello"));
+            Assert.That(container.Resolve<TaskInjectIgnoredService>().InjectCalled, Is.False);
+            Assert.That(container.Resolve<ValueTaskInjectIgnoredService>().InjectCalled, Is.False);
+            Assert.That(container.Resolve<IntReturningInjectIgnoredService>().InjectCalled, Is.False);
 
-            var refTaskSvc = container.Resolve<TaskReturningRefInjectService>();
-            Assert.That(refTaskSvc.RefValue, Is.EqualTo(55));
-            Assert.That(refTaskSvc.Completed, Is.True);
+            var overloadSvc = container.Resolve<NonVoidAndVoidOverloadInjectService>();
+            Assert.That(overloadSvc.TaskInjectCalled, Is.False);
+            Assert.That(overloadSvc.VoidInjectedValue, Is.EqualTo(new IntBox(55)));
 
-            var derived = container.Resolve<AsyncInjectDerived>();
-            Assert.That(derived.Events, Is.EqualTo(new[] { "Base:hello", "Derived:55" }));
+            var internalOverloadSvc = container.Resolve<PublicNonVoidAndInternalVoidInjectService>();
+            Assert.That(internalOverloadSvc.TaskInjectCalled, Is.False);
+            Assert.That(internalOverloadSvc.InternalVoidInjectedValue, Is.EqualTo(new IntBox(55)));
 
-            var taskOfT = container.Resolve<AsyncTaskOfTInjectService>();
-            Assert.That(taskOfT.Result, Is.EqualTo(110));
+            var injectableTask = new InjectableNonVoidTaskTarget();
+            ManualDiInjector.Inject(injectableTask, container);
+            Assert.That(injectableTask.InjectCalled, Is.False);
 
-            var valueTaskSvc = container.Resolve<AsyncValueTaskInjectService>();
-            Assert.That(valueTaskSvc.InjectCompleted, Is.True);
-            Assert.That(valueTaskSvc.SawInjectCompletedDuringInitialize, Is.True);
-            Assert.That(valueTaskSvc.Value, Is.EqualTo("hello"));
+            var injectableValueTask = new InjectableNonVoidValueTaskTarget();
+            ManualDiInjector.Inject(injectableValueTask, container);
+            Assert.That(injectableValueTask.InjectCalled, Is.False);
 
-            var valueTaskOfT = container.Resolve<AsyncValueTaskOfTInjectService>();
-            Assert.That(valueTaskOfT.Result, Is.EqualTo(165));
-        }
+            var injectableInt = new InjectableNonVoidIntTarget();
+            ManualDiInjector.Inject(injectableInt, container);
+            Assert.That(injectableInt.InjectCalled, Is.False);
 
-        [Test]
-        public void Runtime_AsyncTaskInject_ExceptionPropagatesFromBuild()
-        {
-            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            {
-                await using var container = await new DiContainerBindings().Install(b =>
-                {
-                    b.Bind<string>().FromInstance("fail");
-                    b.Bind<AsyncInjectThrowingService>().Default().FromConstructor();
-                }).Build(CancellationToken.None);
-            });
+            var injectableOverload = new InjectableNonVoidAndVoidOverloadTarget();
+            ManualDiInjector.Inject(injectableOverload, container);
+            Assert.That(injectableOverload.TaskInjectCalled, Is.False);
+            Assert.That(injectableOverload.VoidInjectedValue, Is.EqualTo(new IntBox(55)));
 
-            Assert.That(ex!.Message, Is.EqualTo("Async inject boom: fail"));
-        }
-
-        [Test]
-        public void Runtime_AsyncValueTaskInject_ExceptionPropagatesFromBuild()
-        {
-            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            {
-                await using var container = await new DiContainerBindings().Install(b =>
-                {
-                    b.Bind<string>().FromInstance("fail");
-                    b.Bind<AsyncValueTaskInjectThrowingService>().Default().FromConstructor();
-                }).Build(CancellationToken.None);
-            });
-
-            Assert.That(ex!.Message, Is.EqualTo("Async ValueTask inject boom: fail"));
+            var injectableInternalOverload = new InjectablePublicNonVoidAndInternalVoidTarget();
+            ManualDiInjector.Inject(injectableInternalOverload, container);
+            Assert.That(injectableInternalOverload.TaskInjectCalled, Is.False);
+            Assert.That(injectableInternalOverload.InternalVoidInjectedValue, Is.EqualTo(new IntBox(55)));
         }
 
         [Test]
@@ -503,18 +501,18 @@ namespace ManualDi.Async.Tests
 
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.BindKeyed<int, KeyA>().FromInstance(99);
+                b.BindKeyed<IntBox, KeyA>().FromInstance(new IntBox(99));
                 b.Bind<int[,]>().FromInstance(matrix);
-                b.Bind<long>().FromInstance(77L);
+                b.Bind<LongBox>().FromInstance(new LongBox(77L));
             }).Build(CancellationToken.None);
 
             var target = new InjectableEdgeCaseTarget();
             ManualDiInjector.Inject(target, container);
 
-            Assert.That(target.KeyedInt, Is.EqualTo(99));
-            Assert.That(target.MissingKeyedInt, Is.Null);
+            Assert.That(target.KeyedIntBox, Is.EqualTo(new IntBox(99)));
+            Assert.That(target.MissingKeyedIntBox, Is.Null);
             Assert.That(target.Matrix, Is.SameAs(matrix));
-            Assert.That(target.RefLong, Is.EqualTo(77L));
+            Assert.That(target.RefLongBox, Is.EqualTo(new LongBox(77L)));
         }
 
         // --- Generator compilation tests ---
@@ -534,38 +532,34 @@ namespace ManualDi.Async.Tests
                     public interface IFoo { }
 
                     [ManualDi]
-                    public class KeyedNullableValue
+                    public class KeyedNullableReference
                     {
                         [Keyed(typeof(MyKey))]
-                        public required int? ReqKeyed { get; init; }
-                        public KeyedNullableValue([Keyed(typeof(MyKey))] int? a, [Keyed(typeof(MyKey))] string? b) { }
-                        public void Inject([Keyed(typeof(MyKey))] int? a) { }
+                        public required string? ReqKeyed { get; init; }
+                        public KeyedNullableReference([Keyed(typeof(MyKey))] string? a, [Keyed(typeof(MyKey))] object? b) { }
+                        public void Inject([Keyed(typeof(MyKey))] string? a) { }
                     }
 
                     [ManualDi]
-                    public class UnconstrainedGeneric<T>
+                    public class ConstrainedGeneric<T> where T : class
                     {
                         public required T? ReqT { get; init; }
-                        public UnconstrainedGeneric(T? a, [Keyed(typeof(MyKey))] T? b, T?[] arr, List<T?> list) { }
+                        public ConstrainedGeneric(T? a, [Keyed(typeof(MyKey))] T? b, T?[] arr, List<T?> list) { }
                         public void Inject(T? a, [Keyed(typeof(MyKey))] T? b) { }
                     }
 
                     [ManualDi]
-                    public class ConstrainedVariants<TNotNull, TInterface, TNew, TStruct, TClass>
-                        where TNotNull : notnull
-                        where TInterface : IFoo
-                        where TNew : new()
-                        where TStruct : struct
+                    public class ConstrainedVariants<TInterface, TNew, TClass>
+                        where TInterface : class, IFoo
+                        where TNew : class, new()
                         where TClass : class
                     {
                         public ConstrainedVariants(
-                            TNotNull? a,
                             TInterface? b,
                             TNew? c,
-                            TStruct? d,
                             TClass? e,
-                            [Keyed(typeof(MyKey))] TNotNull? ka,
-                            [Keyed(typeof(MyKey))] TStruct? kd,
+                            [Keyed(typeof(MyKey))] TInterface? kb,
+                            [Keyed(typeof(MyKey))] TNew? kc,
                             [Keyed(typeof(MyKey))] TClass? ke) { }
                     }
 
@@ -579,12 +573,12 @@ namespace ManualDi.Async.Tests
                     [ManualDi]
                     public class RefParameters
                     {
-                        public RefParameters(ref int a, ref string? b, ref IEnumerable<int> c, out int d, in int e, ref CancellationToken ct, ref IDiContainer container)
+                        public RefParameters(ref object a, ref string? b, ref IEnumerable<string> c, out int d, in object e, ref CancellationToken ct, ref IDiContainer container)
                         {
                             d = 0;
                         }
 
-                        public void Inject([CyclicDependency] ref int a, ref IReadOnlyList<string> b, out int c)
+                        public void Inject([CyclicDependency] ref object a, ref IReadOnlyList<string> b, out int c)
                         {
                             c = 0;
                         }
@@ -608,7 +602,7 @@ namespace ManualDi.Async.Tests
                     [ManualDi]
                     public class AsyncInjectClass
                     {
-                        public async Task Inject(int a, CancellationToken ct)
+                        public async Task Inject(string a, CancellationToken ct)
                         {
                             await Task.CompletedTask;
                         }
@@ -621,19 +615,33 @@ namespace ManualDi.Async.Tests
                     }
 
                     [ManualDiInjectable]
-                    public class InjectableAll<T>
+                    public class InjectableAll<T> where T : class
                     {
                         public void Inject(
-                            [Keyed(typeof(MyKey))] int? a,
+                            [Keyed(typeof(MyKey))] string? a,
                             T? b,
                             [Keyed(typeof(MyKey))] T? c,
                             int[,] d,
-                            ref int e,
+                            ref object e,
                             ref IEnumerable<string> f,
                             out int g)
                         {
                             g = 0;
                         }
+                    }
+
+                    [ManualDi]
+                    public class IntInjectClass
+                    {
+                        public int Inject(string a) => a.Length;
+                    }
+
+                    [ManualDiInjectable]
+                    public class InjectableNonVoidMethod
+                    {
+                        public Task Inject(string a) => Task.CompletedTask;
+                        public ValueTask Inject(object b) => default;
+                        public int Inject(string a, object b) => 0;
                     }
 
                     [ManualDiInjectable]
@@ -648,11 +656,20 @@ namespace ManualDi.Async.Tests
             Assert.That(diDiagnostics, Is.Empty, "ManualDi diagnostics:\n" + string.Join("\n", diDiagnostics));
 
             var asyncInjectCode = diGenerated.Single(x => x.Contains("AsyncInjectClass_Extensions"));
-            Assert.That(asyncInjectCode, Does.Contain(".InjectAsync(static (o, c, ct) =>"));
-            Assert.That(asyncInjectCode, Does.Contain("return to.Inject("));
+            Assert.That(asyncInjectCode, Does.Not.Contain(".Inject("));
+            Assert.That(asyncInjectCode, Does.Not.Contain(".InjectAsync("));
 
-            var (_, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, LanguageVersion.Preview);
+            var taskRefInjectCode = diGenerated.Single(x => x.Contains("TaskRefInjectClass_Extensions"));
+            Assert.That(taskRefInjectCode, Does.Not.Contain(".Inject("));
+
+            var intInjectCode = diGenerated.Single(x => x.Contains("IntInjectClass_Extensions"));
+            Assert.That(intInjectCode, Does.Not.Contain(".Inject("));
+
+            var (injGenerated, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, LanguageVersion.Preview);
             Assert.That(injDiagnostics, Is.Empty, "ManualDiInjectable diagnostics:\n" + string.Join("\n", injDiagnostics));
+
+            var nonVoidInjCode = injGenerated.Single(x => x.Contains("public static class ") && x.Contains("InjectableNonVoidMethod_Injector"));
+            Assert.That(nonVoidInjCode, Does.Not.Contain("target.Inject("));
         }
 
         [Test]
@@ -668,7 +685,7 @@ namespace ManualDi.Async.Tests
                     public struct MyKey { }
 
                     [ManualDi]
-                    public class OuterGeneric<T>
+                    public class OuterGeneric<T> where T : class
                     {
                         [ManualDi]
                         public class Inner
@@ -681,35 +698,35 @@ namespace ManualDi.Async.Tests
                     [ManualDi]
                     public class RefBase
                     {
-                        public RefBase(ref int a) { }
+                        public RefBase(ref object a) { }
                         public void Inject(ref string? b) { }
                     }
 
                     [ManualDi]
                     public class RefDerived : RefBase
                     {
-                        public RefDerived(ref int a, ref int[,] matrix) : base(ref a) { }
+                        public RefDerived(ref object a, ref int[,] matrix) : base(ref a) { }
                         public async ValueTask Inject(string value, CancellationToken ct) { await Task.CompletedTask; }
                     }
 
                     [ManualDi]
                     public class ValueTaskOfTInjectClass
                     {
-                        public async ValueTask<int> Inject(int a) { await Task.CompletedTask; return a; }
+                        public async ValueTask<string> Inject(string a) { await Task.CompletedTask; return a; }
                     }
 
                     #nullable disable
                     [ManualDi]
                     public class NullableDisabledEdgeCases
                     {
-                        public NullableDisabledEdgeCases([Keyed(typeof(MyKey))] int? a, ref string b, ref int? c, int[,] d) { }
+                        public NullableDisabledEdgeCases([Keyed(typeof(MyKey))] string a, ref string b, ref object c, int[,] d) { }
                         public void Inject(ref string b, int[,] d) { }
                     }
 
                     [ManualDiInjectable]
-                    public class InjectableCSharp9<T>
+                    public class InjectableCSharp9<T> where T : class
                     {
-                        public void Inject([Keyed(typeof(MyKey))] int? a, ref int b, int[,] c) { }
+                        public void Inject([Keyed(typeof(MyKey))] string a, ref object b, int[,] c) { }
                     }
                     #nullable restore
                 }
@@ -718,12 +735,54 @@ namespace ManualDi.Async.Tests
             var (diGenerated, diDiagnostics) = GeneratorTestHelper.Generate(code, LanguageVersion.CSharp9);
             Assert.That(diDiagnostics, Is.Empty, "ManualDi C# 9 diagnostics:\n" + string.Join("\n", diDiagnostics));
 
+            var refDerivedCode = diGenerated.Single(x => x.Contains("RefDerived_Extensions"));
+            Assert.That(refDerivedCode, Does.Not.Contain(".Inject("));
+
             var valueTaskCode = diGenerated.Single(x => x.Contains("ValueTaskOfTInjectClass_Extensions"));
-            Assert.That(valueTaskCode, Does.Contain(".InjectAsync(static (o, c, ct) =>"));
-            Assert.That(valueTaskCode, Does.Contain(").AsTask();"));
+            Assert.That(valueTaskCode, Does.Not.Contain(".Inject("));
+            Assert.That(valueTaskCode, Does.Not.Contain(".InjectAsync("));
 
             var (_, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, LanguageVersion.CSharp9);
             Assert.That(injDiagnostics, Is.Empty, "ManualDiInjectable C# 9 diagnostics:\n" + string.Join("\n", injDiagnostics));
+        }
+
+        [Test]
+        public void Generator_ValueTypeOrUnconstrainedGenericParameter_FailsWithCS0452()
+        {
+            const string code = """
+                using System.Collections.Generic;
+                using ManualDi.Async;
+
+                namespace TestNamespace
+                {
+                    public struct MyKey { }
+
+                    [ManualDi]
+                    [ManualDiInjectable]
+                    public class ValueTypeDep
+                    {
+                        public required int RequiredValue { get; init; }
+                        public ValueTypeDep(int a, int? b, [Keyed(typeof(MyKey))] int? c, List<int> d) { }
+                        public void Inject(int a, int? b, [Keyed(typeof(MyKey))] int? c, List<int> d) { }
+                    }
+
+                    [ManualDi]
+                    [ManualDiInjectable]
+                    public class UnconstrainedGenericDep<T>
+                    {
+                        public UnconstrainedGenericDep(T a, T? b) { }
+                        public void Inject(T a, T? b) { }
+                    }
+                }
+                """;
+
+            var (_, diDiagnostics) = GeneratorTestHelper.Generate(code, LanguageVersion.Preview);
+            Assert.That(diDiagnostics, Is.Not.Empty);
+            Assert.That(diDiagnostics.All(d => d.Id == "CS0452"), Is.True, string.Join("\n", diDiagnostics));
+
+            var (_, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, LanguageVersion.Preview);
+            Assert.That(injDiagnostics, Is.Not.Empty);
+            Assert.That(injDiagnostics.All(d => d.Id == "CS0452"), Is.True, string.Join("\n", injDiagnostics));
         }
     }
 }

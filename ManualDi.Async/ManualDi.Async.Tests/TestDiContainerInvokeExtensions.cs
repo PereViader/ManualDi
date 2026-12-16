@@ -8,21 +8,7 @@ namespace ManualDi.Async.Tests
     public class TestDiContainerInvokeExtensions
     {
         [Test]
-        public async Task TestInvoke_Int_Resolved()
-        {
-            await using var container = await new DiContainerBindings().Install(b =>
-            {
-                b.Bind<int>().FromInstance(5);
-            }).Build(CancellationToken.None);
-            
-            int? result = null;
-            container.InvokeDelegateUsingReflection((int value)  => result = value);
-            
-            Assert.That(result, Is.EqualTo(5));
-        }
-
-        [Test]
-        public async Task TestInvoke_Int_NotResolved_Throws()
+        public async Task TestInvoke_ValueType_Throws()
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
@@ -35,30 +21,16 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task TestInvoke_NullableInt_Resolved()
-        {
-            await using var container = await new DiContainerBindings().Install(b =>
-            {
-                b.Bind<int>().FromInstance(5);
-            }).Build(CancellationToken.None);
-            
-            int? result = null;
-            container.InvokeDelegateUsingReflection((int? a) => result = a);
-            
-            Assert.That(result, Is.EqualTo(5));
-        }
-
-        [Test]
-        public async Task TestInvoke_NullableInt_NotResolved_ReturnsNull()
+        public async Task TestInvoke_NullableValueType_Throws()
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
             }).Build(CancellationToken.None);
             
-            int? result = 5; // Initialize with non-null
-            container.InvokeDelegateUsingReflection((int? a) => result = a);
-            
-            Assert.That(result, Is.Null);
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                container.InvokeDelegateUsingReflection((int? a) => { });
+            });
         }
 
         [Test]
@@ -104,20 +76,21 @@ namespace ManualDi.Async.Tests
         [Test]
         public async Task TestInvoke_Mixed()
         {
+            var obj = new object();
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(42);
+                b.Bind<object>().FromInstance(obj);
             }).Build(CancellationToken.None);
             
-            int resInt = 0;
+            object? resObj = null;
             string? resString = "initial";
-            container.InvokeDelegateUsingReflection((int a, string? s) => 
+            container.InvokeDelegateUsingReflection((object a, string? s) => 
             {
-                resInt = a;
+                resObj = a;
                 resString = s;
             });
             
-            Assert.That(resInt, Is.EqualTo(42));
+            Assert.That(resObj, Is.SameAs(obj));
             Assert.That(resString, Is.Null);
         }
         
@@ -127,17 +100,17 @@ namespace ManualDi.Async.Tests
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("5");
             }).Build(CancellationToken.None);
             
-            int result = 0;
-            await container.InvokeDelegateUsingReflectionAsync(async (int a) => 
+            string? result = null;
+            await container.InvokeDelegateUsingReflectionAsync(async (string a) => 
             {
                 await Task.CompletedTask;
                 result = a;
             });
             
-            Assert.That(result, Is.EqualTo(5));
+            Assert.That(result, Is.EqualTo("5"));
         }
 
         [Test]
@@ -145,16 +118,16 @@ namespace ManualDi.Async.Tests
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(10);
+                b.Bind<string>().FromInstance("hello");
             }).Build(CancellationToken.None);
             
-            var result = await container.InvokeDelegateUsingReflectionAsync(async (int a) => 
+            var result = await container.InvokeDelegateUsingReflectionAsync(async (string a) => 
             {
                 await Task.CompletedTask;
-                return a * 2;
+                return a + " world";
             });
             
-            Assert.That(result, Is.EqualTo(20));
+            Assert.That(result, Is.EqualTo("hello world"));
         }
 
         [Test]
@@ -162,12 +135,12 @@ namespace ManualDi.Async.Tests
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("hello");
             }).Build(CancellationToken.None);
             
-            var result = await container.InvokeDelegateUsingReflectionAsync((int a) => a * 2);
+            var result = await container.InvokeDelegateUsingReflectionAsync((string a) => a + " world");
             
-            Assert.That(result, Is.EqualTo(10));
+            Assert.That(result, Is.EqualTo("hello world"));
         }
         
         [Test]
@@ -175,13 +148,13 @@ namespace ManualDi.Async.Tests
         {
             await using var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("5");
             }).Build(CancellationToken.None);
 
-            int result = 0;
-            await container.InvokeDelegateUsingReflectionAsync((int a) => result = a);
+            string? result = null;
+            await container.InvokeDelegateUsingReflectionAsync((string a) => result = a);
             
-            Assert.That(result, Is.EqualTo(5));
+            Assert.That(result, Is.EqualTo("5"));
         }
         
         [Test]
@@ -189,7 +162,7 @@ namespace ManualDi.Async.Tests
         {
             var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("5");
             }).Build(CancellationToken.None);
 
             CancellationToken cancellationToken = CancellationToken.None;

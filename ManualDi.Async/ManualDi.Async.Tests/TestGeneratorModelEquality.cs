@@ -30,8 +30,6 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ObsoleteText = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectAsyncKind = ManualDiSourceGenerator.InjectAsyncKind.Task }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectAsyncKind = ManualDiSourceGenerator.InjectAsyncKind.ValueTask }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeMethod = !baseClassData.HasInitializeMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeAsyncMethod = !baseClassData.HasInitializeAsyncMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsDisposable = !baseClassData.IsDisposable }));
@@ -247,7 +245,6 @@ public class TestGeneratorModelEquality
             ConstructorParameters: constructorParams,
             RequiredMembers: default,
             InjectMethodParameters: injectParams,
-            InjectAsyncKind: ManualDiSourceGenerator.InjectAsyncKind.None,
             HasInitializeMethod: true,
             HasInitializeAsyncMethod: false,
             IsDisposable: false,

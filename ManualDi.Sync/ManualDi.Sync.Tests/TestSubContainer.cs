@@ -415,10 +415,10 @@ public class TestSubContainer
         var bindings = new DiContainerBindings().Install(b =>
         {
             b.Bind<SubConfig>().FromInstance(new SubConfig { Enabled = true });
-            b.BindSubContainer<int>(sub =>
+            b.BindSubContainer<string>(sub =>
             {
                 _ = sub.ResolveInstance<SubConfig>();
-                sub.Bind<int>().FromInstance(42);
+                sub.Bind<string>().FromInstance("42");
             });
         });
         var container = bindings.Build();
@@ -435,7 +435,7 @@ public class TestSubContainer
         GC.Collect();
 
         Assert.That(bindingsRef.TryGetTarget(out _), Is.False);
-        Assert.That(container.Resolve<int>(), Is.EqualTo(42));
+        Assert.That(container.Resolve<string>(), Is.EqualTo("42"));
         container.Dispose();
     }
 
@@ -616,9 +616,9 @@ public class TestSubContainer
                 b.BindSubContainer<ParentConsumer>(middle =>
                 {
                     middle.Bind<IFoo>().FromInstance(middleFoo);
-                    middle.BindIsolatedSubContainer<int>(isolated =>
+                    middle.BindIsolatedSubContainer<string>(isolated =>
                     {
-                        isolated.Bind<int>().FromInstance(7);
+                        isolated.Bind<string>().FromInstance("7");
                         isolated.QueueInitialization(c =>
                         {
                             isolatedSawGrandParent = c.WouldResolve<IParentService>();

@@ -9,6 +9,7 @@ namespace ManualDi.Sync
         public static Binding<TConcrete> FromContainerResolve<TConcrete>(
             this Binding<TConcrete> binding
             )
+            where TConcrete : class
         {
             FromDelegate fromDelegate = static c => c.Resolve<TConcrete>();
             binding.FromDelegate = fromDelegate;
@@ -21,6 +22,7 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             InstallDelegate installDelegate
         )
+            where TConcrete : class
         {
             return new DiContainerBindings()
                 .Install(installDelegate)
@@ -33,6 +35,7 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             InstallDelegate installDelegate
         )
+            where TConcrete : class
         {
             return new DiContainerBindings()
                 .Install(installDelegate)
@@ -44,6 +47,7 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             TConcrete instance
             )
+            where TConcrete : class
         {
             binding.FromDelegate = instance;
             return binding;
@@ -54,6 +58,7 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             FromDelegate fromDelegate
             )
+            where TConcrete : class
         {
             binding.FromDelegate = fromDelegate;
             return binding;

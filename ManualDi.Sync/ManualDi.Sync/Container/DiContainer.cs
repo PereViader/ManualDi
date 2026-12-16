@@ -40,7 +40,7 @@ namespace ManualDi.Sync
             {
                 ResolveBinding(node.Binding);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     ResolveBinding(current.Binding);
@@ -134,7 +134,7 @@ namespace ManualDi.Sync
             {
                 resolutions.Add(ResolveBinding(node.Binding));
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     resolutions.Add(ResolveBinding(current.Binding));
@@ -173,15 +173,7 @@ namespace ManualDi.Sync
 
         public void Dispose()
         {
-            if (diContainerDisposer.DisposedValue)
-            {
-                return;
-            }
-            
-            cancellationTokenSource.Cancel();
-            cancellationTokenSource.Dispose();
-            
-            diContainerDisposer.Dispose();
+            diContainerDisposer.Dispose(cancellationTokenSource);
         }
     }
 }

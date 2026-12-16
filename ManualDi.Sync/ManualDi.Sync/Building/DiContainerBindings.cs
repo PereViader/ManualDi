@@ -43,32 +43,19 @@ namespace ManualDi.Sync
         internal void AddBinding(Binding binding, Type type)
         {
             var typeIntPtr = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(typeIntPtr, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[typeIntPtr];
-#elif NETSTANDARD2_0
-            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
-            {
-                bindingsByType.Add(typeIntPtr, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
-                var nextChainNode = new BindingChainNode(binding);
-                bindingsByType[typeIntPtr] = new BindingNode(node.Binding, nextChainNode);
+                bindingsByType[typeIntPtr] = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {
-                var current = node.Next;
-                while (current.Next is not null)
-                {
-                    current = current.Next;
-                }
-                current.Next = new BindingChainNode(binding);
+                node.Next.Append(binding);
             }
         }
 
@@ -135,6 +122,7 @@ namespace ManualDi.Sync
         }
         
         internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
+            where TConcrete : class
         {
             parentDiContainerBindings = null;
             binding.TryToDispose = false;
@@ -147,9 +135,16 @@ namespace ManualDi.Sync
                     c.QueueDispose(subContainer);
                     return resolved;
                 }
-                catch
+                catch (Exception resolveException)
                 {
-                    subContainer.Dispose();
+                    try
+                    {
+                        subContainer.Dispose();
+                    }
+                    catch (Exception disposeException)
+                    {
+                        throw new AggregateException(resolveException, disposeException);
+                    }
                     throw;
                 }
             });
@@ -173,16 +168,9 @@ namespace ManualDi.Sync
 
             try
             {
-                if (disposeActions.Count > 0)
+                for (int i = 0; i < disposeActions.Count; i++)
                 {
-                    var actions = disposeActions;
-                    diContainer.QueueDispose(new ActionDisposableWrapper(() =>
-                    {
-                        for (int i = actions.Count - 1; i >= 0; i--)
-                        {
-                            actions[i].Invoke();
-                        }
-                    }));
+                    diContainer.QueueDispose(disposeActions[i]);
                 }
 
                 diContainer.Initialize();
@@ -204,9 +192,16 @@ namespace ManualDi.Sync
 
                 return diContainer;
             }
-            catch (Exception)
+            catch (Exception buildException)
             {
-                diContainer.Dispose();
+                try
+                {
+                    diContainer.Dispose();
+                }
+                catch (Exception disposeException)
+                {
+                    throw new AggregateException(buildException, disposeException);
+                }
                 throw;
             }
         }

@@ -10,6 +10,7 @@ namespace ManualDi.Async
             this Binding<TConcrete> binding,
             FromDelegate fromDelegate
         )
+            where TConcrete : class
         {
             binding.FromDelegate = fromDelegate;
             return binding;
@@ -20,6 +21,7 @@ namespace ManualDi.Async
             this Binding<TConcrete> binding,
             FromAsyncDelegate fromAsyncDelegate
         )
+            where TConcrete : class
         {
             binding.FromDelegate = fromAsyncDelegate;
             return binding;
@@ -28,6 +30,7 @@ namespace ManualDi.Async
         public static FromAsyncDelegate? GetFromAsyncDelegateNullable<TConcrete>(
             this Binding<TConcrete> binding
         )
+            where TConcrete : class
         {
             return binding.FromDelegate as FromAsyncDelegate;
         }
@@ -35,6 +38,7 @@ namespace ManualDi.Async
         public static FromDelegate? GetFromDelegateNullable<TConcrete>(
             this Binding<TConcrete> binding
         )
+            where TConcrete : class
         {
             return binding.FromDelegate as FromDelegate;
         }
@@ -44,6 +48,7 @@ namespace ManualDi.Async
             this Binding<TConcrete> binding,
             Action<IDependencyResolver> action
         )
+            where TConcrete : class
         {
             binding.Dependencies += action;
             return binding;
@@ -54,6 +59,7 @@ namespace ManualDi.Async
             this Binding<TConcrete> binding,
             TConcrete instance
         )
+            where TConcrete : class
         {
             binding.FromDelegate = instance;
             return binding;
@@ -63,6 +69,7 @@ namespace ManualDi.Async
         public static Binding<TConcrete> FromContainerResolve<TConcrete>(
             this Binding<TConcrete> binding
         )
+            where TConcrete : class
         {
             return binding
                 .FromMethod(static c => c.Resolve<TConcrete>())
@@ -75,6 +82,7 @@ namespace ManualDi.Async
             this Binding<TConcrete> binding,
             InstallDelegate installDelegate
         )
+            where TConcrete : class
         {
             return new DiContainerBindings()
                 .Install(installDelegate)
@@ -91,6 +99,7 @@ namespace ManualDi.Async
             this Binding<TConcrete> binding,
             InstallDelegate installDelegate
         )
+            where TConcrete : class
         {
             return new DiContainerBindings()
                 .Install(installDelegate)

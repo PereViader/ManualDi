@@ -33,10 +33,10 @@ namespace ManualDi.Async
                 ? initializationAsyncDelegate 
                 : binding.InitializationDelegate switch
                 {
-                    InitializeDelegate existingSync => (InitializeAsyncDelegate)(async (o, ct) =>
+                    InitializeDelegate existingSync => (InitializeAsyncDelegate)((o, ct) =>
                     {
                         existingSync(o);
-                        await initializationAsyncDelegate(o, ct);
+                        return initializationAsyncDelegate(o, ct);
                     }),
                     InitializeAsyncDelegate existingAsync => (InitializeAsyncDelegate)(async (o, ct) =>
                     {

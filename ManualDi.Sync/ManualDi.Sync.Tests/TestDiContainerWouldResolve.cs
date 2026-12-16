@@ -9,10 +9,10 @@ public class TestDiContainerWouldResolve
     {
         var container = new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
+            b.Bind<string>().FromInstance("1");
         }).Build();
 
-        Assert.That(container.WouldResolve<int>(), Is.True);
+        Assert.That(container.WouldResolve<string>(), Is.True);
         Assert.That(container.WouldResolve<object>(), Is.False);
     }
 }

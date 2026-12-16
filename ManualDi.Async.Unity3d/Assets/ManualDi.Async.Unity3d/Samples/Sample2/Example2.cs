@@ -21,7 +21,7 @@ namespace ManualDi.Async.Unity3d.Examples.Example2
             var entryPoint = Object.FindFirstObjectByType<Example2EntryPoint>();
             
             //Create the container and get the context object out
-            var context = await entryPoint.Initiate(primitiveType, destroyCancellationToken);
+            var context = await entryPoint.Initiate(new Example2Data(primitiveType), destroyCancellationToken);
 
             // Start using the scene context
             context.Run();

@@ -28,7 +28,7 @@ namespace SomeNamespace.Subnamespace
     [ManualDi]
     public class PublicAndPrivateConstructor
     {
-        public PublicAndPrivateConstructor(int x) : this()
+        public PublicAndPrivateConstructor(string x) : this()
         {
         }
 
@@ -45,8 +45,8 @@ namespace SomeNamespace.Subnamespace
     [ManualDi]
     class Generic<T>
     {
-        public Generic(int x) { }
-        public void Inject(int x) { }
+        public Generic(string x) { }
+        public void Inject(string x) { }
     }
 
     [ManualDi]
@@ -85,9 +85,9 @@ namespace SomeNamespace.Subnamespace
     }
 
     [ManualDi]
-    class ParentGeneric : Generic<int>
+    class ParentGeneric : Generic<string>
     {
-        public ParentGeneric(int x) : base(x) { }
+        public ParentGeneric(string x) : base(x) { }
     }
 
     [ManualDi]
@@ -185,17 +185,6 @@ namespace SomeNamespace.Subnamespace
     }
 
 
-    [ManualDi]
-    public class InjectValueNullablePropertyClass
-    {
-        public InjectValueNullablePropertyClass(
-            int value,
-            int? nullableValue
-        )
-        {
-        }
-    }
-
     [Obsolete]
     [ManualDi]
     class Obsolete
@@ -212,11 +201,11 @@ namespace SomeNamespace.Subnamespace
     [ManualDi]
     public class NullableDependency
     {
-        public NullableDependency(object? obj, Nullable<int> value)
+        public NullableDependency(object? obj, string? value)
         {
         }
 
-        public void Inject(object? obj, int? value)
+        public void Inject(object? obj, string? value)
         {
         }
 
@@ -228,11 +217,11 @@ namespace SomeNamespace.Subnamespace
     [ManualDi]
     public class ArrayOfNullablesDependency
     {
-        public ArrayOfNullablesDependency(object?[] objects, int?[] values)
+        public ArrayOfNullablesDependency(object?[] objects, string?[] values)
         {
         }
 
-        public void Inject(object?[] objects, int?[] values)
+        public void Inject(object?[] objects, string?[] values)
         {
         }
 
@@ -269,38 +258,22 @@ namespace SomeNamespace.Subnamespace
     {
         public ListInject(
             object[] arrayObject,
-            int[] arrayInt,
             object[]? arrayObjectNullable,
-            int[]? arrayIntNullable,
             object?[] arrayNullableObject,
-            int?[] arrayNullableInt,
             object?[]? arrayNullableObjectNullable,
-            int?[]? arrayNullableIntNullable,
             IEnumerable<object> IEnumerableObject,
-            IEnumerable<int> IEnumerableInt,
             IReadOnlyList<object> IReadOnlyListObject,
-            IReadOnlyList<int> IReadOnlyListInt,
             IList<object> IListObject,
-            IList<int> IListInt,
             List<object> ListObject,
-            List<int> ListInt,
             IReadOnlyCollection<object> IReadOnlyCollectionObject,
-            IReadOnlyCollection<int> IReadOnlyCollectionInt,
             ICollection<object> ICollectionObject,
-            ICollection<int> ICollectionInt,
 
             IEnumerable<object>? IEnumerableObjectNullable,
-            IEnumerable<int>? IEnumerableIntNullable,
             IReadOnlyList<object>? IReadOnlyListObjectNullable,
-            IReadOnlyList<int>? IReadOnlyListIntNullable,
             IList<object>? IListObjectNullable,
-            IList<int>? IListIntNullable,
             List<object>? ListObjectNullable,
-            List<int>? ListIntNullable,
             IReadOnlyCollection<object>? IReadOnlyCollectionObjectNullable,
-            IReadOnlyCollection<int>? IReadOnlyCollectionIntNullable,
-            ICollection<object>? ICollectionObjectNullable,
-            ICollection<int>? ICollectionIntNullable
+            ICollection<object>? ICollectionObjectNullable
             )
         {
         }

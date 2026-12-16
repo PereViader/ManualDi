@@ -221,6 +221,7 @@ public class TestSubContainer
 
         Assert.That(subRoot.DisposeAsyncCount, Is.EqualTo(1));
         Assert.That(subSyncRoot.DisposeCount, Is.EqualTo(1));
+        Assert.That(subCt.IsCancellationRequested, Is.True);
         Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
         Received.InOrder(() =>
         {
@@ -656,5 +657,238 @@ public class TestSubContainer
         Assert.ThrowsAsync<InvalidOperationException>(async () => await failingBindings.Build(CancellationToken.None));
         await subDisposable.Received(1).DisposeAsync();
 #pragma warning restore CS0618
+    }
+
+    private sealed class InterfaceAsyncDisposableSubRoot : IFoo, IAsyncDisposable
+    {
+        public int DisposeAsyncCount { get; private set; }
+        public ValueTask DisposeAsync()
+        {
+            DisposeAsyncCount++;
+            return default;
+        }
+    }
+
+    [ManualDi]
+    public sealed class GeneratedNullableAndAllChildService(GeneratedParentDep? parentDep, IReadOnlyList<GeneratedParentDep> allParentDeps)
+    {
+        public GeneratedParentDep? ParentDep { get; } = parentDep;
+        public IReadOnlyList<GeneratedParentDep> AllParentDeps { get; } = allParentDeps;
+    }
+
+    [Test]
+    public async Task BindSubContainer_DisposesSubContainerBeforeParentDependencyBoundAfterIt()
+    {
+        var events = new List<string>();
+        var parentService = Substitute.For<IParentService, IAsyncDisposable>();
+        ((IAsyncDisposable)parentService).DisposeAsync().Returns(_ =>
+        {
+            events.Add("parentDep");
+            return default;
+        });
+
+        await using (var container = await new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.QueueAsyncDispose(() =>
+                {
+                    events.Add("sub");
+                    return default;
+                });
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethod(c => new ChildDependingOnParent(c.Resolve<IParentService>()))
+                    .DependsOn(d => d.ConstructorDependency<IParentService>());
+            });
+            // Bound after BindSubContainer: GatherDependencies ensures parentService is created first and disposed last
+            b.Bind<IParentService>().FromInstance(parentService);
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(container.Resolve<ChildDependingOnParent>().ParentService, Is.SameAs(parentService));
+        }
+
+        Assert.That(events, Is.EqualTo(new[] { "sub", "parentDep" }));
+    }
+
+    [Test]
+    public async Task BindSubContainer_SyncDisposableAndInterfaceBackedAsyncDisposable_DisposeOnce()
+    {
+        var syncRoot = new DisposableResource();
+        var ifaceRoot = new InterfaceAsyncDisposableSubRoot();
+
+        await using (var container = await new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<DisposableResource>(sub =>
+            {
+                sub.Bind<DisposableResource>().FromInstance(syncRoot);
+            });
+            b.BindSubContainer<IFoo>(sub =>
+            {
+                sub.Bind<IFoo, InterfaceAsyncDisposableSubRoot>().FromInstance(ifaceRoot);
+            });
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(container.Resolve<DisposableResource>(), Is.SameAs(syncRoot));
+            Assert.That(container.Resolve<IFoo>(), Is.SameAs(ifaceRoot));
+        }
+
+        Assert.That(syncRoot.DisposeCount, Is.EqualTo(1));
+        Assert.That(ifaceRoot.DisposeAsyncCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task BindSubContainer_WhenSubContainerInjectOrInitializeOrStartupThrows_DisposesSubContainerAndCts()
+    {
+        foreach (var failPhase in new[] { "inject", "initialize", "startup" })
+        {
+            var subSyncDisposable = Substitute.For<IDisposable>();
+            var subAsyncDisposable = Substitute.For<IAsyncDisposable>();
+            var subQueueDispose = Substitute.For<Action>();
+            CancellationToken subCt = default;
+
+            var bindings = new DiContainerBindings().Install(b =>
+            {
+                b.BindSubContainer<object>(sub =>
+                {
+                    sub.QueueDispose(subQueueDispose);
+                    sub.Bind<IDisposable>().FromInstance(subSyncDisposable);
+                    sub.Bind<IAsyncDisposable>().FromInstance(subAsyncDisposable);
+                    var objBinding = sub.Bind<object>()
+                        .FromMethod(c =>
+                        {
+                            subCt = c.CancellationToken;
+                            return new object();
+                        });
+
+                    if (failPhase == "inject")
+                    {
+                        objBinding.Inject((_, _) => throw new InvalidOperationException("inject boom"));
+                    }
+                    else if (failPhase == "initialize")
+                    {
+                        objBinding.InitializeAsync((_, _) => throw new InvalidOperationException("initialize boom"));
+                    }
+                    else
+                    {
+                        sub.QueueStartupAsync((_, _) => throw new InvalidOperationException("startup boom"));
+                    }
+                });
+            });
+
+            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+            Assert.That(ex!.Message, Is.EqualTo($"{failPhase} boom"));
+            Assert.That(subCt.IsCancellationRequested, Is.True);
+            Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
+            await subAsyncDisposable.Received(1).DisposeAsync();
+            subSyncDisposable.Received(1).Dispose();
+            subQueueDispose.Received(1).Invoke();
+        }
+    }
+
+    [Test]
+    public async Task BindSubContainer_WhenLaterParentStartupFails_DisposesSubContainerOnce()
+    {
+        var subDisposable = Substitute.For<IAsyncDisposable>();
+        var subRoot = new AsyncDisposableResource();
+        CancellationToken subCt = default;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<AsyncDisposableResource>(sub =>
+            {
+                sub.Bind<IAsyncDisposable>().FromInstance(subDisposable);
+                sub.Bind<AsyncDisposableResource>()
+                    .FromMethod(c =>
+                    {
+                        subCt = c.CancellationToken;
+                        return subRoot;
+                    })
+                    .DependsOn(d => d.ConstructorDependency<IAsyncDisposable>());
+            });
+            b.QueueStartup(_ => throw new InvalidOperationException("parent startup boom"));
+        });
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(ex!.Message, Is.EqualTo("parent startup boom"));
+
+        Assert.That(subRoot.DisposeAsyncCount, Is.EqualTo(1));
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+        Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
+        await subDisposable.Received(1).DisposeAsync();
+    }
+
+    [Test]
+    public void BindSubContainer_WhenInternalCircularDependencyFailsSetupBindings_DisposesQueuedDisposables()
+    {
+        var subQueueDispose = Substitute.For<Action>();
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<int>(sub =>
+            {
+                sub.QueueDispose(subQueueDispose);
+                sub.Bind<int>()
+                    .FromInstance(1)
+                    .DependsOn(d => d.ConstructorDependency<string>());
+                sub.Bind<string>()
+                    .FromInstance("cycle")
+                    .DependsOn(d => d.ConstructorDependency<int>());
+            });
+        });
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        subQueueDispose.Received(1).Invoke();
+    }
+
+    [Test]
+    public async Task BindSubContainer_WhenBuildTokenAlreadyCancelled_CancelsAndDisposesSubContainer()
+    {
+        using var buildCts = new CancellationTokenSource();
+        buildCts.Cancel();
+
+        var subQueueDispose = Substitute.For<Action>();
+        CancellationToken subCt = default;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<object>(sub =>
+            {
+                sub.QueueDispose(subQueueDispose);
+                sub.Bind<object>().FromMethodAsync((_, ct) =>
+                {
+                    subCt = ct;
+                    ct.ThrowIfCancellationRequested();
+                    return Task.FromResult<object?>(new object());
+                });
+            });
+        });
+
+        Assert.CatchAsync<OperationCanceledException>(async () => await bindings.Build(buildCts.Token));
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+        Assert.Throws<ObjectDisposedException>(() => _ = subCt.WaitHandle);
+        subQueueDispose.Received(1).Invoke();
+    }
+
+    [Test]
+    public async Task BindIsolatedSubContainer_NullableAndAllDependencies_DoNotPropagateOrResolveFromParent()
+    {
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<GeneratedParentDep>().Default().FromConstructor();
+            b.BindIsolatedSubContainer<GeneratedNullableAndAllChildService>(sub =>
+            {
+                sub.Bind<GeneratedNullableAndAllChildService>().Default().FromConstructor();
+            });
+        });
+
+        var dependencyResolver = Substitute.For<IDependencyResolver>();
+        bindings.GatherDependencies().Invoke(dependencyResolver);
+        dependencyResolver.DidNotReceive().NullableConstructorDependency<GeneratedParentDep>();
+        dependencyResolver.DidNotReceive().AllConstructorDependency<GeneratedParentDep>();
+
+        await using var container = await bindings.Build(CancellationToken.None);
+        var child = container.Resolve<GeneratedNullableAndAllChildService>();
+        Assert.That(child.ParentDep, Is.Null);
+        Assert.That(child.AllParentDeps, Is.Empty);
     }
 }

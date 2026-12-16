@@ -10,12 +10,12 @@ namespace ManualDi.Sync
     internal struct DiContainerDisposer
     {
         public readonly List<IDisposable> Disposables;
-        public int DisposedValue;
+        public bool DisposedValue;
 
         public DiContainerDisposer(int? disposablesCount = null)
         {
             Disposables = disposablesCount.HasValue ? new(disposablesCount.Value) : new();
-            DisposedValue = 0;
+            DisposedValue = false;
         }
     }
 
@@ -35,11 +35,13 @@ namespace ManualDi.Sync
 
         public static void Dispose(ref this DiContainerDisposer o, CancellationTokenSource cancellationTokenSource)
         {
-            // Claim disposal before cancelling so re-entrant Dispose() calls from callbacks return immediately.
-            if (Interlocked.Exchange(ref o.DisposedValue, 1) != 0)
+            // Mark disposed before cancelling so re-entrant Dispose() calls from callbacks return immediately.
+            if (o.DisposedValue)
             {
                 return;
             }
+
+            o.DisposedValue = true;
 
             Exception? firstException = null;
             List<Exception>? exceptions = null;

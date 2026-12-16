@@ -31,7 +31,7 @@ namespace ManualDi.Async
         private readonly CancellationTokenSource cancellationTokenSource;
         private CancellationTokenRegistration cancellationTokenRegistration;
         private readonly List<object> disposables;
-        private int disposedValue;
+        private bool disposedValue;
         
         public CancellationToken CancellationToken => cancellationTokenSource.Token;
         public Binding? InjectedBinding => injectedBinding;
@@ -46,7 +46,7 @@ namespace ManualDi.Async
             // for multi-interface or chained bindings, but it is good enough as an initial List<Binding> capacity hint.
             bindings = new (bindingsByType.Count);
             this.disposables = disposables;
-            disposedValue = 0;
+            disposedValue = false;
             
             this.cancellationTokenSource = cancellationTokenSource;
             
@@ -381,11 +381,13 @@ namespace ManualDi.Async
         
         public async ValueTask DisposeAsync()
         {
-            // Claim disposal before cancelling so re-entrant DisposeAsync() calls return immediately.
-            if (Interlocked.Exchange(ref disposedValue, 1) != 0)
+            // Mark disposed before cancelling so re-entrant DisposeAsync() calls return immediately.
+            if (disposedValue)
             {
                 return;
             }
+
+            disposedValue = true;
 
             Exception? firstException = null;
             List<Exception>? exceptions = null;

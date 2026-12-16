@@ -18,9 +18,9 @@ public class TestDiContainerDebugReport
                 .Install(b =>
                 {
                     b.Bind<object>()
-                        .DependsOn(x => x.ConstructorDependency<int>())
+                        .DependsOn(x => x.ConstructorDependency<string>())
                         .FromMethod(x => throw new Exception());
-                    b.Bind<int>();
+                    b.Bind<string>();
                 })
                 .WithFailureDebugReport()
                 .Build(CancellationToken.None);

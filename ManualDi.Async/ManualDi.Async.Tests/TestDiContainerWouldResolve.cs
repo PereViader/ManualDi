@@ -11,10 +11,10 @@ public class TestDiContainerWouldResolve
     {
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
+            b.Bind<string>().FromInstance("1");
         }).Build(CancellationToken.None);
 
-        Assert.That(container.WouldResolve<int>(), Is.True);
+        Assert.That(container.WouldResolve<string>(), Is.True);
         Assert.That(container.WouldResolve<object>(), Is.False);
     }
 
@@ -23,12 +23,12 @@ public class TestDiContainerWouldResolve
     {
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<Task<int>>().FromInstance(Task.FromResult(1));
+            b.Bind<Task<string>>().FromInstance(Task.FromResult("1"));
         }).Build(CancellationToken.None);
 
-        Assert.That(container.WouldResolveAsync<int>(), Is.True);
+        Assert.That(container.WouldResolveAsync<string>(), Is.True);
         Assert.That(container.WouldResolveAsync<object>(), Is.False);
-        Assert.That(container.WouldResolveAsync(typeof(int)), Is.True);
+        Assert.That(container.WouldResolveAsync(typeof(string)), Is.True);
         Assert.That(container.WouldResolveAsync(typeof(object)), Is.False);
     }
 }

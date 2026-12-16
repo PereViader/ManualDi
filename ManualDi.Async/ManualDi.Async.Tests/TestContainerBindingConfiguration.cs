@@ -69,9 +69,9 @@ public class TestContainerBindingConfiguration
                 b.Bind<TestConfig>().Default().FromInstance(instance);
 
                 //We are testing a sub container 
-                b.BindSubContainer<int>(b =>
+                b.BindSubContainer<string>(b =>
                 {
-                    b.Bind<int>().FromInstance(3);
+                    b.Bind<string>().FromInstance("3");
 
                     //Assert that we can resolve the instance from the parent container
                     var resolved = b.ResolveInstanceNullable<TestConfig>();
@@ -97,9 +97,9 @@ public class TestContainerBindingConfiguration
             .Install(b =>
             {
                 //We are testing a sub sub container 
-                b.BindSubContainer<int>(b =>
+                b.BindSubContainer<string>(b =>
                 {
-                    b.Bind<int>().FromInstance(3);
+                    b.Bind<string>().FromInstance("3");
 
                     //Assert that we can resolve the instance from the parent container
                     var resolved = b.ResolveInstanceNullable<TestConfig>();

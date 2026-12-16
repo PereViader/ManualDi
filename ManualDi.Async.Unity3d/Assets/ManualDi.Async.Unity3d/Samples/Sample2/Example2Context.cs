@@ -7,17 +7,17 @@ namespace ManualDi.Async.Unity3d.Examples.Example2
     [ManualDi]
     internal class Example2Context : MonoBehaviour
     {
-        private PrimitiveType _primitiveType;
+        private Example2Data _data;
 
-        public void Inject(PrimitiveType primitiveType)
+        public void Inject(Example2Data data)
         {
-            _primitiveType = primitiveType;
+            _data = data;
         }
 
         public async Task InitializeAsync(CancellationToken ct)
         {
             //Do some setup sync
-            var instance = GameObject.CreatePrimitive(_primitiveType);
+            var instance = GameObject.CreatePrimitive(_data.PrimitiveType);
             
             await Task.Delay(1000, ct); // simulate some delay
             

@@ -10,7 +10,6 @@ namespace ManualDi.Async
     public delegate object? FromDelegate(IDiContainer c);
     public delegate Task<object?> FromAsyncDelegate(IDiContainer c, CancellationToken ct);
     public delegate void InjectDelegate(object o, IDiContainer c);
-    public delegate Task InjectAsyncDelegate(object o, IDiContainer c, CancellationToken ct);
     public delegate void InitializeDelegate(object o);
     public delegate Task InitializeAsyncDelegate(object o, CancellationToken ct);
     public delegate void DisposeObjectDelegate(object o);
@@ -27,31 +26,31 @@ namespace ManualDi.Async
         /// Declares a required single dependency on <typeparamref name="T"/>.
         /// Enforces creation, injection, and initialization order and throws if <typeparamref name="T"/> is not registered.
         /// </summary>
-        void ConstructorDependency<T>();
+        void ConstructorDependency<T>() where T : class;
 
         /// <summary>
         /// Declares an optional single dependency on <typeparamref name="T"/>.
         /// Enforces ordering on the resolved binding if <typeparamref name="T"/> is registered, without throwing if missing.
         /// </summary>
-        void NullableConstructorDependency<T>();
+        void NullableConstructorDependency<T>() where T : class;
 
         /// <summary>
         /// Declares a multi-binding dependency on all registrations of <typeparamref name="T"/> (used with <c>ResolveAll&lt;T&gt;()</c>).
         /// Wires every binding in the <typeparamref name="T"/> chain and propagates to parent containers.
         /// </summary>
-        void AllConstructorDependency<T>();
+        void AllConstructorDependency<T>() where T : class;
 
         /// <summary>
         /// Declares a required cyclic dependency on <typeparamref name="T"/>.
         /// Validates that <typeparamref name="T"/> is registered without enforcing creation, injection, or initialization order.
         /// </summary>
-        void InjectionDependency<T>();
+        void InjectionDependency<T>() where T : class;
 
         /// <summary>
         /// Declares an optional or collection cyclic dependency on <typeparamref name="T"/>.
         /// Neither enforces ordering nor throws if <typeparamref name="T"/> is not registered.
         /// </summary>
-        void NullableInjectionDependency<T>();
+        void NullableInjectionDependency<T>() where T : class;
     }
 
     internal enum WireState : byte
@@ -68,7 +67,7 @@ namespace ManualDi.Async
         internal bool TryToDispose = true;
         internal Action<IDependencyResolver>? Dependencies;
         internal object? FromDelegate; //Contains either FromDelegate or FromAsyncDelegate or an instance of type TConcrete
-        internal object? InjectionDelegate;
+        internal InjectDelegate? InjectionDelegate;
         internal object? InitializationDelegate;
         
         internal WireState WireState;
@@ -76,6 +75,7 @@ namespace ManualDi.Async
     }
 
     public sealed class Binding<TConcrete> : Binding
+        where TConcrete : class
     {
         public override Type ConcreteType => typeof(TConcrete);
     }

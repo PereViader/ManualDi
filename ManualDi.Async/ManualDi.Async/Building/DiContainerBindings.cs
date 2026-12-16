@@ -41,32 +41,19 @@ namespace ManualDi.Async
         internal void AddBinding(Binding binding, Type type)
         {
             var apparentType = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(apparentType, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[apparentType];
-#elif NETSTANDARD2_0
-            if (!bindingsByType.TryGetValue(apparentType, out var node))
-            {
-                bindingsByType.Add(apparentType, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
-                var nextChainNode = new BindingChainNode(binding);
-                bindingsByType[apparentType] = new BindingNode(node.Binding, nextChainNode);
+                bindingsByType[apparentType] = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {
-                var current = node.Next;
-                while (current.Next is not null)
-                {
-                    current = current.Next;
-                }
-                current.Next = new BindingChainNode(binding);
+                node.Next.Append(binding);
             }
         }
         
@@ -176,6 +163,7 @@ namespace ManualDi.Async
         }
         
         internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool calculateDependencies)
+            where TConcrete : class
         {
             if (calculateDependencies)
             {
@@ -201,7 +189,7 @@ namespace ManualDi.Async
 
                     return subContainer.Resolve<TConcrete>();
                 })
-                .InjectAsync(async (_, _, _) => await subContainer.InitializeInject())
+                .Inject((_, _) => subContainer.InitializeInject())
                 .InitializeAsync(async (_, ct) =>
                 {
                     await subContainer.InitializeInitialize();
@@ -259,7 +247,7 @@ namespace ManualDi.Async
                 diContainer.RegisterCancellationToken(ct);
                 diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
-                await diContainer.InitializeInject();
+                diContainer.InitializeInject();
                 await diContainer.InitializeInitialize();
             
                 foreach (var injectDelegate in injectDelegates)

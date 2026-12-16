@@ -8,6 +8,7 @@ namespace ManualDi.Async
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static List<T> ResolveAll<T>(this IDiContainer diContainer)
+            where T : class
         {
             var resolutions = new List<T>();
             diContainer.ResolveAllContainer(typeof(T), resolutions);

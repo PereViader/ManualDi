@@ -8,21 +8,7 @@ namespace ManualDi.Sync.Tests
     public class TestDiContainerInvokeExtensions
     {
         [Test]
-        public void TestInvoke_Int_Resolved()
-        {
-            using var container = new DiContainerBindings().Install(b =>
-            {
-                b.Bind<int>().FromInstance(5);
-            }).Build();
-            
-            int? result = null;
-            container.InvokeDelegateUsingReflection((int value)  => result = value);
-            
-            Assert.That(result, Is.EqualTo(5));
-        }
-
-        [Test]
-        public void TestInvoke_Int_NotResolved_Throws()
+        public void TestInvoke_ValueType_Throws()
         {
             using var container = new DiContainerBindings().Install(b =>
             {
@@ -35,30 +21,16 @@ namespace ManualDi.Sync.Tests
         }
 
         [Test]
-        public void TestInvoke_NullableInt_Resolved()
-        {
-            using var container = new DiContainerBindings().Install(b =>
-            {
-                b.Bind<int>().FromInstance(5);
-            }).Build();
-            
-            int? result = null;
-            container.InvokeDelegateUsingReflection((int? a) => result = a);
-            
-            Assert.That(result, Is.EqualTo(5));
-        }
-
-        [Test]
-        public void TestInvoke_NullableInt_NotResolved_ReturnsNull()
+        public void TestInvoke_NullableValueType_Throws()
         {
             using var container = new DiContainerBindings().Install(b =>
             {
             }).Build();
             
-            int? result = 5; // Initialize with non-null
-            container.InvokeDelegateUsingReflection((int? a) => result = a);
-            
-            Assert.That(result, Is.Null);
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                container.InvokeDelegateUsingReflection((int? a) => { });
+            });
         }
 
         [Test]
@@ -104,20 +76,21 @@ namespace ManualDi.Sync.Tests
         [Test]
         public void TestInvoke_Mixed()
         {
+            var obj = new object();
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(42);
+                b.Bind<object>().FromInstance(obj);
             }).Build();
             
-            int resInt = 0;
+            object? resObj = null;
             string? resString = "initial";
-            container.InvokeDelegateUsingReflection((int a, string? s) => 
+            container.InvokeDelegateUsingReflection((object a, string? s) => 
             {
-                resInt = a;
+                resObj = a;
                 resString = s;
             });
             
-            Assert.That(resInt, Is.EqualTo(42));
+            Assert.That(resObj, Is.SameAs(obj));
             Assert.That(resString, Is.Null);
         }
 
@@ -126,17 +99,17 @@ namespace ManualDi.Sync.Tests
         {
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("5");
             }).Build();
             
-            int result = 0;
-            await container.InvokeDelegateUsingReflectionAsync(async (int a) => 
+            string? result = null;
+            await container.InvokeDelegateUsingReflectionAsync(async (string a) => 
             {
                 await Task.CompletedTask;
                 result = a;
             });
             
-            Assert.That(result, Is.EqualTo(5));
+            Assert.That(result, Is.EqualTo("5"));
         }
 
         [Test]
@@ -144,16 +117,16 @@ namespace ManualDi.Sync.Tests
         {
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(10);
+                b.Bind<string>().FromInstance("hello");
             }).Build();
             
-            var result = await container.InvokeDelegateUsingReflectionAsync(async (int a) => 
+            var result = await container.InvokeDelegateUsingReflectionAsync(async (string a) => 
             {
                 await Task.CompletedTask;
-                return a * 2;
+                return a + " world";
             });
             
-            Assert.That(result, Is.EqualTo(20));
+            Assert.That(result, Is.EqualTo("hello world"));
         }
 
         [Test]
@@ -161,12 +134,12 @@ namespace ManualDi.Sync.Tests
         {
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("hello");
             }).Build();
             
-            var result = await container.InvokeDelegateUsingReflectionAsync((int a) => a * 2);
+            var result = await container.InvokeDelegateUsingReflectionAsync((string a) => a + " world");
             
-            Assert.That(result, Is.EqualTo(10));
+            Assert.That(result, Is.EqualTo("hello world"));
         }
         
         [Test]
@@ -174,13 +147,13 @@ namespace ManualDi.Sync.Tests
         {
             using var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("5");
             }).Build();
 
-            int result = 0;
-            await container.InvokeDelegateUsingReflectionAsync((int a) => result = a);
+            string? result = null;
+            await container.InvokeDelegateUsingReflectionAsync((string a) => result = a);
             
-            Assert.That(result, Is.EqualTo(5));
+            Assert.That(result, Is.EqualTo("5"));
         }
         
         [Test]
@@ -188,7 +161,7 @@ namespace ManualDi.Sync.Tests
         {
             var container = new DiContainerBindings().Install(b =>
             {
-                b.Bind<int>().FromInstance(5);
+                b.Bind<string>().FromInstance("5");
             }).Build();
 
             CancellationToken cancellationToken = CancellationToken.None;

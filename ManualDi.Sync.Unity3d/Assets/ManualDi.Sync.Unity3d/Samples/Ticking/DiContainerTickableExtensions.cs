@@ -5,7 +5,7 @@
         public static Binding<TConcrete> LinkTickable<TConcrete>(
             this Binding<TConcrete> binding
         )
-            where TConcrete : ITickable
+            where TConcrete : class, ITickable
         {
             return binding.Inject((o, c) =>
             {
@@ -23,7 +23,7 @@
             this Binding<TConcrete> binding,
             TickType tickType
         )
-            where TConcrete : ITickable
+            where TConcrete : class, ITickable
         {
             return binding.Inject((o, c) =>
             {

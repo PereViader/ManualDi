@@ -73,8 +73,23 @@ namespace ManualDi.Async.Generators
 
         public bool IsTask(ITypeSymbol type)
         {
-            return SymbolEqualityComparer.Default.Equals(type, Task) ||
-                   (type is INamedTypeSymbol named && SymbolEqualityComparer.Default.Equals(named.ConstructedFrom, Task));
+            if (Task is null || type.TypeKind != TypeKind.Class || type.SpecialType != SpecialType.None)
+            {
+                return false;
+            }
+
+            var current = type;
+            while (current is not null && current.SpecialType == SpecialType.None)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current, Task))
+                {
+                    return true;
+                }
+
+                current = current.BaseType;
+            }
+
+            return false;
         }
     }
 }

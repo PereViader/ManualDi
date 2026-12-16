@@ -463,6 +463,8 @@ b.Bind<PluginRunner>()
 
 Note: Non-cyclic `Inject(...)` parameters (without `[CyclicDependency]`) also use `ConstructorDependency<T>()`, `NullableConstructorDependency<T>()`, and `AllConstructorDependency<T>()` so that dependencies are injected and initialized before the consumer. A separate `AllInjectionDependency<T>()` is not needed for `[CyclicDependency]` collection parameters because all instances are already constructed before `Inject` runs, zero bindings is valid, and cyclic dependencies opt out of ordering.
 
+Note: For keyed dependencies resolved via `ResolveKeyed<T, TKey>()` or `ResolveKeyedNullable<T, TKey>()`, pass `Keyed<T, TKey>` as the type argument to the dependency resolver methods (e.g., `d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>()`). The source generator emits this automatically for `[Keyed(typeof(TKey))]` parameters and `required` members.
+
 ## Inject
 
 The `Inject` method allows for post-construction injection of types. 
@@ -830,9 +832,9 @@ try
         .Install(b =>
         {
             b.Bind<object>()
-                .DependsOn(x => x.ConstructorDependency<int>())
+                .DependsOn(x => x.ConstructorDependency<string>())
                 .FromMethod(x => throw new Exception());
-            b.Bind<int>();
+            b.Bind<string>();
         })
         .WithFailureDebugReport()  // enable the report
         .Build(CancellationToken.None);
@@ -848,7 +850,7 @@ catch (Exception e)
 The report will return the order of creation, injection and initialization. The example above returns 
 
 ```csharp
-Apparent: System.Int32, Concrete: System.Int32
+Apparent: System.String, Concrete: System.String
 Apparent: System.Object, Concrete: System.Object
 ```
 
@@ -868,11 +870,11 @@ If a dependency is not nullable, the resolution will fail if it is missing.
 public class A
 {
     //object MUST be registered on the container
-    //int may or may not be registered on the container
-    public A(object obj, int? nullableValue) { }
+    //string may or may not be registered on the container
+    public A(object obj, string? nullableString) { }
 }
 
-//This will create an instance of A with an object instance and a null int
+//This will create an instance of A with an object instance and a null string
 b.Bind<A>().Default().FromConstructor();
 b.Bind<object>().Default().FromInstance(new object());
 ```
@@ -893,9 +895,9 @@ public class A
 {
     public A(
         List<object> listObj,
-        IList<int> iListInt,
+        IList<string> iListString,
         IReadOnlyList<object> iReadOnlyListObj,
-        IEnumerable<int> iEnumerableInt,
+        IEnumerable<string> iEnumerableString,
         List<object>? nullableList, //Either null or Count > 0
         List<object?> nullableGenericList //Valid but NOT recommended
         )
@@ -928,14 +930,6 @@ Resolve a reference type instance from the container. Returns null if it can't b
 
 ```csharp
 SomeService? service = container.ResolveNullable<SomeService>();
-```
-
-## ResolveNullableValue
-
-Resolve a value type instance from the container. Returns null if it can't be resolved.
-
-```csharp
-int? service = container.ResolveNullableValue<int>();
 ```
 
 ## TryResolve
@@ -998,7 +992,7 @@ public class CharacterMovement
 The `Inject` method parameters support:
 - Standard container dependencies (`container.Resolve<T>()`)
 - Keyed bindings (`[Keyed(typeof(TKey))]`)
-- Nullable dependencies (`ResolveNullable<T>()` / `ResolveNullableValue<T>()`)
+- Nullable dependencies (`ResolveNullable<T>()`)
 - Collections & Arrays (`List<T>`, `T[]`, `IEnumerable<T>`, etc. via `ResolveAll<T>()`)
 - Container reference (`IDiContainer`)
 - Cancellation tokens (`CancellationToken`)

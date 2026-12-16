@@ -86,14 +86,11 @@ namespace ManualDi.Async.Generators
             );
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
-            var injectMethod = classSymbol
-                .GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, IsStatic: false })
-                .OrderByDescending(x => x.DeclaredAccessibility)
-                .FirstOrDefault();
+            var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 
             if (injectMethod is null)
             {
@@ -131,13 +128,7 @@ namespace ManualDi.Async.Generators
                     var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(currentBase.OriginalDefinition);
                     var baseInjectorClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Injector");
                     var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(currentBase);
-                    var typeArguments = new List<string>(allBaseTypeArguments.Length);
-                    foreach (var typeArgument in allBaseTypeArguments)
-                    {
-                        typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
-                    }
-
-                    return new BaseTypeCall(baseInjectorClassName, string.Join(", ", typeArguments));
+                    return new BaseTypeCall(baseInjectorClassName, GeneratorHelpers.FormatTypeArguments(allBaseTypeArguments));
                 }
 
                 currentBase = currentBase.BaseType;
@@ -148,13 +139,22 @@ namespace ManualDi.Async.Generators
 
         private static Resolution CreateResolution(IParameterSymbol parameter, WellKnownTypes types)
         {
-            var typeSymbol = parameter.Type;
-            var isOutParam = parameter.RefKind == RefKind.Out;
-            if (isOutParam)
+            if (parameter.RefKind == RefKind.Out)
             {
                 return OutResolution.Instance;
             }
 
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types);
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(GeneratorHelpers.FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
+        }
+
+        private static Resolution CreateResolution(ITypeSymbol typeSymbol, System.Collections.Immutable.ImmutableArray<AttributeData> attributes, WellKnownTypes types)
+        {
             if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
             {
                 return CancellationTokenResolution.Instance;
@@ -165,7 +165,7 @@ namespace ManualDi.Async.Generators
                 return ContainerResolution.Instance;
             }
 
-            var keyedAttribute = parameter.GetAttributes()
+            var keyedAttribute = attributes
                 .FirstOrDefault(x => SymbolEqualityComparer.Default.Equals(x.AttributeClass, types.KeyedAttribute));
 
             string? keyTypeName = null;
@@ -175,7 +175,7 @@ namespace ManualDi.Async.Generators
             }
 
             // Enumerable check
-            var arraySymbol = (typeSymbol as IArrayTypeSymbol)?.ElementType;
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
             var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
 
             if (listGenericType is not null)
@@ -193,15 +193,10 @@ namespace ManualDi.Async.Generators
 
             // Standard resolution
             var typeName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(typeSymbol);
-            var method = "Resolve";
-            if (keyTypeName is not null)
-            {
-                method = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol) ? "ResolveKeyedNullable" : "ResolveKeyed";
-            }
-            else if (GeneratorHelpers.IsNullableTypeSymbol(typeSymbol))
-            {
-                method = typeSymbol.IsValueType ? "ResolveNullableValue" : "ResolveNullable";
-            }
+            var isNullable = GeneratorHelpers.IsNullableTypeSymbol(typeSymbol);
+            var method = keyTypeName is not null
+                ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
+                : (isNullable ? "ResolveNullable" : "Resolve");
 
             return new ServiceResolution(typeName, method, keyTypeName);
         }

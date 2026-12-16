@@ -6,7 +6,7 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
         public static Binding<TConcrete> LinkTickable<TConcrete>(
             this Binding<TConcrete> binding
         )
-            where TConcrete : ITickable
+            where TConcrete : class, ITickable
         {
             return binding.Inject((o, c) =>
             {
@@ -25,7 +25,7 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
             this Binding<TConcrete> binding,
             TickType tickType
         )
-            where TConcrete : ITickable
+            where TConcrete : class, ITickable
         {
             return binding.Inject((o, c) =>
             {

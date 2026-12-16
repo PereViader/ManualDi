@@ -110,7 +110,7 @@ public class TestDiContainerBindingsError
                         .Install(sub =>
                         {
                             sub.QueueDispose(() => innerDisposed = true);
-                            sub.Bind<int>().FromMethod(_ => throw innerException);
+                            sub.Bind<string>().FromMethod(_ => throw innerException);
                         })
                         .Build(ct);
                     return new object();
@@ -129,7 +129,7 @@ public class TestDiContainerBindingsError
             Assert.That(outerDisposed, Is.True);
             Assert.That(thrownException.Data.Contains(DiContainer.FailureDebugReportKey), Is.True);
             var report = thrownException.Data[DiContainer.FailureDebugReportKey] as string;
-            Assert.That(report, Does.Contain("System.Int32"));
+            Assert.That(report, Does.Contain("System.String"));
         }
     }
 

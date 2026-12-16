@@ -39,22 +39,25 @@ namespace ManualDi.Sync
             {
                 var parameter = parameters[i];
                 var type = parameter.ParameterType;
-                var underlyingType = Nullable.GetUnderlyingType(type);
-                var resolutionType = underlyingType ?? type;
 
-                if (resolutionType == typeof(IDiContainer))
+                if (type == typeof(IDiContainer))
                 {
                     resolvedParameters[i] = diContainer;
                     continue;
                 }
 
-                if (resolutionType == typeof(CancellationToken))
+                if (type == typeof(CancellationToken))
                 {
                     resolvedParameters[i] = diContainer.CancellationToken;
                     continue;
                 }
 
-                var resolution = diContainer.ResolveContainer(resolutionType);
+                if (type.IsValueType)
+                {
+                    ThrowHelper.ThrowCouldNotResolveParameter(parameter, diContainer);
+                }
+
+                var resolution = diContainer.ResolveContainer(type);
 
                 if (resolution is not null)
                 {
@@ -62,7 +65,7 @@ namespace ManualDi.Sync
                     continue;
                 }
 
-                if (IsNullable(parameter))
+                if (IsNullableReferenceType(parameter))
                 {
                     resolvedParameters[i] = null;
                     continue;
@@ -72,22 +75,6 @@ namespace ManualDi.Sync
             }
 
             return resolvedParameters;
-        }
-
-        private static bool IsNullable(ParameterInfo parameter)
-        {
-            if (Nullable.GetUnderlyingType(parameter.ParameterType) != null)
-            {
-                return true;
-            }
-
-            if (parameter.ParameterType.IsValueType)
-            {
-                return false;
-            }
-
-            // Reference type
-            return IsNullableReferenceType(parameter);
         }
 
         private static bool IsNullableReferenceType(ParameterInfo parameter)

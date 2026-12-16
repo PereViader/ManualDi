@@ -86,14 +86,11 @@ namespace ManualDi.Sync.Generators
             );
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
-            var injectMethod = classSymbol
-                .GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, ReturnsVoid: true, IsStatic: false, IsGenericMethod: false })
-                .OrderByDescending(x => x.DeclaredAccessibility)
-                .FirstOrDefault();
+            var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 
             if (injectMethod is null)
             {
@@ -131,13 +128,7 @@ namespace ManualDi.Sync.Generators
                     var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(currentBase.OriginalDefinition);
                     var baseInjectorClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Injector");
                     var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(currentBase);
-                    var typeArguments = new List<string>(allBaseTypeArguments.Length);
-                    foreach (var typeArgument in allBaseTypeArguments)
-                    {
-                        typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
-                    }
-
-                    return new BaseTypeCall(baseInjectorClassName, string.Join(", ", typeArguments));
+                    return new BaseTypeCall(baseInjectorClassName, GeneratorHelpers.FormatTypeArguments(allBaseTypeArguments));
                 }
 
                 currentBase = currentBase.BaseType;

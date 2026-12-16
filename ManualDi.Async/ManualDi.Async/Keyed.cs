@@ -4,9 +4,10 @@ namespace ManualDi.Async
     /// Type handle marker used strictly for Keyed binding dictionary lookups in IDiContainer.
     /// Never instantiated at runtime.
     /// </summary>
-    public readonly struct Keyed<TService, TKey>
+    public sealed class Keyed<TService, TKey>
         where TService : class
         where TKey : struct
     {
+        private Keyed() { }
     }
 }

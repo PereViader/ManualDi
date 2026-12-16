@@ -54,7 +54,8 @@ namespace ManualDi.Sync.Generators
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var hasInitializeMethod = HasInitializeMethod(symbol);
             var isDisposable = wellKnownTypes.IsIDisposable(symbol);
-            var baseTypeCall = GetBaseTypeCall(symbol, wellKnownTypes);
+            var baseDiSymbol = FindBaseDiSymbol(symbol, wellKnownTypes);
+            var baseTypeCall = GetBaseTypeCall(baseDiSymbol);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
             var baseTypesAndInterfaces = new List<string>();
@@ -69,19 +70,6 @@ namespace ManualDi.Sync.Generators
             {
                 baseTypesAndInterfaces.Add(tempBase.ToDisplayString());
                 tempBase = tempBase.BaseType;
-            }
-
-            INamedTypeSymbol? baseDiSymbol = null;
-            var currentBase = symbol.BaseType;
-            int currentBaseDepth = 0;
-            while (currentBase != null && currentBaseDepth++ < 100)
-            {
-                if (wellKnownTypes.HasManualDiAttribute(currentBase))
-                {
-                    baseDiSymbol = currentBase;
-                    break;
-                }
-                currentBase = currentBase.BaseType;
             }
 
             var baseDiTypesAndInterfaces = new List<string>();
@@ -141,7 +129,8 @@ namespace ManualDi.Sync.Generators
                     constructor = c;
                     break;
                 }
-                if (c.DeclaredAccessibility is Accessibility.Internal && constructor is null)
+                if (GeneratorHelpers.IsInternallyAccessible(c.DeclaredAccessibility) &&
+                    (constructor is null || c.DeclaredAccessibility > constructor.DeclaredAccessibility))
                 {
                     constructor = c;
                 }
@@ -317,14 +306,11 @@ namespace ManualDi.Sync.Generators
             return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
-        private static EquatableArray<Resolution> GetInjectMethodParameters(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types)
         {
-            var injectMethod = classSymbol
-                .GetMembers()
-                .OfType<IMethodSymbol>()
-                .Where(x => x is { Name: "Inject", DeclaredAccessibility: Accessibility.Public or Accessibility.Internal, ReturnsVoid: true, IsStatic: false, IsGenericMethod: false })
-                .OrderByDescending(x => x.DeclaredAccessibility)
-                .FirstOrDefault();
+            var injectMethod = GeneratorHelpers.GetInjectMethod(classSymbol);
 
             if (injectMethod is null)
             {
@@ -342,51 +328,53 @@ namespace ManualDi.Sync.Generators
 
         private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
         {
-            return classSymbol
-               .GetMembers()
-               .OfType<IMethodSymbol>()
-               .Any(x => x is
-               {
-                   Name: "Initialize",
-                   DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
-                   ReturnsVoid: true,
-                   IsStatic: false,
-                   IsGenericMethod: false,
-                   Parameters.Length: 0
-               });
+            foreach (var member in classSymbol.GetMembers())
+            {
+                if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeMethodCandidate(method))
+                {
+                    continue;
+                }
+
+                return !GeneratorHelpers.IsVirtualOrOverride(method);
+            }
+
+            return false;
         }
 
-        private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol classSymbol, WellKnownTypes types)
+        private static INamedTypeSymbol? FindBaseDiSymbol(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
-            var baseType = classSymbol.BaseType;
-            if (baseType is null) return null;
+            var currentBase = classSymbol.BaseType;
+            int depth = 0;
+            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && depth++ < 100)
+            {
+                if (types.HasManualDiAttribute(currentBase))
+                {
+                    return currentBase;
+                }
 
-            if (baseType.SpecialType is SpecialType.System_Object)
+                currentBase = currentBase.BaseType;
+            }
+
+            return null;
+        }
+
+        private static BaseTypeCall? GetBaseTypeCall(INamedTypeSymbol? baseDiSymbol)
+        {
+            if (baseDiSymbol is null)
             {
                 return null;
             }
 
-            var accessibility = GeneratorHelpers.GetSymbolAccessibility(baseType);
+            var accessibility = GeneratorHelpers.GetSymbolAccessibility(baseDiSymbol);
             if (accessibility is not (Accessibility.Public or Accessibility.Internal))
             {
                 return null;
             }
 
-            if (!types.HasManualDiAttribute(baseType))
-            {
-                return null;
-            }
-
-            var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseType.OriginalDefinition);
+            var baseClassName = GeneratorHelpers.FullyQualifyTypeWithoutNullable(baseDiSymbol.OriginalDefinition);
             var baseExtensionsClassName = GeneratorHelpers.FormatGeneratedTypeName(baseClassName, "_Extensions");
-            var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseType);
-            var typeArguments = new List<string>(allBaseTypeArguments.Length);
-            foreach (var typeArgument in allBaseTypeArguments)
-            {
-                typeArguments.Add(GeneratorHelpers.FullyQualifyTypeWithNullable(typeArgument));
-            }
-
-            return new BaseTypeCall(baseExtensionsClassName, string.Join(", ", typeArguments));
+            var allBaseTypeArguments = GeneratorHelpers.GetAllTypeArguments(baseDiSymbol);
+            return new BaseTypeCall(baseExtensionsClassName, GeneratorHelpers.FormatTypeArguments(allBaseTypeArguments));
         }
 
         private static Resolution CreateResolution(IParameterSymbol parameter, WellKnownTypes types)

@@ -254,4 +254,134 @@ public class TestDiContainerDispose
         _ = disposable.Received(1).DisposeAsync();
         disposable.DidNotReceive().Dispose();
     }
+
+    [Test]
+    public async Task TestDisposeAsyncCustom_SyncCompletion_InvokedOnceWithInstance()
+    {
+        var instance = new object();
+        object? disposedInstance = null;
+        var callCount = 0;
+
+        IDiContainer container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<object>()
+                .FromInstance(instance)
+                .DisposeAsync(o =>
+                {
+                    callCount++;
+                    disposedInstance = o;
+                    return default;
+                });
+        }).Build(CancellationToken.None);
+
+        Assert.That(callCount, Is.EqualTo(0));
+
+        await container.DisposeAsync();
+
+        Assert.That(callCount, Is.EqualTo(1));
+        Assert.That(disposedInstance, Is.SameAs(instance));
+
+        await container.DisposeAsync();
+
+        Assert.That(callCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncCustom_AsyncCompletion_AwaitsBeforeCompleting()
+    {
+        var instance = new object();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = false;
+        object? disposedInstance = null;
+
+        IDiContainer container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<object>()
+                .FromInstance(instance)
+                .DisposeAsync(async o =>
+                {
+                    disposedInstance = o;
+                    started.SetResult();
+                    await gate.Task;
+                    completed = true;
+                });
+        }).Build(CancellationToken.None);
+
+        var disposeTask = container.DisposeAsync().AsTask();
+        await started.Task;
+
+        Assert.That(disposeTask.IsCompleted, Is.False);
+        Assert.That(completed, Is.False);
+
+        gate.SetResult();
+        await disposeTask;
+
+        Assert.That(completed, Is.True);
+        Assert.That(disposedInstance, Is.SameAs(instance));
+    }
+
+    [Test]
+    public async Task TestDisposeAsyncCustom_MultipleDisposeAndDisposeAsync_ExecutesInReverseOrder()
+    {
+        var events = new System.Collections.Generic.List<string>();
+        var instance = new object();
+
+        IDiContainer container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<object>()
+                .FromInstance(instance)
+                .Dispose(_ => events.Add("sync1"))
+                .DisposeAsync(async _ =>
+                {
+                    events.Add("async1_start");
+                    await Task.Yield();
+                    events.Add("async1_end");
+                })
+                .Dispose(_ => events.Add("sync2"))
+                .DisposeAsync(async _ =>
+                {
+                    events.Add("async2_start");
+                    await Task.Yield();
+                    events.Add("async2_end");
+                });
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "async2_start",
+            "async2_end",
+            "sync2",
+            "async1_start",
+            "async1_end",
+            "sync1",
+        }));
+    }
+
+    private sealed class CustomDisposeException : Exception { }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestDisposeAsyncCustom_WhenDelegateThrows_PropagatesException(bool throwSynchronously)
+    {
+        var expected = new CustomDisposeException();
+
+        IDiContainer container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<object>()
+                .FromInstance(new object())
+                .DisposeAsync(throwSynchronously
+                    ? _ => throw expected
+                    : async _ =>
+                    {
+                        await Task.Yield();
+                        throw expected;
+                    });
+        }).Build(CancellationToken.None);
+
+        var thrown = Assert.ThrowsAsync<CustomDisposeException>(async () => await container.DisposeAsync());
+        Assert.That(thrown, Is.SameAs(expected));
+    }
 }

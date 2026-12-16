@@ -157,7 +157,7 @@ namespace ManualDi.Async
                     bindings.Add(binding);
                 }
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     binding = current.Binding;
@@ -215,7 +215,7 @@ namespace ManualDi.Async
             {
                 WireDependencyBinding(node.Binding, apparentType);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     WireDependencyBinding(current.Binding, apparentType);
@@ -300,7 +300,7 @@ namespace ManualDi.Async
             {
                 resolutions.Add(node.Binding.Instance);
 
-                var current = node.Next;
+                BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
                     resolutions.Add(current.Binding.Instance);

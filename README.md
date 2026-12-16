@@ -463,6 +463,8 @@ b.Bind<PluginRunner>()
 
 Note: Non-cyclic `Inject(...)` parameters (without `[CyclicDependency]`) also use `ConstructorDependency<T>()`, `NullableConstructorDependency<T>()`, and `AllConstructorDependency<T>()` so that dependencies are injected and initialized before the consumer. A separate `AllInjectionDependency<T>()` is not needed for `[CyclicDependency]` collection parameters because all instances are already constructed before `Inject` runs, zero bindings is valid, and cyclic dependencies opt out of ordering.
 
+Note: For keyed dependencies resolved via `ResolveKeyed<T, TKey>()` or `ResolveKeyedNullable<T, TKey>()`, pass `Keyed<T, TKey>` as the type argument to the dependency resolver methods (e.g., `d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>()`). The source generator emits this automatically for `[Keyed(typeof(TKey))]` parameters and `required` members.
+
 ## Inject
 
 The `Inject` method allows for post-construction injection of types. 

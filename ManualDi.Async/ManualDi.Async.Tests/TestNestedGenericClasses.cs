@@ -168,6 +168,20 @@ namespace ManualDi.Async.Tests
             }
         }
 
+        public class UnmarkedMiddleFromNestedGeneric<U> : Outer<U>.BaseInner
+            where U : class
+        {
+        }
+
+        [ManualDi]
+        public class DerivedThroughUnmarkedMiddleFromNestedGeneric : UnmarkedMiddleFromNestedGeneric<string>
+        {
+            public void Inject(IntBox extra)
+            {
+                Calls.Add($"DerivedThroughMiddle:{extra.Value}");
+            }
+        }
+
         [ManualDiInjectable]
         public class ConcreteInjectableDerived : Outer<string>.InjectableBase
         {
@@ -268,6 +282,7 @@ namespace ManualDi.Async.Tests
                 b.Bind<Outer<string>.SealedDerivedSibling>().Default().FromConstructor();
                 b.Bind<DerivedFromNestedGeneric>().Default().FromConstructor();
                 b.Bind<DerivedFromNestedGenericWithInnerTypeParam>().Default().FromConstructor();
+                b.Bind<DerivedThroughUnmarkedMiddleFromNestedGeneric>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
             var sibling = container.Resolve<Outer<string>.DerivedSibling>();
@@ -281,6 +296,9 @@ namespace ManualDi.Async.Tests
 
             var derived2 = container.Resolve<DerivedFromNestedGenericWithInnerTypeParam>();
             Assert.That(derived2.Calls, Is.EqualTo(new[] { $"GenericBase:str,{longBox}", "Derived2:7" }));
+
+            var derived3 = container.Resolve<DerivedThroughUnmarkedMiddleFromNestedGeneric>();
+            Assert.That(derived3.Calls, Is.EqualTo(new[] { "Base:str", "DerivedThroughMiddle:7" }));
         }
 
         [Test]
@@ -444,6 +462,11 @@ namespace ManualDi.Async.Tests
                     [ManualDi]
                     public class GenericDerived<T> : Outer<T?>.Base where T : struct { }
 
+                    public class UnmarkedMiddle<U> : Outer<U>.Base { }
+
+                    [ManualDi]
+                    public class DerivedThroughMiddle : UnmarkedMiddle<int?> { }
+
                     [ManualDiInjectable]
                     public class InjectableDerived : Outer<int?>.InjectableBase { }
 
@@ -452,8 +475,10 @@ namespace ManualDi.Async.Tests
                 }
                 """;
 
-            var (_, diDiagnostics) = GeneratorTestHelper.Generate(code);
+            var (diCode, diDiagnostics) = GeneratorTestHelper.Generate(code);
             Assert.That(diDiagnostics, Is.Empty, "ManualDi diagnostics: " + string.Join("\n", diDiagnostics));
+            var throughMiddle = diCode.Single(x => x.Contains("DerivedThroughMiddle_Extensions"));
+            Assert.That(throughMiddle, Does.Contain("ManualDi_TestNamespace_Outer_T_Base_Extensions.DefaultImpl<TDefaultImpl, int?>(binding);"));
 
             var (_, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code);
             Assert.That(injDiagnostics, Is.Empty, "ManualDiInjectable diagnostics: " + string.Join("\n", injDiagnostics));

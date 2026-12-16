@@ -9,7 +9,12 @@ namespace ManualDi.Sync
             where TApparent : class
             where TKey : struct
         {
-            return (TApparent)diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>))!;
+            var resolution = diContainer.ResolveContainer(typeof(Keyed<TApparent, TKey>));
+            if (resolution is null)
+            {
+                ThrowHelper.ThrowCouldNotResolveElement(typeof(Keyed<TApparent, TKey>), diContainer);
+            }
+            return (TApparent)resolution;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

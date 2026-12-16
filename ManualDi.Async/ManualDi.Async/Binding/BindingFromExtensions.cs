@@ -86,7 +86,7 @@ namespace ManualDi.Async
         {
             return new DiContainerBindings()
                 .Install(installDelegate)
-                .BindAsSubContainer(binding, true);
+                .BindAsSubContainer(binding, withParent: true);
         }
         
         /// <summary>
@@ -103,7 +103,7 @@ namespace ManualDi.Async
         {
             return new DiContainerBindings()
                 .Install(installDelegate)
-                .BindAsSubContainer(binding, false);
+                .BindAsSubContainer(binding, withParent: false);
         }
     }
 }

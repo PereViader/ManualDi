@@ -162,14 +162,16 @@ namespace ManualDi.Async
             return dependencyExtractor.ResolveDependencies;
         }
         
-        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool calculateDependencies)
+        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
             where TConcrete : class
         {
-            if (calculateDependencies)
+            parentDiContainerBindings = null;
+            if (withParent)
             {
                 binding.DependsOn(GatherDependencies());
             }
-            
+
+            binding.TryToDispose = false;
             DiContainer? subContainer = null!;
 
             return binding
@@ -178,7 +180,7 @@ namespace ManualDi.Async
                     var cts = cancellationTokenSource ?? new CancellationTokenSource();
                     subContainer = new DiContainer(
                         bindingsByType,
-                        c,
+                        withParent ? c : null,
                         disposables,
                         cts);
 

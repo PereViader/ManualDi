@@ -26,7 +26,6 @@ namespace ManualDi.Async
             return diContainer.WouldResolveContainer(type);
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool WouldResolveAsync(this IDiContainer diContainer, Type type)
         {
             return diContainer.WouldResolveContainer(typeof(Task<>).MakeGenericType(type));

@@ -452,9 +452,11 @@ namespace TestUnityNamespace
             Assert.That(regFile, Does.Contain("[global::UnityEngine.Scripting.Preserve]"));
             Assert.That(regFile, Does.Contain("[global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]"));
             Assert.That(regFile, Does.Contain("[global::System.Runtime.CompilerServices.ModuleInitializer]"));
+            Assert.That(regFile, Does.Not.Contain("AggressiveInlining"));
 
             Assert.That(injectorFile, Is.Not.Null);
             Assert.That(injectorFile, Does.Contain("[global::UnityEngine.Scripting.Preserve]"));
+            Assert.That(injectorFile, Does.Contain("AggressiveInlining"));
         }
 
         // --- 5-Level Interleaved Inheritance: A (injected) -> B (not) -> C (injected) -> D (not) -> E (injected) ---

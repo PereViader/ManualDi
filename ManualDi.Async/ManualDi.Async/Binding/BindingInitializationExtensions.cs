@@ -1,12 +1,10 @@
 ﻿using System;
-using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace ManualDi.Async
 {
     public static class BindingInitializationExtensions
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding Initialize<TBinding>(this TBinding binding, InitializeDelegate initializationDelegate)
             where TBinding : Binding
         {
@@ -25,7 +23,6 @@ namespace ManualDi.Async
             return binding;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding InitializeAsync<TBinding>(this TBinding binding, InitializeAsyncDelegate initializationAsyncDelegate)
             where TBinding : Binding
         {

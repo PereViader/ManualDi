@@ -216,6 +216,35 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData.GetHashCode(), Is.Not.EqualTo(withEmptyInject.GetHashCode()));
     }
 
+    [Test]
+    public void Test_Injectable_RegistrationEntry_Equality_And_Comparison()
+    {
+        var entry1 = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_A_Injector");
+        var entry2 = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_A_Injector");
+        var entryDiffClass = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.B", "ManualDi_TestNs_A_Injector");
+        var entryDiffInjector = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_B_Injector");
+
+        Assert.That(entry1, Is.EqualTo(entry2));
+        Assert.That(entry1 == entry2, Is.True);
+        Assert.That(entry1.GetHashCode(), Is.EqualTo(entry2.GetHashCode()));
+        Assert.That(entry1, Is.Not.EqualTo(entryDiffClass));
+        Assert.That(entry1, Is.Not.EqualTo(entryDiffInjector));
+
+        Assert.That(entry1.CompareTo(entry2), Is.EqualTo(0));
+        Assert.That(entry1.CompareTo(entryDiffClass), Is.LessThan(0));
+        Assert.That(entryDiffClass.CompareTo(entry1), Is.GreaterThan(0));
+        Assert.That(entry1.CompareTo(entryDiffInjector), Is.LessThan(0));
+        Assert.That(entryDiffInjector.CompareTo(entry1), Is.GreaterThan(0));
+
+        var arr1 = new EquatableArray<ManualDiInjectableSourceGenerator.RegistrationEntry>(new[] { entry1, entryDiffClass });
+        var arr2 = new EquatableArray<ManualDiInjectableSourceGenerator.RegistrationEntry>(new[] { entry2, entryDiffClass });
+        var arrReordered = new EquatableArray<ManualDiInjectableSourceGenerator.RegistrationEntry>(new[] { entryDiffClass, entry1 });
+
+        Assert.That(arr1, Is.EqualTo(arr2));
+        Assert.That(arr1.GetHashCode(), Is.EqualTo(arr2.GetHashCode()));
+        Assert.That(arr1, Is.Not.EqualTo(arrReordered));
+    }
+
     private ManualDiSourceGenerator.ClassData CreateDefaultClassData()
     {
         var constructorParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[]

@@ -682,8 +682,9 @@ namespace ManualDi.Async.Tests
                 b.Bind<string>().FromInstance("unkeyed");
             }).Build(CancellationToken.None);
 
-            Assert.Throws<InvalidOperationException>(() =>
+            var ex = Assert.Throws<InvalidOperationException>(() =>
                 container.InvokeDelegateUsingReflection(([Keyed(typeof(PrimaryKey))] string p) => { }));
+            Assert.That(ex!.Message, Does.Contain(typeof(Keyed<string, PrimaryKey>).FullName!));
 
             Assert.Throws<InvalidOperationException>(() =>
                 container.InvokeDelegateUsingReflection(([Keyed(typeof(PrimaryKey))] int p) => { }));

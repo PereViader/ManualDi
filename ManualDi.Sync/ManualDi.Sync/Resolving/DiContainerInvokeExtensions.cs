@@ -8,6 +8,7 @@ namespace ManualDi.Sync
 {
     public static class DiContainerInvokeExtensions
     {
+        private const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
         private static readonly Type? VoidTaskResultType = GetVoidTaskResultType();
 
         private static Type? GetVoidTaskResultType()
@@ -24,15 +25,7 @@ namespace ManualDi.Sync
         public static object? InvokeDelegateUsingReflection(this IDiContainer diContainer, Delegate @delegate)
         {
             var arguments = ResolveParameters(diContainer, @delegate);
-            try
-            {
-                return @delegate.DynamicInvoke(arguments);
-            }
-            catch (TargetInvocationException ex) when (ex.InnerException is not null)
-            {
-                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
-                throw;
-            }
+            return InvokeUnwrapped(() => @delegate.DynamicInvoke(arguments));
         }
 
         public static async Task<object?> InvokeDelegateUsingReflectionAsync(this IDiContainer diContainer, Delegate @delegate)
@@ -72,80 +65,53 @@ namespace ManualDi.Sync
 
         private static async Task<object?> AwaitGenericValueTaskAsync(object result, Type valueTaskType)
         {
-            var isCompletedSuccessfullyProperty = valueTaskType.GetProperty(
-                nameof(ValueTask<object>.IsCompletedSuccessfully),
-                BindingFlags.Public | BindingFlags.Instance);
-
-            if (isCompletedSuccessfullyProperty is not null &&
-                GetPropertyValue(isCompletedSuccessfullyProperty, result) is true)
+            if (GetPropertyValue(result, valueTaskType, nameof(ValueTask<object>.IsCompletedSuccessfully)) is true)
             {
-                if (valueTaskType.GetGenericArguments()[0] == VoidTaskResultType)
-                {
-                    return null;
-                }
-
-                var resultProperty = valueTaskType.GetProperty(
-                    nameof(ValueTask<object>.Result),
-                    BindingFlags.Public | BindingFlags.Instance);
-                return resultProperty is not null ? GetPropertyValue(resultProperty, result) : null;
+                return GetPropertyValue(result, valueTaskType, nameof(ValueTask<object>.Result));
             }
 
             var asTaskMethod = valueTaskType.GetMethod(
                 nameof(ValueTask<object>.AsTask),
-                BindingFlags.Public | BindingFlags.Instance);
-
+                PublicInstance,
+                null,
+                Type.EmptyTypes,
+                null);
             if (asTaskMethod is null)
             {
                 return null;
             }
 
-            var task = (Task)InvokeMethod(asTaskMethod, result)!;
+            var task = (Task)InvokeUnwrapped(() => asTaskMethod.Invoke(result, null))!;
             await task;
             return GetTaskResult(task);
         }
 
         private static object? GetTaskResult(Task task)
         {
-            var taskType = task.GetType();
-            while (taskType is not null && taskType != typeof(Task))
+            for (var taskType = task.GetType(); taskType is not null && taskType != typeof(Task); taskType = taskType.BaseType)
             {
                 if (taskType.IsGenericType && taskType.GetGenericTypeDefinition() == typeof(Task<>))
                 {
-                    if (taskType.GetGenericArguments()[0] == VoidTaskResultType)
-                    {
-                        return null;
-                    }
-
-                    var resultProperty = taskType.GetProperty(
-                        nameof(Task<object>.Result),
-                        BindingFlags.Public | BindingFlags.Instance);
-                    return resultProperty is not null ? GetPropertyValue(resultProperty, task) : null;
+                    return taskType.GetGenericArguments()[0] == VoidTaskResultType
+                        ? null
+                        : GetPropertyValue(task, taskType, nameof(Task<object>.Result));
                 }
-
-                taskType = taskType.BaseType;
             }
 
             return null;
         }
 
-        private static object? GetPropertyValue(PropertyInfo property, object instance)
+        private static object? GetPropertyValue(object instance, Type type, string propertyName)
         {
-            try
-            {
-                return property.GetValue(instance);
-            }
-            catch (TargetInvocationException ex) when (ex.InnerException is not null)
-            {
-                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
-                throw;
-            }
+            var property = type.GetProperty(propertyName, PublicInstance);
+            return property is not null ? InvokeUnwrapped(() => property.GetValue(instance)) : null;
         }
 
-        private static object? InvokeMethod(MethodInfo method, object instance)
+        private static object? InvokeUnwrapped(Func<object?> action)
         {
             try
             {
-                return method.Invoke(instance, null);
+                return action();
             }
             catch (TargetInvocationException ex) when (ex.InnerException is not null)
             {
@@ -157,14 +123,9 @@ namespace ManualDi.Sync
         private static object?[] ResolveParameters(IDiContainer diContainer, Delegate @delegate)
         {
             var parameters = @delegate.Method.GetParameters();
-            if (parameters.Length == 0)
-            {
-                return Array.Empty<object?>();
-            }
-
-            int startIndex = (@delegate.Method.IsStatic && @delegate.Target is not null) ? 1 : 0;
+            int startIndex = @delegate.Method.IsStatic && @delegate.Target is not null ? 1 : 0;
             int argCount = parameters.Length - startIndex;
-            if (argCount == 0)
+            if (argCount <= 0)
             {
                 return Array.Empty<object?>();
             }
@@ -197,7 +158,7 @@ namespace ManualDi.Sync
                         continue;
                     }
 
-                    ThrowHelper.ThrowCouldNotResolveParameter(parameter, diContainer);
+                    ThrowHelper.ThrowCouldNotResolveParameter(parameter, type, diContainer);
                 }
 
                 var lookupType = GetLookupType(parameter, type);
@@ -221,7 +182,7 @@ namespace ManualDi.Sync
                     continue;
                 }
 
-                ThrowHelper.ThrowCouldNotResolveParameter(parameter, diContainer);
+                ThrowHelper.ThrowCouldNotResolveParameter(parameter, lookupType, diContainer);
             }
 
             return resolvedParameters;
@@ -229,18 +190,10 @@ namespace ManualDi.Sync
 
         private static Type GetLookupType(ParameterInfo parameter, Type resolutionType)
         {
-            if (!parameter.IsDefined(typeof(KeyedAttribute), false))
-            {
-                return resolutionType;
-            }
-
             var keyedAttribute = parameter.GetCustomAttribute<KeyedAttribute>(false);
-            if (keyedAttribute is not null)
-            {
-                return typeof(Keyed<,>).MakeGenericType(resolutionType, keyedAttribute.KeyType);
-            }
-
-            return resolutionType;
+            return keyedAttribute is not null
+                ? typeof(Keyed<,>).MakeGenericType(resolutionType, keyedAttribute.KeyType)
+                : resolutionType;
         }
 
         private static object? GetDefaultValue(ParameterInfo parameter, Type? underlyingType)

@@ -31,10 +31,10 @@ namespace ManualDi.Sync
 
         [DoesNotReturn]
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void ThrowCouldNotResolveParameter(ParameterInfo parameter, IDiContainer? diContainer)
+        public static void ThrowCouldNotResolveParameter(ParameterInfo parameter, Type lookupType, IDiContainer? diContainer)
         {
             var injectedIntoType = diContainer?.InjectedBinding?.ConcreteType;
-            throw new InvalidOperationException($"Could not resolve element of type {parameter.ParameterType.FullName} for parameter {parameter.Name} injected into {injectedIntoType?.FullName ?? "null"}");
+            throw new InvalidOperationException($"Could not resolve element of type {lookupType.FullName} for parameter {parameter.Name} injected into {injectedIntoType?.FullName ?? "null"}");
         }
 
         [DoesNotReturn]

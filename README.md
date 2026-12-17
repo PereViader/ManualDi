@@ -13,12 +13,12 @@ Welcome to ManualDi – a fast and extensible C# dependency injection library
 BenchmarkDotNet [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync/ManualDi.Sync.Benchmark/Benchmark.cs) and [Async](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Async/ManualDi.Async.Benchmark/Benchmark.cs) benchmarks between Microsoft and ManualDi
 
 ```
-| Method         | Mean [ns]     | Error [ns]  | StdDev [ns] | Gen0   | Gen1   | Allocated [KB] |
-|------------    |--------------:|------------:|------------:|-------:|-------:|---------------:|
-| NoContainer    |      2.001 ns |   0.0737 ns |   0.1211 ns | 0.0005 | 0.0000 |        0.02 KB |
-| ManualDi.Sync  |  2,750.093 ns |  29.3003 ns |  22.8757 ns | 0.2441 | 0.0076 |       12.13 KB |
-| ManualDi.Async |  4,590.951 ns |  84.7925 ns |  66.2004 ns | 0.2747 | 0.0076 |       13.77 KB |
-| MicrosoftDi    | 33,266.088 ns | 643.1793 ns | 982.2028 ns | 2.4414 | 0.6714 |      121.87 KB |
+| Method         | Mean [ns]   | Error [ns] | StdDev [ns] | Gen0   | Gen1   | Allocated [KB] |
+|----------------|------------:|-----------:|------------:|-------:|-------:|---------------:|
+| NoContainer    |    196.1 ns |    3.88 ns |     7.47 ns | 0.0477 | 0.0000 |        2.34 KB |
+| ManualDi.Sync  |  3,110.5 ns |   61.69 ns |   121.77 ns | 0.4272 | 0.0267 |       20.93 KB |
+| ManualDi.Async |  4,531.2 ns |   90.49 ns |   123.86 ns | 0.4578 | 0.0305 |       22.55 KB |
+| MicrosoftDi    | 34,799.1 ns |  681.92 ns | 1,246.94 ns | 2.4414 | 0.6714 |      121.87 KB |
 ```
 
 Unity3d [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync.Unity3d/Assets/ManualDi.Sync.Unity3d/Tests/Benchmark.cs) and [Async](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Async.Unity3d/Assets/ManualDi.Async.Unity3d/Tests/Benchmark.cs) benchmarks between [Zenject](https://github.com/modesttree/Zenject), [VContainer](https://github.com/hadashiA/VContainer), [Reflex](https://github.com/gustavopsantos/Reflex) and ManualDi

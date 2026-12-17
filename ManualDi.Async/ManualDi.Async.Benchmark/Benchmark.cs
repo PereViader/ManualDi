@@ -15,7 +15,7 @@ public class Benchmark
     [Benchmark]
     public async Task<Service100> ManualDi()
     {
-        var manualDiContainer = await new DiContainerBindings(bindingsCapacity: 100)
+        var manualDiContainer = await new DiContainerBindings()
             .InstallServices()
             .Build(CancellationToken.None);
 

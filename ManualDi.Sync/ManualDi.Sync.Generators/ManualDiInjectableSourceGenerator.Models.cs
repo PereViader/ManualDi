@@ -5,7 +5,9 @@ namespace ManualDi.Sync.Generators
         internal record AssemblyFlags(
             bool HasModuleInitializer,
             bool HasUnityPreserve,
-            bool HasUnityRuntimeInitialize
+            bool HasUnityRuntimeInitialize,
+            bool HasGeneratedCode,
+            bool HasEditorBrowsable
         );
 
         internal record ClassData(
@@ -16,12 +18,14 @@ namespace ManualDi.Sync.Generators
             string Accessibility,
             string? TypeParameters,
             string? TypeParameterConstraints,
-            string ObsoleteText,
+            bool IsObsolete,
             EquatableArray<Resolution> InjectMethodParameters,
             BaseTypeCall? BaseTypeCall,
             bool IsAbstract,
             bool IsOpenGeneric,
-            bool HasUnityPreserve
+            bool HasUnityPreserve,
+            bool HasGeneratedCode,
+            bool HasEditorBrowsable
         );
 
         internal record BaseTypeCall(string BaseInjectorClassName, string TypeArguments);

@@ -21,23 +21,24 @@ namespace ManualDi.Async.Generators
             {
             """);
 
+            GeneratorHelpers.AppendGeneratedCodeAttributes(stringBuilder, "    ", data.HasGeneratedCode, data.HasEditorBrowsable);
+
             if (data.HasUnityPreserve)
             {
                 stringBuilder.AppendLine("    [global::UnityEngine.Scripting.Preserve]");
             }
 
             stringBuilder.AppendLine($$"""
-                public static class {{data.InjectorClassName}}
+                {{data.Accessibility}} static class {{data.InjectorClassName}}
                 {
             """);
 
             var closedTypeParameters = data.TypeParameters is not null ? "<" + data.TypeParameters + ">" : "";
 
-            stringBuilder.Append($$"""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-                    {{data.ObsoleteText}}{{data.Accessibility}} static void Inject{{closedTypeParameters}}({{data.ClassName}} target, global::ManualDi.Async.IDiContainer container){{data.TypeParameterConstraints}}
+            GeneratorHelpers.AppendMethodAttributes(stringBuilder, "        ", data.HasEditorBrowsable, data.IsObsolete);
+            stringBuilder.AppendLine($$"""
+                    {{data.Accessibility}} static void Inject{{closedTypeParameters}}({{data.ClassName}} target, global::ManualDi.Async.IDiContainer container){{data.TypeParameterConstraints}}
                     {
-
             """);
 
             if (data.BaseTypeCall is not null)
@@ -92,6 +93,9 @@ namespace ManualDi.Async.Generators
                 namespace System.Runtime.CompilerServices
                 {
                     [global::System.AttributeUsage(global::System.AttributeTargets.Method, Inherited = false)]
+                """);
+                GeneratorHelpers.AppendGeneratedCodeAttributes(stringBuilder, "    ", flags.HasGeneratedCode, flags.HasEditorBrowsable);
+                stringBuilder.AppendLine("""
                     internal sealed class ModuleInitializerAttribute : global::System.Attribute
                     {
                     }
@@ -102,6 +106,8 @@ namespace ManualDi.Async.Generators
 
             stringBuilder.AppendLine("namespace ManualDi.Async");
             stringBuilder.AppendLine("{");
+
+            GeneratorHelpers.AppendGeneratedCodeAttributes(stringBuilder, "    ", flags.HasGeneratedCode, flags.HasEditorBrowsable);
 
             if (flags.HasUnityPreserve)
             {
@@ -124,8 +130,8 @@ namespace ManualDi.Async.Generators
                 stringBuilder.AppendLine("        [global::UnityEngine.Scripting.Preserve]");
             }
 
+            GeneratorHelpers.AppendMethodAttributes(stringBuilder, "        ", flags.HasEditorBrowsable, isObsolete: false);
             stringBuilder.AppendLine("""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     public static void Register()
                     {
             """);

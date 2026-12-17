@@ -470,5 +470,89 @@ namespace ManualDi.Async.Generators
               && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
               && types.IsTask(method.ReturnType);
         }
+
+        public const string ToolName = "ManualDi.Async.Generators";
+
+        public static readonly string ToolVersion =
+            typeof(GeneratorHelpers).Assembly.GetName().Version?.ToString() ?? "1.0.0.0";
+
+        public static readonly string GeneratedCodeAttribute =
+            $"[global::System.CodeDom.Compiler.GeneratedCode(\"{ToolName}\", \"{ToolVersion}\")]";
+
+        public const string EditorBrowsableNeverAttribute =
+            "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]";
+
+        /// <summary>
+        /// Returns whether the metadata type named <paramref name="fullyQualifiedMetadataName"/> exists and is accessible from <paramref name="compilation"/>.
+        /// </summary>
+        public static bool HasAccessibleType(Compilation compilation, string fullyQualifiedMetadataName)
+        {
+            var symbol = compilation.GetTypeByMetadataName(fullyQualifiedMetadataName);
+            return symbol is not null && compilation.IsSymbolAccessibleWithin(symbol, compilation.Assembly);
+        }
+
+        /// <summary>
+        /// Returns whether <see cref="System.CodeDom.Compiler.GeneratedCodeAttribute"/> is defined and accessible in <paramref name="compilation"/>.
+        /// </summary>
+        public static bool HasGeneratedCodeAttribute(Compilation compilation)
+        {
+            return HasAccessibleType(compilation, "System.CodeDom.Compiler.GeneratedCodeAttribute");
+        }
+
+        /// <summary>
+        /// Returns whether <see cref="System.ComponentModel.EditorBrowsableAttribute"/> and <see cref="System.ComponentModel.EditorBrowsableState"/> are defined and accessible in <paramref name="compilation"/>.
+        /// </summary>
+        public static bool HasEditorBrowsableAttribute(Compilation compilation)
+        {
+            return HasAccessibleType(compilation, "System.ComponentModel.EditorBrowsableAttribute") &&
+                   HasAccessibleType(compilation, "System.ComponentModel.EditorBrowsableState");
+        }
+
+        /// <summary>
+        /// Appends <c>[GeneratedCode]</c> and <c>[EditorBrowsable(EditorBrowsableState.Never)]</c> attributes when available in the target compilation.
+        /// </summary>
+        public static void AppendGeneratedCodeAttributes(
+            StringBuilder sb,
+            string indent,
+            bool hasGeneratedCode,
+            bool hasEditorBrowsable)
+        {
+            if (hasGeneratedCode)
+            {
+                sb.Append(indent);
+                sb.AppendLine(GeneratedCodeAttribute);
+            }
+
+            if (hasEditorBrowsable)
+            {
+                sb.Append(indent);
+                sb.AppendLine(EditorBrowsableNeverAttribute);
+            }
+        }
+
+        /// <summary>
+        /// Appends standard method attributes (<c>[MethodImpl]</c>, optional <c>[EditorBrowsable(Never)]</c>, and optional <c>[Obsolete]</c>) using <paramref name="indent"/>.
+        /// </summary>
+        public static void AppendMethodAttributes(
+            StringBuilder sb,
+            string indent,
+            bool hasEditorBrowsable,
+            bool isObsolete)
+        {
+            sb.Append(indent);
+            sb.AppendLine("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+
+            if (hasEditorBrowsable)
+            {
+                sb.Append(indent);
+                sb.AppendLine(EditorBrowsableNeverAttribute);
+            }
+
+            if (isObsolete)
+            {
+                sb.Append(indent);
+                sb.AppendLine("[global::System.Obsolete]");
+            }
+        }
     }
 }

@@ -29,7 +29,9 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ObsoleteText = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsObsolete = !baseClassData.IsObsolete }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeMethod = !baseClassData.HasInitializeMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsDisposable = !baseClassData.IsDisposable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsSealed = !baseClassData.IsSealed }));
@@ -236,7 +238,9 @@ public class TestGeneratorModelEquality
             Accessibility: "public",
             TypeParameters: "T",
             TypeParameterConstraints: "where T : class",
-            ObsoleteText: "",
+            IsObsolete: false,
+            HasGeneratedCode: true,
+            HasEditorBrowsable: true,
             ConstructorParameters: constructorParams,
             RequiredMembers: default,
             InjectMethodParameters: injectParams,

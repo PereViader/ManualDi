@@ -579,4 +579,51 @@ public class TestGeneratorIncrementalCaching
         Assert.That(reasons, Is.Not.Empty);
         Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
     }
+
+    [Test]
+    public void Generators_ClassVisibilityAndObsoleteToggled_Regenerates()
+    {
+        const string publicClean = """
+            #pragma warning disable CS0612
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                [ManualDiInjectable]
+                public class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        const string internalObsolete = """
+            #pragma warning disable CS0612
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [global::System.Obsolete]
+                [ManualDi]
+                [ManualDiInjectable]
+                internal class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        var (diGen1, diGen2, diRun) = RunIncremental(new ManualDiSourceGenerator(), publicClean, internalObsolete);
+        Assert.That(diGen1, Does.Contain("public static class ManualDi_TestNs_Service_Extensions"));
+        Assert.That(diGen1, Does.Not.Contain("[global::System.Obsolete]"));
+        Assert.That(diGen2, Does.Contain("internal static class ManualDi_TestNs_Service_Extensions"));
+        Assert.That(diGen2, Does.Contain("[global::System.Obsolete]"));
+        Assert.That(GetOutputReasons(diRun), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+
+        var (injGen1, injGen2, injRun) = RunIncremental(new ManualDiInjectableSourceGenerator(), publicClean, internalObsolete);
+        Assert.That(injGen1, Does.Contain("public static class ManualDi_TestNs_Service_Injector"));
+        Assert.That(injGen1, Does.Not.Contain("[global::System.Obsolete]"));
+        Assert.That(injGen2, Does.Contain("internal static class ManualDi_TestNs_Service_Injector"));
+        Assert.That(injGen2, Does.Contain("[global::System.Obsolete]"));
+        Assert.That(GetOutputReasons(injRun), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
 }

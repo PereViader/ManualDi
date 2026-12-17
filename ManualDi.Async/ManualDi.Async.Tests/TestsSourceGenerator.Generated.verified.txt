@@ -5,6 +5,8 @@
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_Public_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -20,8 +22,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Public
         {
             return binding;
@@ -36,7 +39,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Internal_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Internal_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal> binding)
@@ -51,8 +56,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Internal
         {
             return binding;
@@ -67,15 +73,18 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_InternalPrivateConstructor_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_InternalPrivateConstructor_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalPrivateConstructor> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalPrivateConstructor> binding)
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalPrivateConstructor
         {
             return binding;
@@ -90,6 +99,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_PublicAndPrivateConstructor_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -109,8 +120,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor
         {
             return binding;
@@ -125,7 +137,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Internal2_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Internal2_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal2> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal2> binding)
@@ -140,8 +154,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Internal2
         {
             return binding;
@@ -156,7 +171,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Generic_T_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Generic_T_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Generic<T>> FromConstructor<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Generic<T>> binding)
@@ -171,8 +188,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl<global::SomeNamespace.Subnamespace.Generic<T>, T>(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl, T>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Generic<T>
         {
             return binding;
@@ -187,7 +205,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_SealedGeneric_T_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_SealedGeneric_T_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> FromConstructor<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> binding)
@@ -212,7 +232,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Base_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Base_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Base> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Base> binding)
@@ -227,8 +249,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Base
         {
             return binding;
@@ -243,7 +266,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> FromConstructor<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> binding)
@@ -269,7 +294,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Y_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Y_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>> FromConstructor<T, Y>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>> binding)
@@ -295,6 +322,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_InternalInitialize_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -310,8 +339,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInitialize
         {
             return binding
@@ -327,6 +357,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_TaskInitialize_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -342,8 +374,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.TaskInitialize
         {
             return binding;
@@ -358,6 +391,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_Abstract_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -365,8 +400,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Abstract
         {
             return binding;
@@ -381,6 +417,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_SomeDisposable_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -395,8 +433,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.SomeDisposable
         {
             return binding;
@@ -411,6 +450,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_SomeAsyncDisposable_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -425,8 +466,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.SomeAsyncDisposable
         {
             return binding;
@@ -441,6 +483,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_PublicInitialize_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -456,8 +500,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicInitialize
         {
             return binding
@@ -478,7 +523,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_StaticInitialize_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_StaticInitialize_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> binding)
@@ -493,8 +540,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.StaticInitialize
         {
             return binding;
@@ -509,7 +557,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_InternalInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_InternalInject_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInject> binding)
@@ -524,8 +574,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInject
         {
             return binding
@@ -545,7 +596,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_PublicInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_PublicInject_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInject> binding)
@@ -560,8 +613,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicInject
         {
             return binding
@@ -581,7 +635,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_StaticInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_StaticInject_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInject> binding)
@@ -596,8 +652,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.StaticInject
         {
             return binding;
@@ -612,7 +669,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_ConstructorWithGenericArgument_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_ConstructorWithGenericArgument_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> binding)
@@ -631,8 +690,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument
         {
             return binding;
@@ -647,6 +707,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_InjectReferencePropertyClass_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -666,8 +728,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InjectReferencePropertyClass
         {
             return binding;
@@ -682,11 +745,13 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Obsolete_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Obsolete_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
-internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
+        internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
         {
             return binding
                 .FromMethod(static c => new global::SomeNamespace.Subnamespace.Obsolete())
@@ -695,14 +760,15 @@ internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespac
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
-internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
+        internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         [global::System.Obsolete]
-internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Obsolete
+        internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Obsolete
         {
             return binding
                 .Initialize(static o => ((global::SomeNamespace.Subnamespace.Obsolete)o).Initialize())
@@ -722,6 +788,8 @@ internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaul
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_NullableDependency_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -743,8 +811,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.NullableDependency
         {
             return binding
@@ -771,6 +840,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_ArrayOfNullablesDependency_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -792,8 +863,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency
         {
             return binding
@@ -820,7 +892,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Static_PublicNested_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Static_PublicNested_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> binding)
@@ -835,8 +909,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Static.PublicNested
         {
             return binding;
@@ -851,7 +926,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Static_InternalNested_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Static_InternalNested_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> binding)
@@ -866,8 +943,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Static.InternalNested
         {
             return binding;
@@ -882,7 +960,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_ListInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_ListInject_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ListInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ListInject> binding)
@@ -931,8 +1011,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ListInject
         {
             return binding
@@ -957,7 +1038,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_InjectKeyedAttribute_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_InjectKeyedAttribute_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectKeyedAttribute> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectKeyedAttribute> binding)
@@ -972,8 +1055,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InjectKeyedAttribute
         {
             return binding
@@ -1000,6 +1084,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_SealedClass_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1030,7 +1116,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_MultipleOfEach_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_MultipleOfEach_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::MultipleOfEach> FromConstructor(this global::ManualDi.Async.Binding<global::MultipleOfEach> binding)
@@ -1051,8 +1139,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MultipleOfEach
         {
             return binding
@@ -1077,7 +1166,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_InjectContainer_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_InjectContainer_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::InjectContainer> FromConstructor(this global::ManualDi.Async.Binding<global::InjectContainer> binding)
@@ -1098,8 +1189,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InjectContainer
         {
             return binding;
@@ -1114,7 +1206,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_Partial_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_Partial_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::Partial> FromConstructor(this global::ManualDi.Async.Binding<global::Partial> binding)
@@ -1133,8 +1227,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Partial
         {
             return binding
@@ -1150,7 +1245,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_PartialAttributeOnSecond_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_PartialAttributeOnSecond_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::PartialAttributeOnSecond> FromConstructor(this global::ManualDi.Async.Binding<global::PartialAttributeOnSecond> binding)
@@ -1169,8 +1266,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::PartialAttributeOnSecond
         {
             return binding
@@ -1186,7 +1284,9 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
-    public static class ManualDi_InitializeAsyncCheck_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_InitializeAsyncCheck_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::InitializeAsyncCheck> FromConstructor(this global::ManualDi.Async.Binding<global::InitializeAsyncCheck> binding)
@@ -1201,8 +1301,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InitializeAsyncCheck
         {
             return binding
@@ -1218,6 +1319,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_UnityEngine_Object_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1233,8 +1336,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.Object
         {
             return binding;
@@ -1249,6 +1353,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_UnityEngine_MonoBeheviour_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1264,8 +1370,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.MonoBeheviour
         {
             global::ManualDi.Async.ManualDi_UnityEngine_Object_Extensions.DefaultImpl<TDefaultImpl>(binding);
@@ -1281,6 +1388,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_UnityEngine_SomeMonoBehaviour_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1296,8 +1405,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.SomeMonoBehaviour
         {
             global::ManualDi.Async.ManualDi_UnityEngine_MonoBeheviour_Extensions.DefaultImpl<TDefaultImpl>(binding);
@@ -1326,6 +1436,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_MapNavMesh_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1341,8 +1453,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMesh
         {
             return binding;
@@ -1357,6 +1470,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_MapNavMesh_BakeData_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1372,8 +1487,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMesh.BakeData
         {
             return binding;
@@ -1388,11 +1504,13 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_MapNavMeshBakeData_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
-public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> FromConstructor(this global::ManualDi.Async.Binding<global::MapNavMeshBakeData> binding)
+        public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> FromConstructor(this global::ManualDi.Async.Binding<global::MapNavMeshBakeData> binding)
         {
             return binding
                 .FromMethod(static c => new global::MapNavMeshBakeData())
@@ -1401,14 +1519,15 @@ public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> FromCon
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
-public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> Default(this global::ManualDi.Async.Binding<global::MapNavMeshBakeData> binding)
+        public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> Default(this global::ManualDi.Async.Binding<global::MapNavMeshBakeData> binding)
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         [global::System.Obsolete]
-public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMeshBakeData
+        public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMeshBakeData
         {
             global::ManualDi.Async.ManualDi_MapNavMesh_BakeData_Extensions.DefaultImpl<TDefaultImpl>(binding);
             return binding;
@@ -1423,6 +1542,8 @@ public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultI
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_TestOutParam_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1442,8 +1563,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::TestOutParam
         {
             return binding
@@ -1467,6 +1589,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_DependsOnSystemClass_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1482,8 +1606,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::DependsOnSystemClass
         {
             return binding;
@@ -1498,6 +1623,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_Base_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1505,8 +1632,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Base
         {
             return binding;
@@ -1521,6 +1649,8 @@ namespace ManualDi.Async
 
 namespace ManualDi.Async
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Async.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_Child_Extensions
     {
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1536,8 +1666,9 @@ namespace ManualDi.Async
         {
             return DefaultImpl(binding);
         }
-        
+
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Child
         {
             global::ManualDi.Async.ManualDi_Base_Extensions.DefaultImpl<TDefaultImpl>(binding);

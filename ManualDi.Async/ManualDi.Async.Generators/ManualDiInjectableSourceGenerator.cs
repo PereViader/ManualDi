@@ -27,7 +27,9 @@ namespace ManualDi.Async.Generators
                 return new AssemblyFlags(
                     HasModuleInitializer: hasModuleInitializer,
                     HasUnityPreserve: compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null,
-                    HasUnityRuntimeInitialize: compilation.GetTypeByMetadataName("UnityEngine.RuntimeInitializeOnLoadMethodAttribute") is not null
+                    HasUnityRuntimeInitialize: compilation.GetTypeByMetadataName("UnityEngine.RuntimeInitializeOnLoadMethodAttribute") is not null,
+                    HasGeneratedCode: GeneratorHelpers.HasGeneratedCodeAttribute(compilation),
+                    HasEditorBrowsable: GeneratorHelpers.HasEditorBrowsableAttribute(compilation)
                 );
             });
 
@@ -63,11 +65,12 @@ namespace ManualDi.Async.Generators
                 ? string.Join(", ", allTypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
-            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
+            var isObsolete = wellKnownTypes.IsSymbolObsolete(symbol);
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var baseTypeCall = GetBaseInjectableCall(symbol, wellKnownTypes);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
-            var hasUnityPreserve = context.SemanticModel.Compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null;
+            var compilation = context.SemanticModel.Compilation;
+            var hasUnityPreserve = compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null;
 
             return new ClassData(
                 FileName: fileName,
@@ -77,12 +80,14 @@ namespace ManualDi.Async.Generators
                 Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,
-                ObsoleteText: obsoleteText,
+                IsObsolete: isObsolete,
                 InjectMethodParameters: injectParameters,
                 BaseTypeCall: baseTypeCall,
                 IsAbstract: symbol.IsAbstract,
                 IsOpenGeneric: allTypeParameters.Length > 0,
-                HasUnityPreserve: hasUnityPreserve
+                HasUnityPreserve: hasUnityPreserve,
+                HasGeneratedCode: GeneratorHelpers.HasGeneratedCodeAttribute(compilation),
+                HasEditorBrowsable: GeneratorHelpers.HasEditorBrowsableAttribute(compilation)
             );
         }
 

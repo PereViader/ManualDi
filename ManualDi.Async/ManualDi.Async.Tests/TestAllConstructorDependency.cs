@@ -32,17 +32,6 @@ public class TestAllConstructorDependency
         }
     }
 
-    [ManualDi]
-    public class IntConsumer
-    {
-        public IReadOnlyList<int> Values { get; }
-
-        public IntConsumer(IReadOnlyList<int> values)
-        {
-            Values = values;
-        }
-    }
-
     private class NullableFooConsumer
     {
         public IFoo? Foo { get; }
@@ -199,23 +188,6 @@ public class TestAllConstructorDependency
         Assert.That(consumer.Foos[0], Is.InstanceOf<Foo1>());
         Assert.That(consumer.Foos[1], Is.InstanceOf<Foo2>());
         Assert.That(consumer.Foos[2], Is.InstanceOf<Foo3>());
-    }
-
-    [Test]
-    public async Task TestConsumerWiredBeforeMultipleValueTypeBindingsResolvesAllValues()
-    {
-        await using var container = await new DiContainerBindings().Install(b =>
-        {
-            // Consumer registered BEFORE the int bindings
-            b.Bind<IntConsumer>().Default().FromConstructor();
-            b.Bind<int>().FromMethod(_ => 1);
-            b.Bind<int>().FromMethod(_ => 2);
-            b.Bind<int>().FromMethod(_ => 3);
-        }).Build(CancellationToken.None);
-
-        var consumer = container.Resolve<IntConsumer>();
-
-        Assert.That(consumer.Values, Is.EqualTo(new[] { 1, 2, 3 }));
     }
 
     [Test]
@@ -417,5 +389,33 @@ public class TestAllConstructorDependency
 
         Assert.That(consumer.Foos, Is.Empty);
         Assert.That(consumer.NullableFoos, Is.Null);
+    }
+
+    private sealed class NumberedFoo(int id) : IFoo
+    {
+        public int Id { get; } = id;
+    }
+
+    [Test]
+    public async Task TestConsumerWiredBeforeManyBindingsResolvesAllInOrder()
+    {
+        const int count = 500;
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<FooConsumer>().Default().FromConstructor();
+            for (int i = 0; i < count; i++)
+            {
+                var id = i;
+                b.Bind<IFoo, NumberedFoo>().FromMethod(_ => new NumberedFoo(id));
+            }
+        }).Build(CancellationToken.None);
+
+        var consumer = container.Resolve<FooConsumer>();
+
+        Assert.That(consumer.Foos, Has.Count.EqualTo(count));
+        for (int i = 0; i < count; i++)
+        {
+            Assert.That(((NumberedFoo)consumer.Foos[i]).Id, Is.EqualTo(i));
+        }
     }
 }

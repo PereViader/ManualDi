@@ -8,6 +8,7 @@ namespace ManualDi.Sync
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryResolve<T>(this IDiContainer diContainer, [NotNullWhen(true)] out T? resolution)
+            where T : class
         {
             var result = diContainer.ResolveContainer(typeof(T));
             if (result is null)

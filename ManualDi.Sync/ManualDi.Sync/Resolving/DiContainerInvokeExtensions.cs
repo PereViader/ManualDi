@@ -175,23 +175,32 @@ namespace ManualDi.Sync
             {
                 var parameter = parameters[i];
                 var type = parameter.ParameterType;
-                var underlyingType = Nullable.GetUnderlyingType(type);
-                var resolutionType = underlyingType ?? type;
                 var argIndex = i - startIndex;
 
-                if (resolutionType == typeof(IDiContainer))
+                if (type == typeof(IDiContainer))
                 {
                     resolvedParameters[argIndex] = diContainer;
                     continue;
                 }
 
-                if (resolutionType == typeof(CancellationToken))
+                if (type == typeof(CancellationToken))
                 {
                     resolvedParameters[argIndex] = diContainer.CancellationToken;
                     continue;
                 }
 
-                var lookupType = GetLookupType(parameter, resolutionType);
+                if (type.IsValueType)
+                {
+                    if (parameter.HasDefaultValue)
+                    {
+                        resolvedParameters[argIndex] = GetDefaultValue(parameter, Nullable.GetUnderlyingType(type));
+                        continue;
+                    }
+
+                    ThrowHelper.ThrowCouldNotResolveParameter(parameter, diContainer);
+                }
+
+                var lookupType = GetLookupType(parameter, type);
                 var resolution = diContainer.ResolveContainer(lookupType);
 
                 if (resolution is not null)
@@ -202,11 +211,11 @@ namespace ManualDi.Sync
 
                 if (parameter.HasDefaultValue)
                 {
-                    resolvedParameters[argIndex] = GetDefaultValue(parameter, underlyingType);
+                    resolvedParameters[argIndex] = GetDefaultValue(parameter, null);
                     continue;
                 }
 
-                if (IsNullable(parameter))
+                if (IsNullableReferenceType(parameter))
                 {
                     resolvedParameters[argIndex] = null;
                     continue;
@@ -252,23 +261,6 @@ namespace ManualDi.Sync
 
             return defaultValue;
         }
-
-        private static bool IsNullable(ParameterInfo parameter)
-        {
-            if (Nullable.GetUnderlyingType(parameter.ParameterType) is not null)
-            {
-                return true;
-            }
-
-            if (parameter.ParameterType.IsValueType)
-            {
-                return false;
-            }
-
-            // Reference type
-            return IsNullableReferenceType(parameter);
-        }
-
         private static bool IsNullableReferenceType(ParameterInfo parameter)
         {
             if (TryGetNullableFlags(parameter.GetCustomAttributes(false), out var flags) && flags is not null)

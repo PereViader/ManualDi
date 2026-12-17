@@ -10,16 +10,22 @@ namespace ManualDi.Sync.Unity3d.Tests
 {
     public class TestManualDiUnityEngineObjectInjector
     {
+        public class IntBox
+        {
+            public int Value { get; }
+            public IntBox(int value) => Value = value;
+        }
+
         [ManualDiInjectable]
         public class InjectableMonoBehaviourA : MonoBehaviour
         {
             public string? Text { get; private set; }
             public int Number { get; private set; }
 
-            public void Inject(string text, int number)
+            public void Inject(string text, IntBox number)
             {
                 Text = text;
-                Number = number;
+                Number = number.Value;
             }
         }
 
@@ -64,7 +70,7 @@ namespace ManualDi.Sync.Unity3d.Tests
             diContainer = new DiContainerBindings().Install(b =>
             {
                 b.Bind<string>().FromInstance("injected_string");
-                b.Bind<int>().FromInstance(99);
+                b.Bind<IntBox>().FromInstance(new IntBox(99));
             }).Build();
 
             rootGameObject = new GameObject("RootTestObject");

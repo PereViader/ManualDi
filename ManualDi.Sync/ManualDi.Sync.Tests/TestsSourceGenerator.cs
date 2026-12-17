@@ -318,8 +318,6 @@ public class TestsSourceGenerator
                         Dep? nullableDep,
                         List<Dep?> nullableDepList,
                         Dep?[] nullableDepArray,
-                        MyStruct? nullableStruct,
-                        List<MyStruct?> nullableStructList,
                         [global::ManualDi.Sync.Keyed(typeof(KeyType))] Dep keyedDep,
                         global::Binding binding,
                         global::IDiContainer container,
@@ -333,7 +331,7 @@ public class TestsSourceGenerator
                 }
 
                 [global::ManualDi.Sync.ManualDi]
-                public class GenericWithBindingParam<Binding> where Binding : IConstraint
+                public class GenericWithBindingParam<Binding> where Binding : class, IConstraint
                 {
                     public GenericWithBindingParam(Binding b) { }
                 }
@@ -438,7 +436,7 @@ public class TestsSourceGenerator
                 }
 
                 [global::ManualDi.Sync.ManualDiInjectable]
-                public class GenericInjectable<IDiContainer> where IDiContainer : IConstraint
+                public class GenericInjectable<IDiContainer> where IDiContainer : class, IConstraint
                 {
                     public void Inject(IDiContainer dep) { }
                 }
@@ -529,7 +527,7 @@ public class TestsSourceGenerator
                 [global::ManualDi.Sync.ManualDiInjectable]
                 public class GenericKeywordParam<@event, @class>
                     where @event : class, IConstraint
-                    where @class : struct
+                    where @class : class
                 {
                     public GenericKeywordParam(@event e, @class c) { }
                     public void Inject(@event e, @class c) { }
@@ -576,7 +574,7 @@ public class TestsSourceGenerator
             namespace TestNamespace
             {
                 [global::ManualDi.Sync.ManualDi]
-                public class GenericService<TDefaultImpl>
+                public class GenericService<TDefaultImpl> where TDefaultImpl : class
                 {
                     public GenericService(TDefaultImpl dep) { }
                     public void Inject(TDefaultImpl dep) { }
@@ -601,14 +599,14 @@ public class TestsSourceGenerator
                 [global::ManualDi.Sync.ManualDiInjectable]
                 public class BaseGeneric<T>
                 {
-                    public void Inject(T value) { }
+                    public void Inject(string value) { }
                 }
 
                 [global::ManualDi.Sync.ManualDi]
                 [global::ManualDi.Sync.ManualDiInjectable]
                 public class DerivedGeneric : BaseGeneric<MyStruct?>
                 {
-                    public void Inject(int x) { }
+                    public void Inject(object x) { }
                 }
             }
             """;

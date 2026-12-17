@@ -1,6 +1,6 @@
 ﻿namespace ManualDi.Sync.Unity3d.Examples.Example1
 {
-    internal class Example1EntryPoint : MonoBehaviourSubordinateEntryPoint<int, Example1Context>
+    internal class Example1EntryPoint : MonoBehaviourSubordinateEntryPoint<string, Example1Context>
     {
         public Example1Configuration configuration;
         public Example1Context context;
@@ -9,7 +9,7 @@
         {
             b.Bind<Example1Context>().Default().FromInstance(context);
             b.Bind<Example1Configuration>().FromInstance(configuration);
-            b.Bind<int>().FromInstance(Data);
+            b.Bind<string>().FromInstance(Data);
 
             b.QueueDispose(() => UnityEngine.Debug.Log("Dispose " + Data));
         }

@@ -11,12 +11,12 @@ public class TestDiContainerTryResolve
     {
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<int>().FromInstance(1);
+            b.Bind<string>().FromInstance("1");
         }).Build(CancellationToken.None);
 
-        var success = container.TryResolve<int>(out var resolution);
+        var success = container.TryResolve<string>(out var resolution);
         Assert.That(success, Is.True);
-        Assert.That(resolution, Is.EqualTo(1));
+        Assert.That(resolution, Is.EqualTo("1"));
     }
 
     [Test]
@@ -24,7 +24,7 @@ public class TestDiContainerTryResolve
     {
         await using var container = await new DiContainerBindings().Build(CancellationToken.None);
 
-        var success = container.TryResolve<int>(out _);
+        var success = container.TryResolve<string>(out _);
         Assert.That(success, Is.False);
     }
 }

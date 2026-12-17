@@ -7,6 +7,7 @@ namespace ManualDi.Async
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T Resolve<T>(this IDiContainer diContainer)
+            where T : class
         {
             var resolution = diContainer.ResolveContainer(typeof(T));
             if (resolution is null)

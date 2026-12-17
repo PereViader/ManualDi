@@ -5,10 +5,10 @@ namespace ManualDi.Sync.Unity3d.Examples.Example1
     [ManualDi]
     internal class Example1Context : MonoBehaviour
     {
-        private int number;
+        private string number;
         private Example1Configuration configuration;
 
-        public void Inject(int number, Example1Configuration configuration)
+        public void Inject(string number, Example1Configuration configuration)
         {
             this.number = number;
             this.configuration = configuration;

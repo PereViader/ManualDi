@@ -12,6 +12,7 @@ namespace ManualDi.Async.Unity3d
             Button button,
             Action<TConcrete, IDiContainer> onClick
             )
+            where TConcrete : class
         {
             binding.Inject((o, c) =>
             {
@@ -35,6 +36,7 @@ namespace ManualDi.Async.Unity3d
             Toggle toggle,
             Action<TConcrete, IDiContainer, bool> onValueChanged
         )
+            where TConcrete : class
         {
             binding.Inject((o, c) =>
             {
@@ -58,6 +60,7 @@ namespace ManualDi.Async.Unity3d
             Slider slider,
             Action<TConcrete, IDiContainer, float> onValueChanged
         )
+            where TConcrete : class
         {
             binding.Inject((o, c) =>
             {

@@ -41,32 +41,19 @@ namespace ManualDi.Async
         internal void AddBinding(Binding binding, Type type)
         {
             var apparentType = type.TypeHandle.Value;
-#if NETSTANDARD2_1 //TryAdd is not available on netstandard2.0
             if (bindingsByType.TryAdd(apparentType, new BindingNode(binding)))
             {
                 return;
             }
+
             var node = bindingsByType[apparentType];
-#elif NETSTANDARD2_0
-            if (!bindingsByType.TryGetValue(apparentType, out var node))
-            {
-                bindingsByType.Add(apparentType, new BindingNode(binding));
-                return;
-            }
-#endif
             if (node.Next is null)
             {
-                var nextChainNode = new BindingChainNode(binding);
-                bindingsByType[apparentType] = new BindingNode(node.Binding, nextChainNode);
+                bindingsByType[apparentType] = new BindingNode(node.Binding, new BindingChainHead(binding));
             }
             else
             {
-                var current = node.Next;
-                while (current.Next is not null)
-                {
-                    current = current.Next;
-                }
-                current.Next = new BindingChainNode(binding);
+                node.Next.Append(binding);
             }
         }
         
@@ -175,13 +162,16 @@ namespace ManualDi.Async
             return dependencyExtractor.ResolveDependencies;
         }
         
-        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool calculateDependencies)
+        internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
+            where TConcrete : class
         {
-            if (calculateDependencies)
+            parentDiContainerBindings = null;
+            if (withParent)
             {
                 binding.DependsOn(GatherDependencies());
             }
-            
+
+            binding.TryToDispose = false;
             DiContainer? subContainer = null!;
 
             return binding
@@ -190,22 +180,18 @@ namespace ManualDi.Async
                     var cts = cancellationTokenSource ?? new CancellationTokenSource();
                     subContainer = new DiContainer(
                         bindingsByType,
-                        c,
+                        withParent ? c : null,
                         disposables,
                         cts);
 
-                    if (ct.CanBeCanceled)
-                    {
-                        var registration = ct.Register(() => cts.Cancel());
-                        subContainer.QueueDispose(registration);
-                    }
-
+                    c.QueueAsyncDispose(subContainer);
+                    subContainer.RegisterCancellationToken(ct);
+                    subContainer.SetupBindings();
                     await subContainer.InitializeCreate();
 
-                    c.QueueAsyncDispose(subContainer);
                     return subContainer.Resolve<TConcrete>();
                 })
-                .InjectAsync(async (_, _, _) => await subContainer.InitializeInject())
+                .Inject((_, _) => subContainer.InitializeInject())
                 .InitializeAsync(async (_, ct) =>
                 {
                     await subContainer.InitializeInitialize();
@@ -258,16 +244,12 @@ namespace ManualDi.Async
                 disposables,
                 cts);
 
-            if (ct.CanBeCanceled)
-            {
-                var registration = ct.Register(() => cts.Cancel());
-                diContainer.QueueDispose(registration);
-            }
-
             try
             {
+                diContainer.RegisterCancellationToken(ct);
+                diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
-                await diContainer.InitializeInject();
+                diContainer.InitializeInject();
                 await diContainer.InitializeInitialize();
             
                 foreach (var injectDelegate in injectDelegates)
@@ -311,9 +293,11 @@ namespace ManualDi.Async
             }
             catch (Exception buildException)
             {
-                if (failureDebugReportEnabled)
+                if (failureDebugReportEnabled &&
+                    !buildException.Data.IsReadOnly &&
+                    !buildException.Data.Contains(DiContainer.FailureDebugReportKey))
                 {
-                    buildException.Data.Add(DiContainer.FailureDebugReportKey, diContainer.GetFailureDebugReport());
+                    buildException.Data[DiContainer.FailureDebugReportKey] = diContainer.GetFailureDebugReport();
                 }
                 
                 try

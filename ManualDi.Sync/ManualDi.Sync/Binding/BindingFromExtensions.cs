@@ -9,6 +9,7 @@ namespace ManualDi.Sync
         public static Binding<TConcrete> FromContainerResolve<TConcrete>(
             this Binding<TConcrete> binding
             )
+            where TConcrete : class
         {
             FromDelegate fromDelegate = static c => c.Resolve<TConcrete>();
             binding.FromDelegate = fromDelegate;
@@ -21,21 +22,11 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             InstallDelegate installDelegate
         )
+            where TConcrete : class
         {
-            FromDelegate fromDelegate = c =>
-            {
-                var bindings = new DiContainerBindings()
-                    .Install(installDelegate);
-                
-                IDiContainer subContainer = bindings.Build();
-                binding.Dispose((_, _) => subContainer.Dispose());
-                return subContainer.Resolve<TConcrete>();
-            };
-            
-            IDiContainer? subContainer = null;
-            binding.FromDelegate = fromDelegate;
-            binding.Dispose((_, _) => subContainer?.Dispose());
-            return binding;
+            return new DiContainerBindings()
+                .Install(installDelegate)
+                .BindAsSubContainer(binding, withParent: true);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -44,19 +35,11 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             InstallDelegate installDelegate
         )
+            where TConcrete : class
         {
-            IDiContainer? subContainer = null;
-            FromDelegate fromDelegate = c =>
-            {
-                var bindings = new DiContainerBindings()
-                    .Install(installDelegate);
-                
-                subContainer = bindings.Build();
-                return subContainer.Resolve<TConcrete>();
-            };
-            binding.FromDelegate = fromDelegate;
-            binding.Dispose((_, _) => subContainer?.Dispose());
-            return binding;
+            return new DiContainerBindings()
+                .Install(installDelegate)
+                .BindAsSubContainer(binding, withParent: false);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -64,6 +47,7 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             TConcrete instance
             )
+            where TConcrete : class
         {
             binding.FromDelegate = instance;
             return binding;
@@ -74,6 +58,7 @@ namespace ManualDi.Sync
             this Binding<TConcrete> binding,
             FromDelegate fromDelegate
             )
+            where TConcrete : class
         {
             binding.FromDelegate = fromDelegate;
             return binding;

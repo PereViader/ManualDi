@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace ManualDi.Async.Generators
 {
@@ -36,8 +35,25 @@ namespace ManualDi.Async.Generators
                 return true;
             }
 
-            return ReferenceEquals(_array, other._array) ||
-                   (_array is not null && other._array is not null && _array.SequenceEqual(other._array));
+            if (ReferenceEquals(_array, other._array))
+            {
+                return true;
+            }
+
+            if (_array is null || other._array is null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _array.Length; i++)
+            {
+                if (!EqualityComparer<T>.Default.Equals(_array[i], other._array[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public override bool Equals(object? obj)
@@ -60,8 +76,40 @@ namespace ManualDi.Async.Generators
             return hash;
         }
 
-        public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)(_array ?? Array.Empty<T>())).GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public Enumerator GetEnumerator() => new(_array);
+        IEnumerator<T> IEnumerable<T>.GetEnumerator() => ((IEnumerable<T>)(_array ?? Array.Empty<T>())).GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable)(_array ?? Array.Empty<T>())).GetEnumerator();
+
+        public struct Enumerator
+        {
+            private readonly T[]? _array;
+            private int _index;
+
+            internal Enumerator(T[]? array)
+            {
+                _array = array;
+                _index = -1;
+            }
+
+            public T Current => _array![_index];
+
+            public bool MoveNext()
+            {
+                if (_array is null)
+                {
+                    return false;
+                }
+
+                int next = _index + 1;
+                if (next < _array.Length)
+                {
+                    _index = next;
+                    return true;
+                }
+
+                return false;
+            }
+        }
 
         public static bool operator ==(EquatableArray<T> left, EquatableArray<T> right) => left.Equals(right);
         public static bool operator !=(EquatableArray<T> left, EquatableArray<T> right) => !left.Equals(right);

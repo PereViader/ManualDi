@@ -12,7 +12,6 @@ namespace ManualDi.Sync.Generators
             string FileName,
             string ClassName,
             string InjectorClassName,
-            string? Namespace,
             string Accessibility,
             string? TypeParameters,
             string? TypeParameterConstraints,

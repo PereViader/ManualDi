@@ -58,42 +58,9 @@ namespace ManualDi.Sync.Generators
             var baseTypeCall = GetBaseTypeCall(baseDiSymbol);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
-            var baseTypesAndInterfaces = new List<string>();
-            baseTypesAndInterfaces.Add(symbol.ToDisplayString());
-            foreach (var i in symbol.AllInterfaces)
-            {
-                baseTypesAndInterfaces.Add(i.ToDisplayString());
-            }
-            var tempBase = symbol.BaseType;
-            int tempBaseDepth = 0;
-            while (tempBase != null && tempBaseDepth++ < 100)
-            {
-                baseTypesAndInterfaces.Add(tempBase.ToDisplayString());
-                tempBase = tempBase.BaseType;
-            }
-
-            var baseDiTypesAndInterfaces = new List<string>();
-            bool hasBaseDi = baseDiSymbol != null;
-            if (baseDiSymbol != null)
-            {
-                baseDiTypesAndInterfaces.Add(baseDiSymbol.ToDisplayString());
-                foreach (var i in baseDiSymbol.AllInterfaces)
-                {
-                    baseDiTypesAndInterfaces.Add(i.ToDisplayString());
-                }
-                var tempBaseDi = baseDiSymbol.BaseType;
-                int tempBaseDiDepth = 0;
-                while (tempBaseDi != null && tempBaseDiDepth++ < 100)
-                {
-                    baseDiTypesAndInterfaces.Add(tempBaseDi.ToDisplayString());
-                    tempBaseDi = tempBaseDi.BaseType;
-                }
-            }
-
             return new ClassData(
                 FileName: fileName,
                 ClassName: className,
-                Namespace: symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
                 Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,
@@ -104,10 +71,7 @@ namespace ManualDi.Sync.Generators
                 HasInitializeMethod: hasInitializeMethod,
                 IsDisposable: isDisposable,
                 BaseTypeCall: baseTypeCall,
-                IsSealed: symbol.IsSealed,
-                BaseTypesAndInterfaces: baseTypesAndInterfaces,
-                BaseDiTypesAndInterfaces: baseDiTypesAndInterfaces,
-                HasBaseDi: hasBaseDi
+                IsSealed: symbol.IsSealed
             );
         }
 

@@ -73,7 +73,6 @@ namespace ManualDi.Sync.Generators
                 FileName: fileName,
                 ClassName: className,
                 InjectorClassName: injectorClassName,
-                Namespace: symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
                 Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,

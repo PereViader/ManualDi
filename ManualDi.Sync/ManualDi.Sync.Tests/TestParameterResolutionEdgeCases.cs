@@ -121,6 +121,7 @@ namespace ManualDi.Sync.Tests
             }
         }
 
+#pragma warning disable MDI004
         [ManualDi]
         public class GenericMethodsIgnoredService
         {
@@ -143,6 +144,7 @@ namespace ManualDi.Sync.Tests
                 NonGenericInitCalled = true;
             }
         }
+#pragma warning restore MDI004
 
         [ManualDiInjectable]
         public class InjectableEdgeCaseTarget
@@ -166,6 +168,7 @@ namespace ManualDi.Sync.Tests
             }
         }
 
+#pragma warning disable MDI004
         [ManualDiInjectable]
         public class InjectableGenericMethodIgnoredTarget
         {
@@ -320,6 +323,7 @@ namespace ManualDi.Sync.Tests
                 InternalVoidInjectedValue = value;
             }
         }
+#pragma warning restore MDI004
 
         // --- Runtime tests ---
 

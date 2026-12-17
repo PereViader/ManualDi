@@ -37,7 +37,7 @@ namespace ManualDi.Async.Generators
 
         private static ClassData? GetClassData(GeneratorAttributeSyntaxContext context, CancellationToken ct)
         {
-            if (context.TargetSymbol is not INamedTypeSymbol symbol)
+            if (context.TargetSymbol is not INamedTypeSymbol symbol || symbol.IsStatic)
             {
                 return null;
             }

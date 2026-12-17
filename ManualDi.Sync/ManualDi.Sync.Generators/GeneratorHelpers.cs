@@ -319,9 +319,231 @@ namespace ManualDi.Sync.Generators
             };
         }
 
+        public static string FormatAccessibilityForDiagnostic(Accessibility accessibility)
+        {
+            return accessibility switch
+            {
+                Accessibility.Private => "private",
+                Accessibility.ProtectedAndInternal => "private protected",
+                Accessibility.Protected => "protected",
+                Accessibility.Internal => "internal",
+                Accessibility.ProtectedOrInternal => "protected internal",
+                Accessibility.Public => "public",
+                _ => "inaccessible",
+            };
+        }
+
         public static bool IsInternallyAccessible(Accessibility accessibility)
         {
             return accessibility is Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal;
+        }
+
+        public static IMethodSymbol? GetBestConstructor(INamedTypeSymbol classSymbol)
+        {
+            IMethodSymbol? constructor = null;
+            foreach (var c in classSymbol.Constructors)
+            {
+                if (c.IsStatic || c.MethodKind != MethodKind.Constructor)
+                {
+                    continue;
+                }
+
+                if (c.DeclaredAccessibility is Accessibility.Public)
+                {
+                    return c;
+                }
+
+                if (IsInternallyAccessible(c.DeclaredAccessibility) &&
+                    (constructor is null || c.DeclaredAccessibility > constructor.DeclaredAccessibility))
+                {
+                    constructor = c;
+                }
+            }
+
+            return constructor;
+        }
+
+        public static bool HasSetsRequiredMembersAttribute(IMethodSymbol method, Compilation compilation)
+        {
+            if (method.GetAttributes().Length == 0)
+            {
+                return false;
+            }
+
+            var attributeSymbol = compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute");
+            return HasAttribute(method, attributeSymbol);
+        }
+
+        public static bool TryGetRequiredMemberSymbols(
+            INamedTypeSymbol classSymbol,
+            Compilation compilation,
+            bool collectValidMembers,
+            out List<ISymbol>? validMembers,
+            out ISymbol? invalidMember)
+        {
+            HashSet<IPropertySymbol>? overriddenProperties = null;
+            HashSet<string>? derivedMemberNames = null;
+            List<List<ISymbol>>? membersByLevel = null;
+            INamedTypeSymbol? requiredMemberAttribute = null;
+            bool lookedUpRequiredMemberAttribute = false;
+
+            var current = classSymbol;
+            int depth = 0;
+            while (current is not null && current.SpecialType != SpecialType.System_Object && depth++ < 100)
+            {
+                if (current.DeclaringSyntaxReferences.IsEmpty)
+                {
+                    if (!lookedUpRequiredMemberAttribute)
+                    {
+                        requiredMemberAttribute = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.RequiredMemberAttribute");
+                        lookedUpRequiredMemberAttribute = true;
+                    }
+
+                    if (!HasAttribute(current, requiredMemberAttribute))
+                    {
+                        current = current.BaseType;
+                        continue;
+                    }
+                }
+
+                bool hasBaseType = current.BaseType is not null && current.BaseType.SpecialType != SpecialType.System_Object;
+                List<ISymbol>? levelMembers = null;
+                List<string>? currentLevelNames = null;
+
+                foreach (var member in current.GetMembers())
+                {
+                    if (member.IsStatic)
+                    {
+                        continue;
+                    }
+
+                    if (member is IPropertySymbol prop)
+                    {
+                        if (prop.OverriddenProperty is not null)
+                        {
+                            overriddenProperties ??= new HashSet<IPropertySymbol>(SymbolEqualityComparer.Default);
+                            overriddenProperties.Add(prop.OverriddenProperty);
+                        }
+
+                        if (prop.IsRequired && (overriddenProperties is null || !overriddenProperties.Contains(prop)))
+                        {
+                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(prop.Name)) ||
+                                prop.IsIndexer ||
+                                prop.SetMethod is null ||
+                                !compilation.IsSymbolAccessibleWithin(prop, compilation.Assembly) ||
+                                !compilation.IsSymbolAccessibleWithin(prop.SetMethod, compilation.Assembly) ||
+                                !IsResolvableMemberType(prop.Type))
+                            {
+                                validMembers = null;
+                                invalidMember = prop;
+                                return false;
+                            }
+
+                            if (collectValidMembers)
+                            {
+                                levelMembers ??= new List<ISymbol>();
+                                levelMembers.Add(prop);
+                            }
+                        }
+
+                        if (hasBaseType && !prop.IsImplicitlyDeclared && prop.DeclaredAccessibility != Accessibility.Private)
+                        {
+                            currentLevelNames ??= new List<string>();
+                            currentLevelNames.Add(prop.Name);
+                        }
+                    }
+                    else if (member is IFieldSymbol field)
+                    {
+                        if (field.IsRequired)
+                        {
+                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(field.Name)) ||
+                                field.IsReadOnly ||
+                                !compilation.IsSymbolAccessibleWithin(field, compilation.Assembly) ||
+                                !IsResolvableMemberType(field.Type))
+                            {
+                                validMembers = null;
+                                invalidMember = field;
+                                return false;
+                            }
+
+                            if (collectValidMembers)
+                            {
+                                levelMembers ??= new List<ISymbol>();
+                                levelMembers.Add(field);
+                            }
+                        }
+
+                        if (hasBaseType && !field.IsImplicitlyDeclared && field.DeclaredAccessibility != Accessibility.Private)
+                        {
+                            currentLevelNames ??= new List<string>();
+                            currentLevelNames.Add(field.Name);
+                        }
+                    }
+                    else if (hasBaseType &&
+                             !member.IsImplicitlyDeclared &&
+                             member.DeclaredAccessibility != Accessibility.Private &&
+                             member is IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
+                    {
+                        currentLevelNames ??= new List<string>();
+                        currentLevelNames.Add(member.Name);
+                    }
+                }
+
+                if (currentLevelNames is not null)
+                {
+                    derivedMemberNames ??= new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var name in currentLevelNames)
+                    {
+                        derivedMemberNames.Add(name);
+                    }
+                }
+
+                if (levelMembers is not null)
+                {
+                    membersByLevel ??= new List<List<ISymbol>>();
+                    membersByLevel.Add(levelMembers);
+                }
+
+                current = current.BaseType;
+            }
+
+            invalidMember = null;
+            if (membersByLevel is null)
+            {
+                validMembers = null;
+                return true;
+            }
+
+            validMembers = new List<ISymbol>();
+            for (int i = membersByLevel.Count - 1; i >= 0; i--)
+            {
+                validMembers.AddRange(membersByLevel[i]);
+            }
+
+            return true;
+        }
+
+        public static bool IsContainerOrCancellationToken(ITypeSymbol typeSymbol, WellKnownTypes types)
+        {
+            return (types.CancellationToken is not null && SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken)) ||
+                   (types.DiContainer is not null && SymbolEqualityComparer.Default.Equals(typeSymbol, types.DiContainer));
+        }
+
+        public static bool IsEnumerableType(ITypeSymbol typeSymbol, WellKnownTypes types)
+        {
+            return typeSymbol is IArrayTypeSymbol { Rank: 1 } ||
+                   types.TryGetEnumerableType(typeSymbol) is not null;
+        }
+
+        public static Location GetAttributeLocation(AttributeData attribute, ISymbol fallbackSymbol)
+        {
+            var syntaxLocation = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation();
+            if (syntaxLocation is not null)
+            {
+                return syntaxLocation;
+            }
+
+            return fallbackSymbol.Locations.Length > 0 ? fallbackSymbol.Locations[0] : Location.None;
         }
 
         public static IMethodSymbol? GetInjectMethod(INamedTypeSymbol classSymbol)

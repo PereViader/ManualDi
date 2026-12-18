@@ -1,8 +1,11 @@
 using Microsoft.CodeAnalysis;
 
-namespace ManualDi.Async.Generators
+namespace ManualDi.Generators
 {
-    internal readonly struct WellKnownTypes(Compilation compilation)
+    /// <summary>
+    /// Caches resolved Roslyn symbol references for well-known framework and ManualDi types within a compilation.
+    /// </summary>
+    internal readonly struct WellKnownTypes(Compilation compilation, GeneratorVariant variant)
     {
         public readonly INamedTypeSymbol? List = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1");
         public readonly INamedTypeSymbol? IList = compilation.GetTypeByMetadataName("System.Collections.Generic.IList`1");
@@ -10,16 +13,22 @@ namespace ManualDi.Async.Generators
         public readonly INamedTypeSymbol? IEnumerable = compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1");
         public readonly INamedTypeSymbol? IReadOnlyCollection = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyCollection`1");
         public readonly INamedTypeSymbol? ICollection = compilation.GetTypeByMetadataName("System.Collections.Generic.ICollection`1");
-        public readonly INamedTypeSymbol? ManualDiAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.ManualDiAttribute");
-        public readonly INamedTypeSymbol? ManualDiInjectableAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.ManualDiInjectableAttribute");
-        public readonly INamedTypeSymbol? KeyedAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.KeyedAttribute");
+        public readonly INamedTypeSymbol? ManualDiAttribute = compilation.GetTypeByMetadataName(variant.ManualDiAttributeMetadataName);
+        public readonly INamedTypeSymbol? ManualDiInjectableAttribute = compilation.GetTypeByMetadataName(variant.ManualDiInjectableAttributeMetadataName);
+        public readonly INamedTypeSymbol? KeyedAttribute = compilation.GetTypeByMetadataName(variant.KeyedAttributeMetadataName);
         public readonly INamedTypeSymbol? ObsoleteAttribute = compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
         public readonly INamedTypeSymbol? IDisposable = compilation.GetTypeByMetadataName("System.IDisposable");
-        public readonly INamedTypeSymbol? IAsyncDisposable = compilation.GetTypeByMetadataName("System.IAsyncDisposable");
-        public readonly INamedTypeSymbol? DiContainer = compilation.GetTypeByMetadataName("ManualDi.Async.IDiContainer");
+        public readonly INamedTypeSymbol? IAsyncDisposable = variant.SupportsAsyncDisposable
+            ? compilation.GetTypeByMetadataName("System.IAsyncDisposable")
+            : null;
+        public readonly INamedTypeSymbol? DiContainer = compilation.GetTypeByMetadataName(variant.DiContainerMetadataName);
         public readonly INamedTypeSymbol? CancellationToken = compilation.GetTypeByMetadataName("System.Threading.CancellationToken");
-        public readonly INamedTypeSymbol? Task = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-        public readonly INamedTypeSymbol? CyclicDependencyAttribute = compilation.GetTypeByMetadataName("ManualDi.Async.CyclicDependencyAttribute");
+        public readonly INamedTypeSymbol? Task = variant.SupportsInitializeAsync
+            ? compilation.GetTypeByMetadataName("System.Threading.Tasks.Task")
+            : null;
+        public readonly INamedTypeSymbol? CyclicDependencyAttribute = variant.CyclicDependencyAttributeMetadataName is not null
+            ? compilation.GetTypeByMetadataName(variant.CyclicDependencyAttributeMetadataName)
+            : null;
 
         public ITypeSymbol? TryGetEnumerableType(ITypeSymbol typeSymbol)
         {

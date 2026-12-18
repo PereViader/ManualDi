@@ -1,14 +1,45 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace ManualDi.Sync.Generators
+namespace ManualDi.Generators
 {
+    /// <summary>
+    /// Transient metadata extracted from an attributed target class for downstream generator pipelines.
+    /// </summary>
+    internal readonly struct TargetClassHeader(
+        INamedTypeSymbol symbol,
+        WellKnownTypes wellKnownTypes,
+        string className,
+        string fileName,
+        string? @namespace,
+        string accessibility,
+        string? typeParameters,
+        string? typeParameterConstraints,
+        string obsoleteText,
+        bool isOpenGeneric)
+    {
+        public readonly INamedTypeSymbol Symbol = symbol;
+        public readonly WellKnownTypes WellKnownTypes = wellKnownTypes;
+        public readonly string ClassName = className;
+        public readonly string FileName = fileName;
+        public readonly string? Namespace = @namespace;
+        public readonly string Accessibility = accessibility;
+        public readonly string? TypeParameters = typeParameters;
+        public readonly string? TypeParameterConstraints = typeParameterConstraints;
+        public readonly string ObsoleteText = obsoleteText;
+        public readonly bool IsOpenGeneric = isOpenGeneric;
+    }
+
+    /// <summary>
+    /// Shared Roslyn syntax, symbol, resolution, and formatting helpers used by ManualDi generators and analyzers.
+    /// </summary>
     internal static class GeneratorHelpers
     {
         public static bool IsValidClassSyntax(SyntaxNode node, CancellationToken ct)
@@ -46,6 +77,59 @@ namespace ManualDi.Sync.Generators
                 }
             }
 
+            return true;
+        }
+
+        public static bool TryGetTargetClassHeader(
+            GeneratorAttributeSyntaxContext context,
+            GeneratorVariant variant,
+            bool isInjectable,
+            string generatedClassSuffix,
+            CancellationToken ct,
+            out TargetClassHeader header)
+        {
+            if (context.TargetSymbol is not INamedTypeSymbol symbol)
+            {
+                header = default;
+                return false;
+            }
+
+            var wellKnownTypes = new WellKnownTypes(context.SemanticModel.Compilation, variant);
+            var targetAttribute = isInjectable ? wellKnownTypes.ManualDiInjectableAttribute : wellKnownTypes.ManualDiAttribute;
+            if (!IsFirstAttributedDeclaration(symbol, context.TargetNode, targetAttribute, ct))
+            {
+                header = default;
+                return false;
+            }
+
+            var accessibility = GetSymbolAccessibility(symbol);
+            if (accessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                header = default;
+                return false;
+            }
+
+            var className = FullyQualifyTypeWithoutNullable(symbol);
+            var fileName = FormatGeneratedTypeName(className, generatedClassSuffix);
+            var allTypeParameters = GetAllTypeParameters(symbol);
+            var typeParameters = allTypeParameters.Length > 0
+                ? string.Join(", ", allTypeParameters.Select(x => FormatMemberName(x.Name)))
+                : null;
+            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
+            var typeParameterConstraints = GetTypeParameterConstraints(allTypeParameters);
+            var @namespace = symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString();
+
+            header = new TargetClassHeader(
+                symbol: symbol,
+                wellKnownTypes: wellKnownTypes,
+                className: className,
+                fileName: fileName,
+                @namespace: @namespace,
+                accessibility: GetAccessibilityString(accessibility),
+                typeParameters: typeParameters,
+                typeParameterConstraints: typeParameterConstraints,
+                obsoleteText: obsoleteText,
+                isOpenGeneric: allTypeParameters.Length > 0);
             return true;
         }
 
@@ -345,6 +429,144 @@ namespace ManualDi.Sync.Generators
             return injectMethod;
         }
 
+        public static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            bool checkCyclic)
+        {
+            var injectMethod = GetInjectMethod(classSymbol);
+            if (injectMethod is null)
+            {
+                return default;
+            }
+
+            var parameters = new List<Resolution>(injectMethod.Parameters.Length);
+            foreach (var parameter in injectMethod.Parameters)
+            {
+                parameters.Add(CreateResolution(parameter, types, checkCyclic));
+            }
+
+            return parameters;
+        }
+
+        public static INamedTypeSymbol? FindAttributedBaseSymbol(INamedTypeSymbol classSymbol, INamedTypeSymbol? attributeSymbol)
+        {
+            if (attributeSymbol is null)
+            {
+                return null;
+            }
+
+            var currentBase = classSymbol.BaseType;
+            int depth = 0;
+            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && depth++ < 100)
+            {
+                if (HasAttribute(currentBase, attributeSymbol))
+                {
+                    return currentBase;
+                }
+
+                currentBase = currentBase.BaseType;
+            }
+
+            return null;
+        }
+
+        public static BaseTypeCall? CreateBaseTypeCall(INamedTypeSymbol? baseSymbol, string generatedClassSuffix)
+        {
+            if (baseSymbol is null)
+            {
+                return null;
+            }
+
+            var accessibility = GetSymbolAccessibility(baseSymbol);
+            if (accessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                return null;
+            }
+
+            var baseClassName = FullyQualifyTypeWithoutNullable(baseSymbol.OriginalDefinition);
+            var generatedClassName = FormatGeneratedTypeName(baseClassName, generatedClassSuffix);
+            var allBaseTypeArguments = GetAllTypeArguments(baseSymbol);
+            return new BaseTypeCall(generatedClassName, FormatTypeArguments(allBaseTypeArguments));
+        }
+
+        public static Resolution CreateResolution(
+            IParameterSymbol parameter,
+            WellKnownTypes types,
+            bool checkCyclic)
+        {
+            if (parameter.RefKind == RefKind.Out)
+            {
+                return OutResolution.Instance;
+            }
+
+            var isCyclic = checkCyclic && types.HasCyclicDependencyAttribute(parameter);
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types, isCyclic);
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
+        }
+
+        public static Resolution CreateResolution(
+            ITypeSymbol typeSymbol,
+            ImmutableArray<AttributeData> attributes,
+            WellKnownTypes types,
+            bool isCyclic = false)
+        {
+            if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
+            {
+                return CancellationTokenResolution.Instance;
+            }
+
+            if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.DiContainer))
+            {
+                return ContainerResolution.Instance;
+            }
+
+            string? keyTypeName = null;
+            foreach (var attribute in attributes)
+            {
+                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
+                {
+                    if (attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is ITypeSymbol keyTypeSymbol)
+                    {
+                        keyTypeName = FullyQualifyTypeWithoutNullable(keyTypeSymbol);
+                    }
+                    break;
+                }
+            }
+
+            // Enumerable check
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
+            var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
+
+            if (listGenericType is not null)
+            {
+                var isListNullable = IsNullableTypeSymbol(typeSymbol);
+                var elementTypeWithNullability = FullyQualifyTypeWithNullable(listGenericType);
+                var elementTypeNoNullable = FullyQualifyTypeWithoutNullable(listGenericType);
+                var isElementNullable = IsNullableTypeSymbol(listGenericType);
+
+                return new EnumerableResolution(
+                    elementTypeNoNullable,
+                    new EnumerableInfo(isListNullable, isElementNullable, elementTypeWithNullability, arraySymbol is not null),
+                    isCyclic
+                );
+            }
+
+            // Standard resolution
+            var typeName = FullyQualifyTypeWithoutNullable(typeSymbol);
+            var isNullable = IsNullableTypeSymbol(typeSymbol);
+            var method = keyTypeName is not null
+                ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
+                : (isNullable ? "ResolveNullable" : "Resolve");
+
+            return new ServiceResolution(typeName, method, isCyclic, keyTypeName);
+        }
+
         public static Accessibility GetSymbolAccessibility(ISymbol symbol)
         {
             var visibility = NormalizeAccessibility(symbol.DeclaredAccessibility);
@@ -452,6 +674,23 @@ namespace ManualDi.Sync.Generators
         public static bool IsVirtualOrOverride(IMethodSymbol method)
         {
             return method.IsVirtual || method.IsAbstract || method.IsOverride;
+        }
+
+        /// <summary>
+        /// Returns whether <paramref name="method"/> matches the ManualDi <c>InitializeAsync</c> convention.
+        /// </summary>
+        public static bool IsInitializeAsyncMethodCandidate(IMethodSymbol method, WellKnownTypes types)
+        {
+            return method is
+            {
+                Name: "InitializeAsync",
+                IsStatic: false,
+                IsGenericMethod: false,
+                Parameters.Length: 1
+            } && IsInternallyAccessible(method.DeclaredAccessibility)
+              && method.Parameters[0].RefKind == RefKind.None
+              && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, types.CancellationToken)
+              && types.IsTask(method.ReturnType);
         }
     }
 }

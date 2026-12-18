@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects Condition="'$(MSBuildVersion)' == '' Or '$(MSBuildVersion)' &lt; '16.0'">$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>ManualDi.Generators</Import_RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)EmitterHelpers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)EquatableArray.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GeneratorHelpers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GeneratorModels.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GeneratorVariant.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)IsExternalInit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ManualDiInjectableSourceGeneratorCore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ManualDiInjectableSourceGeneratorCore.Emitter.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ManualDiLifecycleAnalyzerCore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ManualDiSourceGeneratorCore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ManualDiSourceGeneratorCore.Emitter.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)WellKnownTypes.cs" />
+  </ItemGroup>
+</Project>

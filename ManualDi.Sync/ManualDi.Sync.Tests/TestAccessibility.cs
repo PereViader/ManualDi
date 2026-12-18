@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ManualDi.Generators;
 using ManualDi.Sync.Generators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;

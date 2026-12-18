@@ -125,7 +125,6 @@ namespace ManualDi.Async.Generators
             }
 
             stringBuilder.AppendLine("""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     public static void Register()
                     {
             """);

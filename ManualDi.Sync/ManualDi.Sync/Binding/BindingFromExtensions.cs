@@ -5,7 +5,6 @@ namespace ManualDi.Sync
 {
     public static class BindingFromExtensions
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> FromContainerResolve<TConcrete>(
             this Binding<TConcrete> binding
             )
@@ -16,7 +15,6 @@ namespace ManualDi.Sync
             return binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         [Obsolete("Use b.BindSubContainer<TApparent>(...) instead, when using this this method, it will not have access to b.ResolveInstance<TConfig> present on the parent DiContainerBindings")]
         public static Binding<TConcrete> FromSubContainerResolve<TConcrete>(
             this Binding<TConcrete> binding,
@@ -29,7 +27,6 @@ namespace ManualDi.Sync
                 .BindAsSubContainer(binding, withParent: true);
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         [Obsolete("Use b.BindSubContainer<TApparent>(...) instead, when using this this method, it will not have access to b.ResolveInstance<TConfig> present on the parent DiContainerBindings")]
         public static Binding<TConcrete> FromIsolatedSubContainerResolve<TConcrete>(
             this Binding<TConcrete> binding,

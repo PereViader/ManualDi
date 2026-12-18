@@ -7,7 +7,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Public_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Public> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Public> binding)
         {
             return binding
@@ -15,13 +14,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Public> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Public> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Public
         {
             return binding;
@@ -38,7 +35,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Internal_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal> binding)
         {
             return binding
@@ -46,13 +42,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Internal
         {
             return binding;
@@ -69,13 +63,11 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_InternalPrivateConstructor_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalPrivateConstructor> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalPrivateConstructor> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalPrivateConstructor
         {
             return binding;
@@ -92,7 +84,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_PublicAndPrivateConstructor_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor> binding)
         {
             return binding
@@ -104,13 +95,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor
         {
             return binding;
@@ -127,7 +116,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Internal2_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal2> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal2> binding)
         {
             return binding
@@ -135,13 +123,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal2> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Internal2> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Internal2
         {
             return binding;
@@ -158,7 +144,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Generic_T_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Generic<T>> FromConstructor<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Generic<T>> binding)
         {
             return binding
@@ -166,13 +151,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Generic<T>> Default<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Generic<T>> binding)
         {
             return DefaultImpl<global::SomeNamespace.Subnamespace.Generic<T>, T>(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl, T>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Generic<T>
         {
             return binding;
@@ -189,7 +172,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_SealedGeneric_T_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> FromConstructor<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> binding)
         {
             return binding
@@ -197,7 +179,6 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> Default<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> binding)
         {
             return binding;
@@ -214,7 +195,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Base_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Base> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Base> binding)
         {
             return binding
@@ -222,13 +202,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Base> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Base> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Base
         {
             return binding;
@@ -245,7 +223,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> FromConstructor<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> binding)
         {
             return binding
@@ -253,7 +230,6 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> Default<T>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> binding)
         {
             global::ManualDi.Async.ManualDi_SomeNamespace_Subnamespace_Base_Extensions.DefaultImpl<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>>(binding);
@@ -271,7 +247,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Y_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>> FromConstructor<T, Y>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>> binding)
         {
             return binding
@@ -279,7 +254,6 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>> Default<T, Y>(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>> binding)
         {
             global::ManualDi.Async.ManualDi_SomeNamespace_Subnamespace_Base_Extensions.DefaultImpl<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T, Y>>(binding);
@@ -297,7 +271,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_InternalInitialize_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInitialize> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInitialize> binding)
         {
             return binding
@@ -305,13 +278,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInitialize> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInitialize> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInitialize
         {
             return binding
@@ -329,7 +300,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_TaskInitialize_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.TaskInitialize> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.TaskInitialize> binding)
         {
             return binding
@@ -337,13 +307,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.TaskInitialize> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.TaskInitialize> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.TaskInitialize
         {
             return binding;
@@ -360,13 +328,11 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Abstract_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Abstract> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Abstract> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Abstract
         {
             return binding;
@@ -383,20 +349,17 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_SomeDisposable_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeDisposable> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeDisposable> binding)
         {
             return binding
                 .FromMethod(static c => new global::SomeNamespace.Subnamespace.SomeDisposable());
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeDisposable> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeDisposable> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.SomeDisposable
         {
             return binding;
@@ -413,20 +376,17 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_SomeAsyncDisposable_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeAsyncDisposable> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeAsyncDisposable> binding)
         {
             return binding
                 .FromMethod(static c => new global::SomeNamespace.Subnamespace.SomeAsyncDisposable());
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeAsyncDisposable> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SomeAsyncDisposable> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.SomeAsyncDisposable
         {
             return binding;
@@ -443,7 +403,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_PublicInitialize_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInitialize> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInitialize> binding)
         {
             return binding
@@ -451,13 +410,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInitialize> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInitialize> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicInitialize
         {
             return binding
@@ -480,7 +437,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_StaticInitialize_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> binding)
         {
             return binding
@@ -488,13 +444,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.StaticInitialize
         {
             return binding;
@@ -511,7 +465,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_InternalInject_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInject> binding)
         {
             return binding
@@ -519,13 +472,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInject> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InternalInject> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInject
         {
             return binding
@@ -547,7 +498,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_PublicInject_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInject> binding)
         {
             return binding
@@ -555,13 +505,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInject> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.PublicInject> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicInject
         {
             return binding
@@ -583,7 +531,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_StaticInject_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInject> binding)
         {
             return binding
@@ -591,13 +538,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInject> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.StaticInject> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.StaticInject
         {
             return binding;
@@ -614,7 +559,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_ConstructorWithGenericArgument_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> binding)
         {
             return binding
@@ -626,13 +570,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument
         {
             return binding;
@@ -649,7 +591,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_InjectReferencePropertyClass_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectReferencePropertyClass> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectReferencePropertyClass> binding)
         {
             return binding
@@ -661,13 +602,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectReferencePropertyClass> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectReferencePropertyClass> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InjectReferencePropertyClass
         {
             return binding;
@@ -684,7 +623,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Obsolete_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
 internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
         {
@@ -693,14 +631,12 @@ internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespac
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
 internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
 internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Obsolete
         {
@@ -724,7 +660,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_NullableDependency_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.NullableDependency> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.NullableDependency> binding)
         {
             return binding
@@ -738,13 +673,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.NullableDependency> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.NullableDependency> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.NullableDependency
         {
             return binding
@@ -773,7 +706,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_ArrayOfNullablesDependency_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> binding)
         {
             return binding
@@ -787,13 +719,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency
         {
             return binding
@@ -822,7 +752,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Static_PublicNested_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> binding)
         {
             return binding
@@ -830,13 +759,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Static.PublicNested
         {
             return binding;
@@ -853,7 +780,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_Static_InternalNested_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> binding)
         {
             return binding
@@ -861,13 +787,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Static.InternalNested
         {
             return binding;
@@ -884,7 +808,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_ListInject_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ListInject> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ListInject> binding)
         {
             return binding
@@ -926,13 +849,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ListInject> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.ListInject> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ListInject
         {
             return binding
@@ -959,7 +880,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_InjectKeyedAttribute_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectKeyedAttribute> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectKeyedAttribute> binding)
         {
             return binding
@@ -967,13 +887,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectKeyedAttribute> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.InjectKeyedAttribute> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InjectKeyedAttribute
         {
             return binding
@@ -1002,7 +920,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_SomeNamespace_Subnamespace_SealedClass_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedClass> FromConstructor(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedClass> binding)
         {
             return binding
@@ -1010,7 +927,6 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedClass> Default(this global::ManualDi.Async.Binding<global::SomeNamespace.Subnamespace.SealedClass> binding)
         {
             return binding
@@ -1032,7 +948,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_MultipleOfEach_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::MultipleOfEach> FromConstructor(this global::ManualDi.Async.Binding<global::MultipleOfEach> binding)
         {
             return binding
@@ -1046,13 +961,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::MultipleOfEach> Default(this global::ManualDi.Async.Binding<global::MultipleOfEach> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MultipleOfEach
         {
             return binding
@@ -1079,7 +992,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_InjectContainer_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::InjectContainer> FromConstructor(this global::ManualDi.Async.Binding<global::InjectContainer> binding)
         {
             return binding
@@ -1093,13 +1005,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::InjectContainer> Default(this global::ManualDi.Async.Binding<global::InjectContainer> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InjectContainer
         {
             return binding;
@@ -1116,7 +1026,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_Partial_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::Partial> FromConstructor(this global::ManualDi.Async.Binding<global::Partial> binding)
         {
             return binding
@@ -1128,13 +1037,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::Partial> Default(this global::ManualDi.Async.Binding<global::Partial> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Partial
         {
             return binding
@@ -1152,7 +1059,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_PartialAttributeOnSecond_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::PartialAttributeOnSecond> FromConstructor(this global::ManualDi.Async.Binding<global::PartialAttributeOnSecond> binding)
         {
             return binding
@@ -1164,13 +1070,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::PartialAttributeOnSecond> Default(this global::ManualDi.Async.Binding<global::PartialAttributeOnSecond> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::PartialAttributeOnSecond
         {
             return binding
@@ -1188,7 +1092,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_InitializeAsyncCheck_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::InitializeAsyncCheck> FromConstructor(this global::ManualDi.Async.Binding<global::InitializeAsyncCheck> binding)
         {
             return binding
@@ -1196,13 +1099,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<global::InitializeAsyncCheck> Default(this global::ManualDi.Async.Binding<global::InitializeAsyncCheck> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InitializeAsyncCheck
         {
             return binding
@@ -1220,7 +1121,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_UnityEngine_Object_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::UnityEngine.Object> FromConstructor(this global::ManualDi.Async.Binding<global::UnityEngine.Object> binding)
         {
             return binding
@@ -1228,13 +1128,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::UnityEngine.Object> Default(this global::ManualDi.Async.Binding<global::UnityEngine.Object> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.Object
         {
             return binding;
@@ -1251,7 +1149,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_UnityEngine_MonoBeheviour_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::UnityEngine.MonoBeheviour> FromConstructor(this global::ManualDi.Async.Binding<global::UnityEngine.MonoBeheviour> binding)
         {
             return binding
@@ -1259,13 +1156,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::UnityEngine.MonoBeheviour> Default(this global::ManualDi.Async.Binding<global::UnityEngine.MonoBeheviour> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.MonoBeheviour
         {
             global::ManualDi.Async.ManualDi_UnityEngine_Object_Extensions.DefaultImpl<TDefaultImpl>(binding);
@@ -1283,7 +1178,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_UnityEngine_SomeMonoBehaviour_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::UnityEngine.SomeMonoBehaviour> FromConstructor(this global::ManualDi.Async.Binding<global::UnityEngine.SomeMonoBehaviour> binding)
         {
             return binding
@@ -1291,13 +1185,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::UnityEngine.SomeMonoBehaviour> Default(this global::ManualDi.Async.Binding<global::UnityEngine.SomeMonoBehaviour> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.SomeMonoBehaviour
         {
             global::ManualDi.Async.ManualDi_UnityEngine_MonoBeheviour_Extensions.DefaultImpl<TDefaultImpl>(binding);
@@ -1328,7 +1220,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_MapNavMesh_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::MapNavMesh> FromConstructor(this global::ManualDi.Async.Binding<global::MapNavMesh> binding)
         {
             return binding
@@ -1336,13 +1227,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::MapNavMesh> Default(this global::ManualDi.Async.Binding<global::MapNavMesh> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMesh
         {
             return binding;
@@ -1359,7 +1248,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_MapNavMesh_BakeData_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::MapNavMesh.BakeData> FromConstructor(this global::ManualDi.Async.Binding<global::MapNavMesh.BakeData> binding)
         {
             return binding
@@ -1367,13 +1255,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::MapNavMesh.BakeData> Default(this global::ManualDi.Async.Binding<global::MapNavMesh.BakeData> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMesh.BakeData
         {
             return binding;
@@ -1390,7 +1276,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_MapNavMeshBakeData_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
 public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> FromConstructor(this global::ManualDi.Async.Binding<global::MapNavMeshBakeData> binding)
         {
@@ -1399,14 +1284,12 @@ public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> FromCon
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
 public static global::ManualDi.Async.Binding<global::MapNavMeshBakeData> Default(this global::ManualDi.Async.Binding<global::MapNavMeshBakeData> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         [global::System.Obsolete]
 public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMeshBakeData
         {
@@ -1425,7 +1308,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_TestOutParam_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::TestOutParam> FromConstructor(this global::ManualDi.Async.Binding<global::TestOutParam> binding)
         {
             return binding
@@ -1437,13 +1319,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::TestOutParam> Default(this global::ManualDi.Async.Binding<global::TestOutParam> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::TestOutParam
         {
             return binding
@@ -1469,7 +1349,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_DependsOnSystemClass_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::DependsOnSystemClass> FromConstructor(this global::ManualDi.Async.Binding<global::DependsOnSystemClass> binding)
         {
             return binding
@@ -1477,13 +1356,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::DependsOnSystemClass> Default(this global::ManualDi.Async.Binding<global::DependsOnSystemClass> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::DependsOnSystemClass
         {
             return binding;
@@ -1500,13 +1377,11 @@ namespace ManualDi.Async
 {
     public static class ManualDi_Base_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::Base> Default(this global::ManualDi.Async.Binding<global::Base> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Base
         {
             return binding;
@@ -1523,7 +1398,6 @@ namespace ManualDi.Async
 {
     public static class ManualDi_Child_Extensions
     {
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::Child> FromConstructor(this global::ManualDi.Async.Binding<global::Child> binding)
         {
             return binding
@@ -1531,13 +1405,11 @@ namespace ManualDi.Async
                 .SkipDisposable();
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<global::Child> Default(this global::ManualDi.Async.Binding<global::Child> binding)
         {
             return DefaultImpl(binding);
         }
         
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::ManualDi.Async.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Async.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Child
         {
             global::ManualDi.Async.ManualDi_Base_Extensions.DefaultImpl<TDefaultImpl>(binding);

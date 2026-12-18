@@ -151,7 +151,7 @@ namespace ManualDi.Sync
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static DiContainerBindings QueueStartupAsync<T>(this DiContainerBindings diContainerBindings, Action<T, CancellationToken> startup)
+        public static DiContainerBindings QueueStartup<T>(this DiContainerBindings diContainerBindings, Action<T, CancellationToken> startup)
             where T : class
         {
             diContainerBindings.QueueStartup(c =>

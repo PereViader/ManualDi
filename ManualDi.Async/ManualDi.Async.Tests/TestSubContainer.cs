@@ -548,7 +548,7 @@ public class TestSubContainer
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<(DiContainer Container, WeakReference<DiContainerBindings> BindingsRef)> BuildWithSubContainerAsync()
+    private static async Task<(IDiContainer Container, WeakReference<DiContainerBindings> BindingsRef)> BuildWithSubContainerAsync()
     {
         var bindings = new DiContainerBindings().Install(b =>
         {

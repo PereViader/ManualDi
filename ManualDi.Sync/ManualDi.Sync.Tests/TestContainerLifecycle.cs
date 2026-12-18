@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using NSubstitute;
 using NUnit.Framework;
 
@@ -70,6 +71,10 @@ public class TestContainerLifecycle
                 .Dispose((o, c) => ((IResolveAfter)o).Dispose());
             
             b.QueueStartup<IStartup>(e => e.Run());
+            b.QueueStartup<IStartup>((e, ct) =>
+            {
+                Assert.That(ct.CanBeCanceled, Is.True);
+            });
         }).Build();
 
         container.Resolve<IResolveAfter>().Run();

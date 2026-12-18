@@ -33,6 +33,12 @@ namespace ManualDi.Sync
             o.Disposables.Add(disposableAction);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void QueueDisposeObject(ref this DiContainerDisposer o, object disposable)
+        {
+            o.Disposables.Add(disposable);
+        }
+
         public static void Dispose(ref this DiContainerDisposer o, CancellationTokenSource cancellationTokenSource)
         {
             // Mark disposed before cancelling so re-entrant Dispose() calls from callbacks return immediately.

@@ -11,11 +11,13 @@ namespace ManualDi.Sync
     {
         internal readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         private readonly List<ContainerDelegate> injectDelegates;
-        private readonly List<ContainerDelegate> initializationDelegates;
+        private readonly List<ContainerDelegate> initializeDelegates;
         private readonly List<ContainerDelegate> startupDelegates;
-        private readonly List<Action> disposeActions;
+        private readonly List<object> disposables;
         private readonly int? containerInitializationsCount;
         private readonly int? containerDisposablesCount;
+
+        private bool failureDebugReportEnabled;
 
         internal IDiContainer? parentDiContainer;
         internal DiContainerBindings? parentDiContainerBindings;
@@ -33,8 +35,8 @@ namespace ManualDi.Sync
         {
             bindingsByType = bindingsCapacity.HasValue ? new(bindingsCapacity.Value) : new();
             injectDelegates = injectCapacity.HasValue ? new(injectCapacity.Value) : new();
-            initializationDelegates = initializationCapacity.HasValue ? new(initializationCapacity.Value) : new();
-            disposeActions = disposeCapacity.HasValue ? new(disposeCapacity.Value) : new();
+            initializeDelegates = initializationCapacity.HasValue ? new(initializationCapacity.Value) : new();
+            disposables = disposeCapacity.HasValue ? new(disposeCapacity.Value) : new();
             startupDelegates = startupCapacity.HasValue ? new(startupCapacity.Value) : new();
             this.containerInitializationsCount = containerInitializationsCount;
             this.containerDisposablesCount = containerDisposablesCount;
@@ -75,14 +77,14 @@ namespace ManualDi.Sync
             return bindingsByType.Remove(typeIntPtr);
         }
         
-        public void QueueInjection(ContainerDelegate containerDelegate)
+        public void QueueInject(ContainerDelegate containerDelegate)
         {
             injectDelegates.Add(containerDelegate);
         }
 
-        public void QueueInitialization(ContainerDelegate containerDelegate)
+        public void QueueInitialize(ContainerDelegate containerDelegate)
         {
-            initializationDelegates.Add(containerDelegate);
+            initializeDelegates.Add(containerDelegate);
         }
         
         public void QueueStartup(ContainerDelegate containerDelegate)
@@ -92,7 +94,12 @@ namespace ManualDi.Sync
         
         public void QueueDispose(Action action)
         {
-            disposeActions.Add(action);
+            disposables.Add(action);
+        }
+
+        public void QueueDispose(IDisposable disposable)
+        {
+            disposables.Add(disposable);
         }
         
         public DiContainerBindings WithParentContainer(IDiContainer? diContainer)
@@ -112,6 +119,12 @@ namespace ManualDi.Sync
                 throw new InvalidOperationException($"Can't have both parent DiContainer and DiContainerBindings");
             }
             parentDiContainerBindings = diContainerBindings;
+            return this;
+        }
+
+        public DiContainerBindings WithFailureDebugReport()
+        {
+            failureDebugReportEnabled = true;
             return this;
         }
 
@@ -152,7 +165,7 @@ namespace ManualDi.Sync
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public DiContainer Build()
+        public IDiContainer Build()
         {
             return Build(parentDiContainer);
         }
@@ -164,13 +177,14 @@ namespace ManualDi.Sync
                 runtimeParentDiContainer,
                 cancellationTokenSource ?? new CancellationTokenSource(),
                 containerInitializationsCount,
-                containerDisposablesCount);
+                containerDisposablesCount,
+                failureDebugReportEnabled);
 
             try
             {
-                for (int i = 0; i < disposeActions.Count; i++)
+                for (int i = 0; i < disposables.Count; i++)
                 {
-                    diContainer.QueueDispose(disposeActions[i]);
+                    diContainer.QueueDisposeObject(disposables[i]);
                 }
 
                 diContainer.Initialize();
@@ -180,7 +194,7 @@ namespace ManualDi.Sync
                     injectDelegate.Invoke(diContainer);
                 }
 
-                foreach (var initializationDelegate in initializationDelegates)
+                foreach (var initializationDelegate in initializeDelegates)
                 {
                     initializationDelegate.Invoke(diContainer);
                 }
@@ -194,6 +208,13 @@ namespace ManualDi.Sync
             }
             catch (Exception buildException)
             {
+                if (failureDebugReportEnabled &&
+                    !buildException.Data.IsReadOnly &&
+                    !buildException.Data.Contains(DiContainer.FailureDebugReportKey))
+                {
+                    buildException.Data[DiContainer.FailureDebugReportKey] = diContainer.GetFailureDebugReport();
+                }
+
                 try
                 {
                     diContainer.Dispose();

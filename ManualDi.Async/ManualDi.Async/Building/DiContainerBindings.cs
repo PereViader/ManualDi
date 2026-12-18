@@ -235,7 +235,7 @@ namespace ManualDi.Async
                 });
         }
         
-        public async ValueTask<DiContainer> Build(CancellationToken ct)
+        public async ValueTask<IDiContainer> Build(CancellationToken ct = default)
         {
             var cts = cancellationTokenSource ?? new CancellationTokenSource();
             var diContainer = new DiContainer(

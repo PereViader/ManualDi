@@ -33,14 +33,30 @@ public class TestGeneratorIncrementalCaching
         string updatedCode,
         LanguageVersion? languageVersion = null)
     {
+        return RunIncremental(generator, [initialCode], 0, updatedCode, languageVersion);
+    }
+
+    private static (string generated1, string generated2, GeneratorRunResult runResult) RunIncremental(
+        IIncrementalGenerator generator,
+        string[] initialCodes,
+        int replaceIndex,
+        string updatedCode,
+        LanguageVersion? languageVersion = null)
+    {
         var parseOptions = languageVersion.HasValue
             ? CSharpParseOptions.Default.WithLanguageVersion(languageVersion.Value)
             : CSharpParseOptions.Default;
 
-        var tree1 = CSharpSyntaxTree.ParseText(SourceText.From(initialCode, Encoding.UTF8), parseOptions);
+        var trees1 = initialCodes
+            .Select((code, index) => CSharpSyntaxTree.ParseText(
+                SourceText.From(code, Encoding.UTF8),
+                parseOptions,
+                path: $"Source{index}.cs"))
+            .ToArray();
+
         var compilation1 = CSharpCompilation.Create(
             "AssemblyName",
-            [tree1],
+            trees1,
             References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
                 .WithNullableContextOptions(NullableContextOptions.Enable));
@@ -53,16 +69,16 @@ public class TestGeneratorIncrementalCaching
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation1, out var outputCompilation1, out var genDiag1);
         Assert.That(genDiag1, Is.Empty);
         Assert.That(outputCompilation1.GetDiagnostics(), Is.Empty);
+        var generated1 = string.Join("\n", driver.GetRunResult().GeneratedTrees.Select(t => t.ToString()));
 
-        var tree2 = CSharpSyntaxTree.ParseText(SourceText.From(updatedCode, Encoding.UTF8), parseOptions);
-        var compilation2 = compilation1.ReplaceSyntaxTree(tree1, tree2);
+        var tree2 = trees1[replaceIndex].WithChangedText(SourceText.From(updatedCode, Encoding.UTF8));
+        var compilation2 = compilation1.ReplaceSyntaxTree(trees1[replaceIndex], tree2);
 
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation2, out var outputCompilation2, out var genDiag2);
         Assert.That(genDiag2, Is.Empty);
         Assert.That(outputCompilation2.GetDiagnostics(), Is.Empty);
+        var generated2 = string.Join("\n", driver.GetRunResult().GeneratedTrees.Select(t => t.ToString()));
 
-        var generated1 = string.Join("\n", outputCompilation1.SyntaxTrees.Skip(1).Select(t => t.ToString()));
-        var generated2 = string.Join("\n", outputCompilation2.SyntaxTrees.Skip(1).Select(t => t.ToString()));
         var runResult = driver.GetRunResult().Results[0];
 
         return (generated1, generated2, runResult);
@@ -159,6 +175,32 @@ public class TestGeneratorIncrementalCaching
             .SelectMany(step => step.Outputs)
             .Select(output => output.Reason)
             .ToList();
+    }
+
+    private static List<IncrementalStepRunReason> GetStepReasons(GeneratorRunResult runResult)
+    {
+        return runResult.TrackedSteps.Values
+            .SelectMany(steps => steps)
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Reason)
+            .ToList();
+    }
+
+    private static void AssertCachedUnchanged(string gen1, string gen2, GeneratorRunResult runResult, bool expectUnchangedStep = true)
+    {
+        Assert.That(gen2, Is.EqualTo(gen1));
+
+        var outputReasons = GetOutputReasons(runResult);
+        Assert.That(outputReasons, Is.Not.Empty);
+        Assert.That(outputReasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+
+        var stepReasons = GetStepReasons(runResult);
+        Assert.That(stepReasons, Is.Not.Empty);
+        if (expectUnchangedStep)
+        {
+            Assert.That(stepReasons, Has.Some.EqualTo(IncrementalStepRunReason.Unchanged));
+        }
+        Assert.That(stepReasons, Has.Some.EqualTo(IncrementalStepRunReason.Cached));
     }
 
     [Test]
@@ -363,11 +405,9 @@ public class TestGeneratorIncrementalCaching
             }
             """;
 
-        var (_, _, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated);
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated);
 
-        var reasons = GetOutputReasons(runResult);
-        Assert.That(reasons, Is.Not.Empty);
-        Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+        AssertCachedUnchanged(gen1, gen2, runResult);
     }
 
     [Test]
@@ -474,11 +514,9 @@ public class TestGeneratorIncrementalCaching
             }
             """;
 
-        var (_, _, runResult) = RunIncremental(new ManualDiInjectableSourceGenerator(), initial, updated);
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiInjectableSourceGenerator(), initial, updated);
 
-        var reasons = GetOutputReasons(runResult);
-        Assert.That(reasons, Is.Not.Empty);
-        Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+        AssertCachedUnchanged(gen1, gen2, runResult);
     }
 
     [Test]
@@ -723,11 +761,448 @@ public class TestGeneratorIncrementalCaching
             }
             """;
 
-        var (_, _, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated);
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), initial, updated);
 
-        var reasons = GetOutputReasons(runResult);
-        Assert.That(reasons, Is.Not.Empty);
-        Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+        AssertCachedUnchanged(gen1, gen2, runResult);
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_CyclicDependencyToggled_Regenerates()
+    {
+        const string withoutCyclic = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public void Inject(Dep dep) { }
+                }
+            }
+            """;
+
+        const string withCyclic = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public void Inject([CyclicDependency] Dep dep) { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), withoutCyclic, withCyclic);
+        Assert.That(gen1, Does.Contain("d.ConstructorDependency<global::TestNs.Dep>();"));
+        Assert.That(gen2, Does.Contain("d.InjectionDependency<global::TestNs.Dep>();"));
+        Assert.That(GetOutputReasons(runResult1), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiSourceGenerator(), withCyclic, withoutCyclic);
+        Assert.That(gen3, Does.Contain("d.InjectionDependency<global::TestNs.Dep>();"));
+        Assert.That(gen4, Does.Contain("d.ConstructorDependency<global::TestNs.Dep>();"));
+        Assert.That(GetOutputReasons(runResult2), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_MultiFile_UnrelatedFileEdited_RemainsCached()
+    {
+        const string serviceFile = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        const string helperV1 = """
+            namespace TestNs
+            {
+                public class Helper
+                {
+                    public int Compute() => 1;
+                }
+            }
+            """;
+
+        const string helperV2 = """
+            namespace TestNs
+            {
+                public class Helper
+                {
+                    public int Compute() => 2;
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(
+            new ManualDiSourceGenerator(),
+            [serviceFile, helperV1],
+            replaceIndex: 1,
+            helperV2);
+
+        AssertCachedUnchanged(gen1, gen2, runResult, expectUnchangedStep: false);
+        Assert.That(GetStepReasons(runResult), Has.Some.EqualTo(IncrementalStepRunReason.Cached));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_MultiFile_OnlyEditedServiceRegenerates_UntouchedServiceRemainsCached()
+    {
+        const string serviceA = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class DepA { }
+
+                [ManualDi]
+                public class ServiceA
+                {
+                    public ServiceA(DepA depA) { }
+                }
+            }
+            """;
+
+        const string serviceBV1 = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class DepB { }
+                public class DepC { }
+
+                [ManualDi]
+                public class ServiceB
+                {
+                    public ServiceB(DepB depB) { }
+                }
+            }
+            """;
+
+        const string serviceBV2 = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class DepB { }
+                public class DepC { }
+
+                [ManualDi]
+                public class ServiceB
+                {
+                    public ServiceB(DepB depB, DepC depC) { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(
+            new ManualDiSourceGenerator(),
+            [serviceA, serviceBV1],
+            replaceIndex: 1,
+            serviceBV2);
+
+        Assert.That(gen1, Does.Contain("ServiceA_Extensions"));
+        Assert.That(gen1, Does.Not.Contain("DepC"));
+        Assert.That(gen2, Does.Contain("ServiceA_Extensions"));
+        Assert.That(gen2, Does.Contain("DepC"));
+
+        var outputReasons = GetOutputReasons(runResult);
+        Assert.That(outputReasons, Has.Count.EqualTo(2));
+        Assert.That(outputReasons, Has.One.EqualTo(IncrementalStepRunReason.Cached));
+        Assert.That(outputReasons, Has.One.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_MultiFile_UnrelatedFileEdited_RemainsCached()
+    {
+        const string injectableFile = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                [ManualDiInjectable]
+                public class InjectableService
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        const string helperV1 = """
+            namespace TestNs
+            {
+                public class Helper
+                {
+                    public int Compute() => 1;
+                }
+            }
+            """;
+
+        const string helperV2 = """
+            namespace TestNs
+            {
+                public class Helper
+                {
+                    public int Compute() => 2;
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(
+            new ManualDiInjectableSourceGenerator(),
+            [injectableFile, helperV1],
+            replaceIndex: 1,
+            helperV2);
+
+        AssertCachedUnchanged(gen1, gen2, runResult);
+        Assert.That(GetOutputReasons(runResult), Has.Count.EqualTo(2)); // injector + registration
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_MultiFile_OnlyEditedInjectableRegenerates_UntouchedRemainsCached()
+    {
+        const string injectableA = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class DepA { }
+
+                [ManualDiInjectable]
+                public class InjectableA
+                {
+                    public void Inject(DepA depA) { }
+                }
+            }
+            """;
+
+        const string injectableBV1 = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class DepB { }
+                public class DepC { }
+
+                [ManualDiInjectable]
+                public class InjectableB
+                {
+                    public void Inject(DepB depB) { }
+                }
+            }
+            """;
+
+        const string injectableBV2 = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class DepB { }
+                public class DepC { }
+
+                [ManualDiInjectable]
+                public class InjectableB
+                {
+                    public void Inject(DepB depB, DepC depC) { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(
+            new ManualDiInjectableSourceGenerator(),
+            [injectableA, injectableBV1],
+            replaceIndex: 1,
+            injectableBV2);
+
+        Assert.That(gen1, Does.Contain("InjectableA_Injector"));
+        Assert.That(gen1, Does.Not.Contain("DepC"));
+        Assert.That(gen2, Does.Contain("InjectableA_Injector"));
+        Assert.That(gen2, Does.Contain("DepC"));
+
+        var outputReasons = GetOutputReasons(runResult);
+        Assert.That(outputReasons, Has.Count.EqualTo(3)); // InjectableA + InjectableB + Registration
+        Assert.That(outputReasons.Count(r => r == IncrementalStepRunReason.Cached), Is.EqualTo(2)); // InjectableA + Registration
+        Assert.That(outputReasons.Count(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New), Is.EqualTo(1)); // InjectableB
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_LifecycleAndClassModifiers_Toggled_Regenerates()
+    {
+        const string initial = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public Service(Dep dep) { }
+                }
+            }
+            """;
+
+        const string withModifiers = """
+            using System;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [Obsolete]
+                [ManualDi]
+                public sealed class Service : IAsyncDisposable
+                {
+                    public Service(Dep? dep) { }
+                    public void Initialize() { }
+                    public Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
+                    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), initial, withModifiers);
+        Assert.That(gen1, Does.Contain(".SkipDisposable()"));
+        Assert.That(gen1, Does.Contain("DefaultImpl"));
+        Assert.That(gen1, Does.Not.Contain(".Initialize()"));
+        Assert.That(gen1, Does.Not.Contain(".InitializeAsync("));
+        Assert.That(gen2, Does.Not.Contain(".SkipDisposable()"));
+        Assert.That(gen2, Does.Not.Contain("DefaultImpl"));
+        Assert.That(gen2, Does.Contain(".Initialize()"));
+        Assert.That(gen2, Does.Contain(".InitializeAsync(ct)"));
+        Assert.That(gen2, Does.Contain("c.ResolveNullable<global::TestNs.Dep>()"));
+        Assert.That(gen2, Does.Contain("[global::System.Obsolete]"));
+        Assert.That(GetOutputReasons(runResult1), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_AttributeAddedAndRemoved_TracksNewAndRemoved()
+    {
+        const string withoutAttr = """
+            namespace TestNs
+            {
+                public class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        const string withAttr = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), withoutAttr, withAttr);
+        Assert.That(gen1, Is.Empty);
+        Assert.That(gen2, Does.Contain("Service_Extensions"));
+        Assert.That(GetOutputReasons(runResult1), Has.Some.EqualTo(IncrementalStepRunReason.New));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiSourceGenerator(), withAttr, withoutAttr);
+        Assert.That(gen3, Does.Contain("Service_Extensions"));
+        Assert.That(gen4, Is.Empty);
+        Assert.That(GetOutputReasons(runResult2), Has.Some.EqualTo(IncrementalStepRunReason.Removed));
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_ParametersBaseAndAbstractToggled_Regenerates()
+    {
+        const string initial = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public class Dep { }
+
+                public class BaseService
+                {
+                    public void Inject(Dep dep) { }
+                }
+
+                [ManualDiInjectable]
+                public class ChildService : BaseService
+                {
+                    public new void Inject(Dep dep) { }
+                }
+            }
+            """;
+
+        const string updated = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public class Dep { }
+
+                [ManualDiInjectable]
+                public class BaseService
+                {
+                    public void Inject(Dep dep) { }
+                }
+
+                [ManualDiInjectable]
+                public abstract class ChildService : BaseService
+                {
+                    public new void Inject([Keyed(typeof(KeyA))] Dep? dep) { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiInjectableSourceGenerator(), initial, updated);
+        Assert.That(gen1, Does.Contain("typeof(global::TestNs.ChildService)"));
+        Assert.That(gen1, Does.Not.Contain("ResolveKeyedNullable"));
+        Assert.That(gen2, Does.Contain("typeof(global::TestNs.BaseService)"));
+        Assert.That(gen2, Does.Not.Contain("typeof(global::TestNs.ChildService)"));
+        Assert.That(gen2, Does.Contain("ManualDi_TestNs_BaseService_Injector.Inject(target, container);"));
+        Assert.That(gen2, Does.Contain("container.ResolveKeyedNullable<global::TestNs.Dep, global::TestNs.KeyA>()"));
+        Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_AttributeAddedAndRemoved_TracksNewAndRemoved()
+    {
+        const string withoutAttr = """
+            namespace TestNs
+            {
+                public class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        const string withAttr = """
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                [ManualDiInjectable]
+                public class Service
+                {
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiInjectableSourceGenerator(), withoutAttr, withAttr);
+        Assert.That(gen1, Is.Empty);
+        Assert.That(gen2, Does.Contain("Service_Injector"));
+        Assert.That(gen2, Does.Contain("ManualDi_Injection_Registration"));
+        Assert.That(GetOutputReasons(runResult1), Has.All.EqualTo(IncrementalStepRunReason.New));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiInjectableSourceGenerator(), withAttr, withoutAttr);
+        Assert.That(gen3, Does.Contain("Service_Injector"));
+        Assert.That(gen4, Is.Empty);
+        Assert.That(GetOutputReasons(runResult2), Has.Some.EqualTo(IncrementalStepRunReason.Removed));
     }
     [Test]
     public void ManualDiInjectableSourceGenerator_InjectParameterEdit_RegistrationRemainsCached()

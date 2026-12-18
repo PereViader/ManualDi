@@ -596,5 +596,105 @@ namespace ManualDi.Sync.Tests
 
             Assert.That(result, Is.TypeOf<SqlStorage>());
         }
+
+        [Test]
+        public void TestBindKeyed_TwoArg_ThrowsWhenNotBoundOrDifferentKeyOrOnlyUnkeyed()
+        {
+            using var emptyContainer = new DiContainerBindings().Build();
+            var unboundEx = Assert.Throws<InvalidOperationException>(() => emptyContainer.ResolveKeyed<SqlStorage, PrimaryKey>());
+            Assert.That(unboundEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<SqlStorage, PrimaryKey>).FullName} injected into null"));
+            Assert.That(emptyContainer.ResolveKeyedNullable<SqlStorage, PrimaryKey>(), Is.Null);
+
+            using var singleKeyContainer = new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<SqlStorage, PrimaryKey>().Default().FromConstructor();
+            }).Build();
+            var wrongKeyEx = Assert.Throws<InvalidOperationException>(() => singleKeyContainer.ResolveKeyed<SqlStorage, SecondaryKey>());
+            Assert.That(wrongKeyEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<SqlStorage, SecondaryKey>).FullName} injected into null"));
+            Assert.That(singleKeyContainer.ResolveKeyedNullable<SqlStorage, SecondaryKey>(), Is.Null);
+
+            using var unkeyedOnlyContainer = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<SqlStorage>().Default().FromConstructor();
+            }).Build();
+            var unkeyedEx = Assert.Throws<InvalidOperationException>(() => unkeyedOnlyContainer.ResolveKeyed<SqlStorage, PrimaryKey>());
+            Assert.That(unkeyedEx!.Message, Is.EqualTo($"Could not resolve element of type {typeof(Keyed<SqlStorage, PrimaryKey>).FullName} injected into null"));
+            Assert.That(unkeyedOnlyContainer.ResolveKeyedNullable<SqlStorage, PrimaryKey>(), Is.Null);
+        }
+
+        [Test]
+        public void TestBindKeyed_ThreeArg_DoesNotRegisterConcreteKeyedLookup()
+        {
+            using var container = new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+            }).Build();
+
+            var byKey = container.ResolveKeyed<IStorage, PrimaryKey>();
+            var byInterface = container.Resolve<IStorage>();
+            var byConcrete = container.Resolve<SqlStorage>();
+
+            Assert.That(byInterface, Is.SameAs(byKey));
+            Assert.That(byConcrete, Is.SameAs(byKey));
+            Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<SqlStorage, PrimaryKey>());
+            Assert.That(container.ResolveKeyedNullable<SqlStorage, PrimaryKey>(), Is.Null);
+        }
+
+        [Test]
+        public void TestBindKeyed_TwoArg_MixedWithUnkeyedAndMultiKey_ResolvesEachAndAll()
+        {
+            using var container = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<ConfigurableStorage>().FromMethod(_ => new ConfigurableStorage("Unkeyed"));
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromMethod(_ => new ConfigurableStorage("Primary"));
+                b.BindKeyed<ConfigurableStorage, SecondaryKey>().FromMethod(_ => new ConfigurableStorage("Secondary"));
+            }).Build();
+
+            var unkeyed = container.Resolve<ConfigurableStorage>();
+            var primary = container.ResolveKeyed<ConfigurableStorage, PrimaryKey>();
+            var secondary = container.ResolveKeyed<ConfigurableStorage, SecondaryKey>();
+            var all = container.ResolveAll<ConfigurableStorage>();
+
+            Assert.That(unkeyed.Name, Is.EqualTo("Unkeyed"));
+            Assert.That(primary.Name, Is.EqualTo("Primary"));
+            Assert.That(secondary.Name, Is.EqualTo("Secondary"));
+            Assert.That(all, Is.EqualTo(new[] { unkeyed, primary, secondary }));
+        }
+
+        [Test]
+        public void TestBindKeyed_TwoArg_DuplicateSameKey_ResolvesFirstForKeyAndAllInResolveAll()
+        {
+            using var container = new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromMethod(_ => new ConfigurableStorage("First"));
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromMethod(_ => new ConfigurableStorage("Second"));
+            }).Build();
+
+            var resolved = container.ResolveKeyed<ConfigurableStorage, PrimaryKey>();
+            var all = container.ResolveAll<ConfigurableStorage>();
+
+            Assert.That(resolved.Name, Is.EqualTo("First"));
+            Assert.That(all, Has.Count.EqualTo(2));
+            Assert.That(all[0].Name, Is.EqualTo("First"));
+            Assert.That(all[1].Name, Is.EqualTo("Second"));
+        }
+
+        [Test]
+        public void TestBindKeyed_TwoArg_MissingFromDelegateOrNullFactory_ThrowsOnBuild()
+        {
+            var missingFrom = new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<SqlStorage, PrimaryKey>();
+            });
+            var missingEx = Assert.Throws<InvalidOperationException>(() => missingFrom.Build());
+            Assert.That(missingEx!.Message, Is.EqualTo($"The from delegate for Binding with Concrete type {typeof(SqlStorage)} is null"));
+
+            var nullFactory = new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromMethod(_ => null!);
+            });
+            var nullEx = Assert.Throws<InvalidOperationException>(() => nullFactory.Build());
+            Assert.That(nullEx!.Message, Is.EqualTo($"Could not create object for Binding with Concrete type {typeof(ConfigurableStorage)}"));
+        }
     }
 }

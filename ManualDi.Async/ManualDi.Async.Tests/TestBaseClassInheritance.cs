@@ -205,7 +205,8 @@ namespace AssemblyA
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
             var driverA = CSharpGeneratorDriver.Create(new ManualDiSourceGenerator());
-            driverA.RunGeneratorsAndUpdateCompilation(compA, out var outputCompA, out _);
+            driverA.RunGeneratorsAndUpdateCompilation(compA, out var outputCompA, out var genDiagnosticsA);
+            Assert.That(genDiagnosticsA, Is.Empty);
 
             using var ms = new System.IO.MemoryStream();
             var emitResult = outputCompA.Emit(ms);
@@ -233,7 +234,8 @@ namespace AssemblyB
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
             var driver = CSharpGeneratorDriver.Create(new ManualDiSourceGenerator());
-            driver.RunGeneratorsAndUpdateCompilation(compB, out var outputComp, out _);
+            driver.RunGeneratorsAndUpdateCompilation(compB, out var outputComp, out var genDiagnosticsB);
+            Assert.That(genDiagnosticsB, Is.Empty);
 
             var errors = outputComp.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error).ToList();
             foreach (var error in errors)
@@ -456,7 +458,8 @@ namespace AssemblyA
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
             var driverA = CSharpGeneratorDriver.Create(new ManualDiSourceGenerator());
-            driverA.RunGeneratorsAndUpdateCompilation(compA, out var outputCompA, out _);
+            driverA.RunGeneratorsAndUpdateCompilation(compA, out var outputCompA, out var genDiagnosticsA);
+            Assert.That(genDiagnosticsA, Is.Empty);
 
             using var msA = new System.IO.MemoryStream();
             Assert.That(outputCompA.Emit(msA).Success, Is.True);

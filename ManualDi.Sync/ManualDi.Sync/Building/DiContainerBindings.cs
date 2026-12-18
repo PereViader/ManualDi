@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace ManualDi.Sync
@@ -151,7 +150,6 @@ namespace ManualDi.Sync
             return binding;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DiContainer Build()
         {
             return Build(parentDiContainer);

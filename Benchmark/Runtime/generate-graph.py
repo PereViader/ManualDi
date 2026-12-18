@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import argparse
 import os
+import sys
 
 def generate_graph(csv_path, output_path):
     """
@@ -15,19 +16,19 @@ def generate_graph(csv_path, output_path):
     # --- 1. Data Loading and Validation ---
     # Check if the input file exists
     if not os.path.exists(csv_path):
-        print(f"Error: Input file not found at '{csv_path}'")
-        return
+        print(f"Error: Input file not found at '{csv_path}'", file=sys.stderr)
+        return False
 
     # Read the data from the CSV file
     try:
         df = pd.read_csv(csv_path)
         # Basic validation for required columns
         if not {'Container', 'Time', 'GC'}.issubset(df.columns):
-            print("Error: CSV file must contain 'Container', 'Time', and 'GC' columns.")
-            return
+            print("Error: CSV file must contain 'Container', 'Time', and 'GC' columns.", file=sys.stderr)
+            return False
     except Exception as e:
-        print(f"Error reading or parsing the CSV file: {e}")
-        return
+        print(f"Error reading or parsing the CSV file: {e}", file=sys.stderr)
+        return False
 
     # --- 2. Plotting Logic ---
     barWidth = 0.35
@@ -65,8 +66,10 @@ def generate_graph(csv_path, output_path):
     try:
         plt.savefig(output_path, bbox_inches='tight')
         print(f"Graph successfully generated and saved to '{output_path}'")
+        return True
     except Exception as e:
-        print(f"Error saving the graph: {e}")
+        print(f"Error saving the graph: {e}", file=sys.stderr)
+        return False
 
 
 def main():
@@ -91,7 +94,8 @@ def main():
     )
 
     args = parser.parse_args()
-    generate_graph(args.input, args.output)
+    if not generate_graph(args.input, args.output):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

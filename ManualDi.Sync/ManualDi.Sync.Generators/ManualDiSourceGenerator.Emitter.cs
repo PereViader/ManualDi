@@ -29,7 +29,6 @@ namespace ManualDi.Sync.Generators
                 var hasRefParams = HasRefParameters(data.ConstructorParameters);
 
                 stringBuilder.Append($$"""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Sync.Binding<{{data.ClassName}}> FromConstructor{{closedTypeParameters}}(this global::ManualDi.Sync.Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
                     {
             """);
@@ -74,7 +73,6 @@ namespace ManualDi.Sync.Generators
 
             // Default
             stringBuilder.Append($$"""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Sync.Binding<{{data.ClassName}}> Default{{closedTypeParameters}}(this global::ManualDi.Sync.Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
                     {
 
@@ -98,7 +96,6 @@ namespace ManualDi.Sync.Generators
                             return DefaultImpl{{(data.TypeParameters is not null ? $"<{data.ClassName}, {data.TypeParameters}>" : "")}}(binding);
                         }
 
-                        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                         {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Sync.Binding<{{defaultImplTypeParam}}> DefaultImpl{{defaultImplTypeParameters}}(global::ManualDi.Sync.Binding<{{defaultImplTypeParam}}> binding) where {{defaultImplTypeParam}} : {{data.ClassName}}{{data.TypeParameterConstraints}}
                         {
 

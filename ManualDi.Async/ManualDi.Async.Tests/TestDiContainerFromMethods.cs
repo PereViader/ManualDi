@@ -303,4 +303,28 @@ public class TestDiContainerFromMethods
             "parent_initialize",
         }));
     }
+
+    [Test]
+    public void TestGetFromDelegateNullableAndGetFromAsyncDelegateNullable()
+    {
+        var bindings = new DiContainerBindings();
+
+        var unsetBinding = bindings.Bind<string>();
+        Assert.That(unsetBinding.GetFromDelegateNullable(), Is.Null);
+        Assert.That(unsetBinding.GetFromAsyncDelegateNullable(), Is.Null);
+
+        FromDelegate syncDelegate = _ => "sync";
+        var syncBinding = bindings.Bind<object>().FromMethod(syncDelegate);
+        Assert.That(syncBinding.GetFromDelegateNullable(), Is.SameAs(syncDelegate));
+        Assert.That(syncBinding.GetFromAsyncDelegateNullable(), Is.Null);
+
+        FromAsyncDelegate asyncDelegate = (_, _) => Task.FromResult<object?>("async");
+        var asyncBinding = bindings.Bind<IDisposable>().FromMethodAsync(asyncDelegate);
+        Assert.That(asyncBinding.GetFromAsyncDelegateNullable(), Is.SameAs(asyncDelegate));
+        Assert.That(asyncBinding.GetFromDelegateNullable(), Is.Null);
+
+        var instanceBinding = bindings.Bind<Exception>().FromInstance(new Exception());
+        Assert.That(instanceBinding.GetFromDelegateNullable(), Is.Null);
+        Assert.That(instanceBinding.GetFromAsyncDelegateNullable(), Is.Null);
+    }
 }

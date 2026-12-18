@@ -4,7 +4,7 @@ using Object = UnityEngine.Object;
 namespace ManualDi.Async.Unity3d
 {
     //This class is shared between the Sync and Async packages
-    public static class BindingUnity3dSyncExtensions
+    public static class BindingUnity3dExtensions
     {
         #region From GameObject
         

@@ -12,7 +12,6 @@ namespace ManualDi.Sync
             return binding;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding Dispose<TBinding>(
             this TBinding binding,
             InstanceContainerDelegate disposeDelegate

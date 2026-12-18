@@ -30,13 +30,20 @@ public class TestManualDiLifecycleAnalyzer
         return references;
     }
 
-    private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string code)
+    private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(
+        string code,
+        LanguageVersion? languageVersion = null,
+        bool allowUnsafe = false)
     {
+        var parseOptions = languageVersion.HasValue
+            ? CSharpParseOptions.Default.WithLanguageVersion(languageVersion.Value)
+            : CSharpParseOptions.Default;
+
         var compilation = CSharpCompilation.Create(
             "AssemblyName",
-            [CSharpSyntaxTree.ParseText(SourceText.From(code, Encoding.UTF8))],
+            [CSharpSyntaxTree.ParseText(SourceText.From(code, Encoding.UTF8), parseOptions)],
             References,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: allowUnsafe)
                 .WithNullableContextOptions(NullableContextOptions.Enable));
 
         var compilationWithAnalyzers = compilation.WithAnalyzers(
@@ -346,5 +353,604 @@ public class TestManualDiLifecycleAnalyzer
             .Select(output => output.Reason)
             .ToList();
         Assert.That(reasons, Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void SupportedDiagnostics_ContainsExpectedMdiDescriptors()
+    {
+        var analyzer = new ManualDiLifecycleAnalyzer();
+        var ids = analyzer.SupportedDiagnostics.Select(d => d.Id).ToList();
+        Assert.That(ids, Is.EqualTo(new[]
+        {
+            "MDI001", "MDI002", "MDI003", "MDI004", "MDI005",
+            "MDI006", "MDI007", "MDI008", "MDI009"
+        }));
+    }
+
+    [Test]
+    public async Task Analyzer_StaticAttributedAndPartialStaticClasses_ReportsMdi002AndGeneratorsSkipEmission()
+    {
+        const string code = """
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                [ManualDi]
+                public static class StaticDi { }
+
+                [ManualDiInjectable]
+                internal static class StaticInjectable { }
+
+                [ManualDi]
+                [ManualDiInjectable]
+                public static class StaticBoth { }
+
+                [ManualDi]
+                [ManualDiInjectable]
+                public partial class PartialStatic { }
+
+                public static partial class PartialStatic { }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code);
+        var mdi002 = diagnostics.Where(d => d.Id == "MDI002").ToList();
+        Assert.That(mdi002, Has.Count.EqualTo(4));
+        Assert.That(mdi002, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.That(diagnostics.Where(d => d.Id != "MDI002"), Is.Empty);
+
+        var (diCode, diDiag) = GeneratorTestHelper.Generate(code);
+        Assert.That(diDiag.Where(d => d.Severity == DiagnosticSeverity.Error), Is.Empty);
+        Assert.That(diCode, Is.Empty);
+
+        var (injCode, injDiag) = GeneratorTestHelper.GenerateInjectable(code);
+        Assert.That(injDiag.Where(d => d.Severity == DiagnosticSeverity.Error), Is.Empty);
+        Assert.That(injCode, Is.Empty);
+    }
+
+    [Test]
+    public async Task Analyzer_InaccessibleAttributedClasses_ReportsMdi003OncePerType()
+    {
+        const string code = """
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public class Outer
+                {
+                    [ManualDi]
+                    private class PrivateDi { }
+
+                    [ManualDiInjectable]
+                    protected class ProtectedInjectable { }
+
+                    [ManualDi]
+                    [ManualDiInjectable]
+                    private protected class PrivateProtectedBoth { }
+
+                    private class PrivateMiddle
+                    {
+                        [ManualDi]
+                        [ManualDiInjectable]
+                        public class PublicLeaf { }
+                    }
+
+                    protected class ProtectedMiddle
+                    {
+                        [ManualDi]
+                        public class PublicInProtected { }
+                    }
+
+                    private protected class PrivateProtectedMiddle
+                    {
+                        [ManualDi]
+                        public class PublicInPrivateProtected { }
+                    }
+                }
+
+                public partial class PartialInaccessibleContainer
+                {
+                    [ManualDi]
+                    partial class PartialPrivate { }
+
+                    private partial class PartialPrivate { }
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code);
+        var mdi003 = diagnostics.Where(d => d.Id == "MDI003").ToList();
+        Assert.That(mdi003, Has.Count.EqualTo(7));
+        Assert.That(mdi003, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.That(diagnostics.Where(d => d.Id != "MDI003"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Analyzer_SkippedLifecycleMethods_ReportsMdi004()
+    {
+        const string code = """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [ManualDi]
+                public class BadManualDiMethods
+                {
+                    private void Inject(Dep dep) { }
+                    public static void Inject(string s) { }
+                    public void Inject<T>(T value) { }
+                    public async Task Inject(Dep dep, CancellationToken ct) { await Task.Yield(); }
+                    public ValueTask Inject(object o) => default;
+                    public int Inject() => 0;
+
+                    private void Initialize() { }
+                    public static void Initialize(int unused) { }
+                    public void Initialize<T>() { }
+                    public Task Initialize(string x) => Task.CompletedTask;
+                    public void Initialize(Dep dep) { }
+
+                    // InitializeAsync is not supported in ManualDi.Sync
+                    public Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
+                    internal Task InitializeAsync() => Task.CompletedTask;
+                }
+
+                [ManualDiInjectable]
+                public class BadInjectableMethods
+                {
+                    private void Inject(Dep dep) { }
+                    public static void Inject(string s) { }
+                    public void Inject<T>(T value) { }
+                    public Task Inject(Dep dep, CancellationToken ct) => Task.CompletedTask;
+                    public int Inject() => 0;
+
+                    // Non-Inject methods on [ManualDiInjectable]-only classes are allowed without diagnostics
+                    private void Initialize() { }
+                    public Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code);
+        var mdi004 = diagnostics.Where(d => d.Id == "MDI004").ToList();
+        Assert.That(mdi004, Has.Count.EqualTo(18));
+        Assert.That(mdi004, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.That(diagnostics.Where(d => d.Id != "MDI004"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Analyzer_AmbiguousConstructors_ReportsMdi005ForIgnoredConstructorsOnly()
+    {
+        const string code = """
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public class DepA { }
+                public class DepB { }
+
+                [ManualDi]
+                public class TwoPublicCtors
+                {
+                    public TwoPublicCtors(DepA a) { }
+                    public TwoPublicCtors(DepB b) { }
+                }
+
+                [ManualDi]
+                public class InternalBeforePublicCtor
+                {
+                    internal InternalBeforePublicCtor(DepA a) { }
+                    public InternalBeforePublicCtor(DepB b) { }
+                }
+
+                [ManualDi]
+                public class InternalAndProtectedInternalCtors
+                {
+                    internal InternalAndProtectedInternalCtors(DepA a) { }
+                    protected internal InternalAndProtectedInternalCtors(DepB b) { }
+                }
+
+                [ManualDi]
+                public class TwoInternalCtors
+                {
+                    internal TwoInternalCtors(DepA a) { }
+                    internal TwoInternalCtors(DepB b) { }
+                }
+
+                // Allowed cases:
+                [ManualDi]
+                public class PublicAndPrivateCtor
+                {
+                    public PublicAndPrivateCtor(DepA a) { }
+                    private PublicAndPrivateCtor() { }
+                }
+
+                [ManualDi]
+                public abstract class AbstractMultipleCtors
+                {
+                    protected AbstractMultipleCtors(DepA a) { }
+                    public AbstractMultipleCtors(DepB b) { }
+                    internal AbstractMultipleCtors() { }
+                }
+
+                [ManualDiInjectable]
+                public class InjectableMultipleCtors
+                {
+                    public InjectableMultipleCtors(DepA a) { }
+                    public InjectableMultipleCtors(DepB b) { }
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code);
+        var mdi005 = diagnostics.Where(d => d.Id == "MDI005").ToList();
+        Assert.That(mdi005, Has.Count.EqualTo(4));
+        Assert.That(mdi005, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.That(diagnostics.Where(d => d.Id != "MDI005"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Analyzer_MultipleInjectMethods_ReportsMdi006ForIgnoredOverloadsOnly()
+    {
+        const string code = """
+            using System.Threading.Tasks;
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public class DepA { }
+                public class DepB { }
+
+                [ManualDi]
+                public class BaseService
+                {
+                    public void Inject(DepA a) { }
+                }
+
+                [ManualDi]
+                public class DerivedService : BaseService
+                {
+                    public void Inject(DepB b) { }
+                }
+
+                [ManualDi]
+                [ManualDiInjectable]
+                public class TwoPublicInjects
+                {
+                    public void Inject(DepA a) { }
+                    public void Inject(DepB b) { }
+                }
+
+                [ManualDi]
+                public class InternalAndPublicInject
+                {
+                    internal void Inject(DepA a) { }
+                    public void Inject(DepB b) { }
+                }
+
+                [ManualDiInjectable]
+                public class TwoInternalInjects
+                {
+                    internal void Inject(DepA a) { }
+                    internal void Inject(DepB b) { }
+                }
+
+                [ManualDi]
+                public class ValidAndSkippedInject
+                {
+                    public void Inject(DepA a) { }
+                    private void Inject() { }
+                    public Task Inject(DepB b) => Task.CompletedTask;
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code);
+        var mdi006 = diagnostics.Where(d => d.Id == "MDI006").ToList();
+        Assert.That(mdi006, Has.Count.EqualTo(3));
+        Assert.That(mdi006, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
+
+        var mdi004 = diagnostics.Where(d => d.Id == "MDI004").ToList();
+        Assert.That(mdi004, Has.Count.EqualTo(2));
+        Assert.That(diagnostics.Where(d => d.Id is not ("MDI004" or "MDI006")), Is.Empty);
+    }
+
+    [Test]
+    public async Task Analyzer_InvalidKeyedPlacementAndKeyType_ReportsMdi007AndMdi008()
+    {
+        const string code = """
+            using System;
+            using System.Collections.Generic;
+            using System.Diagnostics.CodeAnalysis;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public struct GenericKey<T> { }
+                public enum KeyEnum { One }
+                public class RefKey { }
+                public interface IKeyInterface { }
+                public class Dep { }
+
+                [ManualDi]
+                public unsafe class InvalidMemberKeyed
+                {
+                    [Keyed(typeof(KeyA))]
+                    public Dep? NonRequiredProp { get; set; }
+
+                    [Keyed(typeof(KeyA))]
+                    public Dep? NonRequiredField;
+
+                    [Keyed(typeof(KeyA))]
+                    public required Dep PrivateSetterProp { get; private set; }
+
+                    [Keyed(typeof(KeyA))]
+                    public required readonly Dep ReadonlyRequiredField;
+
+                    [Keyed(typeof(KeyA))]
+                    public required int* PointerProp { get; init; }
+
+                    [Keyed(typeof(KeyA))]
+                    public required List<Dep> ListProp { get; init; }
+
+                    [Keyed(typeof(KeyA))]
+                    public required IDiContainer ContainerProp { get; init; }
+
+                    [Keyed(typeof(KeyA))]
+                    public required CancellationToken CtProp { get; init; }
+
+                    [SetsRequiredMembers]
+                    public InvalidMemberKeyed()
+                    {
+                        PrivateSetterProp = new Dep();
+                        ReadonlyRequiredField = new Dep();
+                        PointerProp = null;
+                        ListProp = new List<Dep>();
+                        ContainerProp = null!;
+                        CtProp = default;
+                    }
+                }
+
+                public sealed class SealedNonAttributedWithRequired
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep Prop { get; init; }
+                }
+
+                [ManualDi]
+                public sealed class SealedSetsRequiredMembers
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep Prop { get; init; }
+
+                    [SetsRequiredMembers]
+                    public SealedSetsRequiredMembers()
+                    {
+                        Prop = new Dep();
+                    }
+                }
+
+                public class NonAttributedCtorKeyed
+                {
+                    public NonAttributedCtorKeyed([Keyed(typeof(KeyA))] Dep dep) { }
+                }
+
+                [ManualDiInjectable]
+                public class InjectableCtorKeyed
+                {
+                    public InjectableCtorKeyed([Keyed(typeof(KeyA))] Dep dep) { }
+                }
+
+                [ManualDi]
+                public abstract class AbstractCtorKeyed
+                {
+                    protected AbstractCtorKeyed([Keyed(typeof(KeyA))] Dep dep) { }
+                }
+
+                [ManualDi]
+                public class InvalidParamKeyed
+                {
+                    public InvalidParamKeyed(
+                        [Keyed(typeof(KeyA))] out Dep outDep,
+                        [Keyed(typeof(KeyA))] IDiContainer container,
+                        [Keyed(typeof(KeyA))] CancellationToken ct,
+                        [Keyed(typeof(KeyA))] Dep[] arr,
+                        [Keyed(typeof(KeyA))] IReadOnlyList<Dep> list)
+                    {
+                        outDep = new Dep();
+                    }
+
+                    public void Inject(
+                        [Keyed(typeof(KeyA))] out Dep outDep,
+                        [Keyed(typeof(KeyA))] IDiContainer container,
+                        [Keyed(typeof(KeyA))] CancellationToken ct,
+                        [Keyed(typeof(KeyA))] IEnumerable<Dep> items)
+                    {
+                        outDep = new Dep();
+                    }
+
+                    public void Initialize([Keyed(typeof(KeyA))] Dep dep) { }
+                    public Task InitializeAsync([Keyed(typeof(KeyA))] CancellationToken ct) => Task.CompletedTask;
+                }
+
+                [ManualDi]
+                public class InvalidKeyTypes<TUnconstrained, TStruct, TUnmanaged>
+                    where TStruct : struct
+                    where TUnmanaged : unmanaged
+                {
+                    public InvalidKeyTypes(
+                        [Keyed(typeof(RefKey))] Dep a,
+                        [Keyed(typeof(IKeyInterface))] Dep b,
+                        [Keyed(typeof(int?))] Dep c,
+                        [Keyed(typeof(KeyA?))] Dep d,
+                        [Keyed(typeof(void))] Dep e,
+                        [Keyed(typeof(GenericKey<>))] Dep f,
+                        [Keyed(null!)] Dep g,
+                        [Keyed(typeof(TUnconstrained))] Dep h,
+                        [Keyed(typeof(KeyEnum))] Dep validEnum,
+                        [Keyed(typeof(GenericKey<int>))] Dep validClosedGeneric,
+                        [Keyed(typeof(TStruct))] Dep validStructParam,
+                        [Keyed(typeof(TUnmanaged))] Dep validUnmanagedParam)
+                    {
+                    }
+                }
+
+                public static class ReflectionInvokeWithInvalidLambdaKey
+                {
+                    public static void Test(IDiContainer c)
+                    {
+                        Action<Dep> lambda = ([Keyed(typeof(RefKey))] Dep d) => { };
+                        Action<Dep> validLambda = ([Keyed(typeof(KeyA))] Dep d) => { };
+                    }
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code, LanguageVersion.Preview, allowUnsafe: true);
+        var mdi007 = diagnostics.Where(d => d.Id == "MDI007").ToList();
+        var mdi008 = diagnostics.Where(d => d.Id == "MDI008").ToList();
+
+        Assert.That(mdi007, Has.Count.EqualTo(24));
+        Assert.That(mdi007, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Error));
+
+        Assert.That(mdi008, Has.Count.EqualTo(9));
+        Assert.That(mdi008, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Test]
+    public async Task Analyzer_ValidKeyedUsagesAndReflectionTargets_NoDiagnostics()
+    {
+        const string code = """
+            using System;
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public class Dep { }
+
+                public class UnsealedBaseWithRequired
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep BaseProp { get; init; }
+                }
+
+                [ManualDi]
+                [ManualDiInjectable]
+                public class ValidService : UnsealedBaseWithRequired
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep DerivedField;
+
+                    public ValidService(
+                        [Keyed(typeof(KeyA))] Dep a,
+                        [Keyed(typeof(KeyA))] ref Dep b,
+                        [Keyed(typeof(KeyA))] int[,] matrix)
+                    {
+                    }
+
+                    public void Inject(
+                        [Keyed(typeof(KeyA))] Dep? a,
+                        [Keyed(typeof(KeyA))] ref Dep b,
+                        [Keyed(typeof(KeyA))] int[,]? matrix)
+                    {
+                    }
+
+                    public void CustomDelegateMethod([Keyed(typeof(KeyA))] Dep d) { }
+                }
+
+                public static class ReflectionHelpers
+                {
+                    public static void InvokeMe([Keyed(typeof(KeyA))] Dep d) { }
+
+                    public static void Register()
+                    {
+                        Action<Dep> a = ([Keyed(typeof(KeyA))] Dep d) => { };
+                        void Local([Keyed(typeof(KeyA))] Dep d) { }
+                    }
+                }
+
+                public class Outer
+                {
+                    [ManualDi]
+                    private class SkippedPrivateWithValidKeyed
+                    {
+                        [Keyed(typeof(KeyA))]
+                        public required Dep Prop { get; init; }
+
+                        public SkippedPrivateWithValidKeyed([Keyed(typeof(KeyA))] Dep dep) { }
+                        public void Inject([Keyed(typeof(KeyA))] Dep dep) { }
+                    }
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code, LanguageVersion.Preview);
+        Assert.That(diagnostics.Where(d => d.Id != "MDI003"), Is.Empty);
+        Assert.That(diagnostics.Count(d => d.Id == "MDI003"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Analyzer_UnresolvableRequiredMembers_ReportsMdi009()
+    {
+        const string code = """
+            using System.Diagnostics.CodeAnalysis;
+            using ManualDi.Sync;
+
+            namespace TestNs
+            {
+                public class Dep { }
+
+                [ManualDi]
+                public unsafe class PointerRequiredBase
+                {
+                    public required int* Ptr { get; init; }
+                }
+
+                [ManualDi]
+                public class DerivedFromPointerRequired : PointerRequiredBase
+                {
+                }
+
+                [ManualDi]
+                public class PrivateSetterRequired
+                {
+                    public required Dep Prop { get; private set; }
+                }
+
+                [ManualDi]
+                public class ReadonlyFieldRequired
+                {
+                    public required readonly Dep Field = new Dep();
+                }
+
+                [ManualDi]
+                public unsafe class SetsRequiredOk
+                {
+                    public required int* Ptr { get; init; }
+
+                    [SetsRequiredMembers]
+                    public SetsRequiredOk() => Ptr = null;
+                }
+
+                [ManualDi]
+                public abstract unsafe class AbstractWithUnresolvableRequired
+                {
+                    public required int* Ptr { get; init; }
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code, LanguageVersion.Preview, allowUnsafe: true);
+        var mdi009 = diagnostics.Where(d => d.Id == "MDI009").ToList();
+        Assert.That(mdi009, Has.Count.EqualTo(4));
+        Assert.That(mdi009, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
+        Assert.That(diagnostics.Where(d => d.Id != "MDI009"), Is.Empty);
     }
 }

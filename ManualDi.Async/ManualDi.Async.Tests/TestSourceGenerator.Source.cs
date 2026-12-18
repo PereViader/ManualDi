@@ -75,6 +75,7 @@ namespace SomeNamespace.Subnamespace
         }
     }
 
+#pragma warning disable MDI004
     [ManualDi]
     public class TaskInitialize
     {
@@ -83,6 +84,7 @@ namespace SomeNamespace.Subnamespace
             return Task.CompletedTask;
         }
     }
+#pragma warning restore MDI004
 
     [ManualDi]
     public abstract class Abstract
@@ -120,6 +122,7 @@ namespace SomeNamespace.Subnamespace
         }
     }
 
+#pragma warning disable MDI004
     [ManualDi]
     class StaticInitialize
     {
@@ -127,6 +130,7 @@ namespace SomeNamespace.Subnamespace
         {
         }
     }
+#pragma warning restore MDI004
 
     [ManualDi]
     class InternalInject
@@ -144,6 +148,7 @@ namespace SomeNamespace.Subnamespace
         }
     }
 
+#pragma warning disable MDI004
     [ManualDi]
     class StaticInject
     {
@@ -151,6 +156,7 @@ namespace SomeNamespace.Subnamespace
         {
         }
     }
+#pragma warning restore MDI004
 
     [ManualDi]
     class ConstructorWithGenericArgument
@@ -228,6 +234,7 @@ namespace SomeNamespace.Subnamespace
         {
         }
 
+#pragma warning disable MDI002, MDI003
         [ManualDi]
         private class PrivateNested
         {
@@ -237,6 +244,7 @@ namespace SomeNamespace.Subnamespace
         static class StaticNested
         {
         }
+#pragma warning restore MDI002, MDI003
     }
 
     [ManualDi]
@@ -297,6 +305,7 @@ namespace SomeNamespace.Subnamespace
     }
 }
 
+#pragma warning disable MDI005, MDI006
 [ManualDi]
 class MultipleOfEach
 {
@@ -308,6 +317,7 @@ class MultipleOfEach
 
     internal void Initialize() { } // <- it should use this one
 }
+#pragma warning restore MDI005, MDI006
 
 [ManualDi]
 class InjectContainer
@@ -315,6 +325,7 @@ class InjectContainer
     public InjectContainer(IDiContainer c, CancellationToken ct) { } // The container should be provided as is
 }
 
+#pragma warning disable MDI004
 [ManualDi]
 partial class Partial
 {
@@ -338,6 +349,7 @@ partial class PartialAttributeOnSecond
 {
     public void Initialize() { }
 }
+#pragma warning restore MDI004
 
 [ManualDi]
 class InitializeAsyncCheck

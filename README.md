@@ -99,7 +99,7 @@ In the section below we will add two examples to see an example of the lifecycle
 ## ManualDi.Sync sample
 
 ```csharp
-using DiContainer diContainer = new DiContainerBindings()
+using IDiContainer diContainer = new DiContainerBindings()
     .Install(b => {
         // Setup the instances involved in the object graph
         // The order of instantiation, injection and subsequent initialization is the reverse of the dependency graph
@@ -161,7 +161,7 @@ OtherClass.Dispose
 ## ManualDi.Async sample
 
 ```csharp
-await using DiContainer diContainer = await new DiContainerBindings()
+await using IDiContainer diContainer = await new DiContainerBindings()
     .Install(b => {
         // Setup the instances involved in the object graph
         // The order of instantiation, injection and subsequent initialization is the reverse of the dependency graph
@@ -173,7 +173,7 @@ await using DiContainer diContainer = await new DiContainerBindings()
         // Instruct the container the Startup logic to run once all dependencies created and initialized.
         b.QueueStartupAsync<Startup>(static (startup, ct) => startup.Execute(ct));
     })
-    .Build(CancellationToken.None);
+    .Build();
 
 public interface IOtherClass { }
 
@@ -817,9 +817,8 @@ else
 ```
 
 # Failure debug report
-(ManualDi.Async**)
 
-An async object graph might sometimes be complicated to understand the order things will run. When an exception happens during the DiContainer creation and initialization it can sometimes be difficult to understand why.
+An object graph might sometimes be complicated to understand the order things will run. When an exception happens during the DiContainer creation and initialization it can sometimes be difficult to understand why.
 
 The failure debug report adds extra data to the exception when one is thrown so that you can better understand the order in which things run.
 
@@ -837,7 +836,7 @@ try
             b.Bind<string>();
         })
         .WithFailureDebugReport()  // enable the report
-        .Build(CancellationToken.None);
+        .Build();
 }
 catch (Exception e)
 {
@@ -850,8 +849,8 @@ catch (Exception e)
 The report will return the order of creation, injection and initialization. The example above returns 
 
 ```csharp
-Apparent: System.String, Concrete: System.String
-Apparent: System.Object, Concrete: System.Object
+Concrete: System.String
+Concrete: System.Object
 ```
 
 Note: If you think there is some other piece of data that should be added open a discussion with the suggestion.

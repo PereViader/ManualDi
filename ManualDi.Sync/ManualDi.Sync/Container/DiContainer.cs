@@ -2,13 +2,17 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 
 namespace ManualDi.Sync
 {
     public sealed class DiContainer : IDiContainer
     {
+        public const string FailureDebugReportKey = "ManualDi.FailureDebugReport";
+
         private readonly Dictionary<IntPtr, BindingNode> allBindings;
+        private readonly List<Binding>? resolvedBindings;
         private readonly IDiContainer? parentDiContainer;
         private readonly CancellationTokenSource cancellationTokenSource;
         
@@ -24,14 +28,36 @@ namespace ManualDi.Sync
             IDiContainer? parentDiContainer,
             CancellationTokenSource cancellationTokenSource,
             int? initializationsCount = null, 
-            int? disposablesCount = null)
+            int? disposablesCount = null,
+            bool failureDebugReportEnabled = false)
         {
             diContainerInitializer = new(initializationsCount);
             diContainerDisposer = new(disposablesCount);
 
             this.allBindings = allBindings;
+            resolvedBindings = failureDebugReportEnabled ? new(allBindings.Count) : null;
             this.parentDiContainer = parentDiContainer;
             this.cancellationTokenSource = cancellationTokenSource;
+        }
+
+        /// <summary>
+        /// Returns a diagnostic report listing bindings resolved during container construction in resolution order.
+        /// Returns an empty string when <see cref="DiContainerBindings.WithFailureDebugReport"/> was not enabled.
+        /// </summary>
+        public string GetFailureDebugReport()
+        {
+            if (resolvedBindings is null)
+            {
+                return string.Empty;
+            }
+
+            var stringBuilder = new StringBuilder();
+            foreach (var binding in resolvedBindings)
+            {
+                stringBuilder.AppendLine($"Concrete: {binding.ConcreteType}");
+            }
+
+            return stringBuilder.ToString();
         }
 
         public void Initialize()
@@ -76,24 +102,9 @@ namespace ManualDi.Sync
             var previousInjectedBinding = injectedBinding;
             injectedBinding = binding;
 
-            if (injectedBinding.FromDelegate is null)
-            {
-                ThrowHelper.ThrowFromDelegateIsNull(injectedBinding);
-            }
-
-            object? instance;
-            if (injectedBinding.FromDelegate is FromDelegate fromDelegate)
-            {
-                instance = fromDelegate.Invoke(this);
-                if (instance is null)
-                {
-                    ThrowHelper.ThrowCouldNotCreateObject(injectedBinding);
-                }
-            }
-            else
-            {
-                instance = injectedBinding.FromDelegate;
-            }
+            var instance = resolvedBindings is null
+                ? CreateInstance(binding)
+                : CreateInstanceWithDebugReport(binding, resolvedBindings);
 
             binding.Instance = instance;
             
@@ -115,6 +126,44 @@ namespace ManualDi.Sync
             }
 
             return instance;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private object CreateInstance(Binding binding)
+        {
+            if (binding.FromDelegate is null)
+            {
+                ThrowHelper.ThrowFromDelegateIsNull(binding);
+            }
+
+            if (binding.FromDelegate is FromDelegate fromDelegate)
+            {
+                var instance = fromDelegate.Invoke(this);
+                if (instance is null)
+                {
+                    ThrowHelper.ThrowCouldNotCreateObject(binding);
+                }
+
+                return instance;
+            }
+
+            return binding.FromDelegate;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private object CreateInstanceWithDebugReport(Binding binding, List<Binding> reportBindings)
+        {
+            try
+            {
+                var instance = CreateInstance(binding);
+                reportBindings.Add(binding);
+                return instance;
+            }
+            catch
+            {
+                reportBindings.Add(binding);
+                throw;
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -169,6 +218,11 @@ namespace ManualDi.Sync
         public void QueueDispose(Action disposableAction)
         {
             diContainerDisposer.QueueDispose(disposableAction);
+        }
+
+        internal void QueueDisposeObject(object disposable)
+        {
+            diContainerDisposer.QueueDisposeObject(disposable);
         }
 
         public void Dispose()

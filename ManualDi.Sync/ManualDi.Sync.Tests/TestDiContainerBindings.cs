@@ -1,6 +1,7 @@
 using NSubstitute;
 using NUnit.Framework;
 using System;
+using System.Threading;
 
 namespace ManualDi.Sync.Tests;
 
@@ -64,24 +65,40 @@ public class TestDiContainerBindings
     }
     
     [Test]
+    public void TestQueueDisposeDisposable()
+    {
+        var disposable = Substitute.For<IDisposable>();
+
+        var container = new DiContainerBindings()
+            .Install(b => b.QueueDispose(disposable))
+            .Build();
+
+        disposable.DidNotReceive().Dispose();
+
+        container.Dispose();
+
+        disposable.Received(1).Dispose();
+    }
+
+    [Test]
     public void TestQueueInject()
     {
         var injectionDelegate = Substitute.For<ContainerDelegate>();
 
         var container = new DiContainerBindings()
-            .Install(b => b.QueueInjection(injectionDelegate))
+            .Install(b => b.QueueInject(injectionDelegate))
             .Build();
 
         injectionDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
     }
 
     [Test]
-    public void TestQueueInitialization()
+    public void TestQueueInitialize()
     {
         var initializationDelegate = Substitute.For<ContainerDelegate>();
 
         var container = new DiContainerBindings()
-            .Install(b => b.QueueInitialization(initializationDelegate))
+            .Install(b => b.QueueInitialize(initializationDelegate))
             .Build();
 
         initializationDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
@@ -98,6 +115,31 @@ public class TestDiContainerBindings
 
         startupDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
     }
+
+    [Test]
+    public void TestQueueStartupWithCancellationToken()
+    {
+        var startup = Substitute.For<Action<string, CancellationToken>>();
+
+        using var cts = new CancellationTokenSource();
+        using var container = new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Install(b =>
+            {
+                b.Bind<string>().FromInstance("hello");
+                b.QueueStartup(startup);
+            })
+            .Build();
+
+        startup.Received(1).Invoke("hello", cts.Token);
+    }
+
+    [Test]
+    public void TestBuildReturnTypeIsIDiContainer()
+    {
+        var returnType = typeof(DiContainerBindings).GetMethod(nameof(DiContainerBindings.Build))!.ReturnType;
+        Assert.That(returnType, Is.EqualTo(typeof(IDiContainer)));
+    }
     
     [Test]
     public void TestQueueOrder()
@@ -110,8 +152,8 @@ public class TestDiContainerBindings
         var container = new DiContainerBindings()
             .Install(b =>
             {
-                b.QueueInjection(injectionDelegate);
-                b.QueueInitialization(initializationDelegate);
+                b.QueueInject(injectionDelegate);
+                b.QueueInitialize(initializationDelegate);
                 b.QueueStartup(startupDelegate);
                 b.QueueDispose(disposeDelegate);
             })

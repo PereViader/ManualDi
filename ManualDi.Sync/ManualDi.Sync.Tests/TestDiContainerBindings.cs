@@ -1,6 +1,7 @@
 using NSubstitute;
 using NUnit.Framework;
 using System;
+using System.Reflection;
 
 namespace ManualDi.Sync.Tests;
 
@@ -426,5 +427,32 @@ public class TestDiContainerBindings
 
         using var container = bindings.Build();
         VisitAll256Pairs(new StressVerifyVisitor(container));
+    }
+
+    [Test]
+    public void TestBindingFieldsAreInternal()
+    {
+        var publicFields = typeof(Binding).GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+        Assert.That(publicFields, Is.Empty);
+
+        var genericPublicFields = typeof(Binding<>).GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+        Assert.That(genericPublicFields, Is.Empty);
+
+        var expectedInternalFields = new[]
+        {
+            "TryToDispose",
+            "FromDelegate",
+            "InjectionDelegate",
+            "InitializationDelegate",
+            "Instance",
+            "isResolving"
+        };
+
+        foreach (var fieldName in expectedInternalFields)
+        {
+            var field = typeof(Binding).GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(field, Is.Not.Null, $"Expected field {fieldName} on Binding");
+            Assert.That(field!.IsAssembly, Is.True, $"Expected field {fieldName} to be internal");
+        }
     }
 }

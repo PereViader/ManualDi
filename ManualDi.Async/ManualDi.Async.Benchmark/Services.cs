@@ -1,106 +1,102 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿namespace ManualDi.Async.Benchmark;
 
-namespace ManualDi.Async.Benchmark;
-
-#pragma warning disable 9113
-[ManualDi] public class Service1();
-[ManualDi] public class Service4(Service3 service3);
-[ManualDi] public class Service5(Service4 service4);
-[ManualDi] public class Service6(Service5 service5);
-[ManualDi] public class Service7(Service6 service6);
-[ManualDi] public class Service8(Service7 service7);
-[ManualDi] public class Service9(Service8 service8);
-[ManualDi] public class Service10(Service9 service9);
-[ManualDi] public class Service11(Service10 service10);
-[ManualDi] public class Service13(Service12 service12);
-[ManualDi] public class Service14(Service13 service13);
-[ManualDi] public class Service15(Service14 service14);
-[ManualDi] public class Service16(Service15 service15);
-[ManualDi] public class Service17(Service16 service16);
-[ManualDi] public class Service18(Service17 service17);
-[ManualDi] public class Service19(Service18 service18);
-[ManualDi] public class Service20(Service19 service19);
-[ManualDi] public class Service21(Service20 service20);
-[ManualDi] public class Service22(Service21 service21);
-[ManualDi] public class Service23(Service22 service22);
-[ManualDi] public class Service24(Service23 service23);
-[ManualDi] public class Service25(Service24 service24);
-[ManualDi] public class Service26(Service25 service25);
-[ManualDi] public class Service27(Service26 service26);
-[ManualDi] public class Service28(Service27 service27);
-[ManualDi] public class Service29(Service28 service28);
-[ManualDi] public class Service30(Service29 service29);
-[ManualDi] public class Service31(Service30 service30);
-[ManualDi] public class Service32(Service31 service31);
-[ManualDi] public class Service33(Service32 service32);
-[ManualDi] public class Service34(Service33 service33);
-[ManualDi] public class Service35(Service34 service34);
-[ManualDi] public class Service36(Service35 service35);
-[ManualDi] public class Service37(Service36 service36);
-[ManualDi] public class Service38(Service37 service37);
-[ManualDi] public class Service39(Service38 service38);
-[ManualDi] public class Service40(Service39 service39);
-[ManualDi] public class Service41(Service40 service40);
-[ManualDi] public class Service42(Service41 service41);
-[ManualDi] public class Service43(Service42 service42);
-[ManualDi] public class Service44(Service43 service43);
-[ManualDi] public class Service45(Service44 service44);
-[ManualDi] public class Service46(Service45 service45);
-[ManualDi] public class Service47(Service46 service46);
-[ManualDi] public class Service48(Service47 service47);
-[ManualDi] public class Service49(Service48 service48);
-[ManualDi] public class Service50(Service49 service49);
-[ManualDi] public class Service51(Service50 service50);
-[ManualDi] public class Service52(Service51 service51);
-[ManualDi] public class Service53(Service52 service52);
-[ManualDi] public class Service54(Service53 service53);
-[ManualDi] public class Service55(Service54 service54);
-[ManualDi] public class Service56(Service55 service55);
-[ManualDi] public class Service57(Service56 service56);
-[ManualDi] public class Service58(Service57 service57);
-[ManualDi] public class Service59(Service58 service58);
-[ManualDi] public class Service60(Service59 service59);
-[ManualDi] public class Service61(Service60 service60);
-[ManualDi] public class Service62(Service61 service61);
-[ManualDi] public class Service63(Service62 service62);
-[ManualDi] public class Service64(Service63 service63);
-[ManualDi] public class Service65(Service64 service64);
-[ManualDi] public class Service66(Service65 service65);
-[ManualDi] public class Service67(Service66 service66);
-[ManualDi] public class Service68(Service67 service67);
-[ManualDi] public class Service69(Service68 service68);
-[ManualDi] public class Service70(Service69 service69);
-[ManualDi] public class Service71(Service70 service70);
-[ManualDi] public class Service72(Service71 service71);
-[ManualDi] public class Service73(Service72 service72);
-[ManualDi] public class Service74(Service73 service73);
-[ManualDi] public class Service75(Service74 service74);
-[ManualDi] public class Service76(Service75 service75);
-[ManualDi] public class Service77(Service76 service76);
-[ManualDi] public class Service78(Service77 service77);
-[ManualDi] public class Service79(Service78 service78);
-[ManualDi] public class Service80(Service79 service79);
-[ManualDi] public class Service81(Service80 service80);
-[ManualDi] public class Service82(Service81 service81);
-[ManualDi] public class Service83(Service82 service82);
-[ManualDi] public class Service84(Service83 service83);
-[ManualDi] public class Service85(Service84 service84);
-[ManualDi] public class Service86(Service85 service85);
-[ManualDi] public class Service87(Service86 service86);
-[ManualDi] public class Service88(Service87 service87);
-[ManualDi] public class Service89(Service88 service88);
-[ManualDi] public class Service90(Service89 service89);
-[ManualDi] public class Service91(Service90 service90);
-[ManualDi] public class Service92(Service91 service91);
-[ManualDi] public class Service93(Service92 service92);
-[ManualDi] public class Service2(Service1 service1);
-[ManualDi] public class Service3(Service2 service2);
-[ManualDi] public class Service94(Service93 service93);
-[ManualDi] public class Service95(Service94 service94);
-[ManualDi] public class Service96(Service95 service95);
-[ManualDi] public class Service97(Service96 service96);
-[ManualDi] public class Service98(Service97 service97);
-[ManualDi] public class Service99(Service98 service98);
-[ManualDi] public class Service100(Service99 service99);
-[ManualDi] public class Service12(Service11 service11);
-#pragma warning restore 9113
+[ManualDi] public class Service1;
+[ManualDi] public class Service2(Service1 service1) { public Service1 Service1 { get; } = service1; }
+[ManualDi] public class Service3(Service2 service2) { public Service2 Service2 { get; } = service2; }
+[ManualDi] public class Service4(Service3 service3) { public Service3 Service3 { get; } = service3; }
+[ManualDi] public class Service5(Service4 service4) { public Service4 Service4 { get; } = service4; }
+[ManualDi] public class Service6(Service5 service5) { public Service5 Service5 { get; } = service5; }
+[ManualDi] public class Service7(Service6 service6) { public Service6 Service6 { get; } = service6; }
+[ManualDi] public class Service8(Service7 service7) { public Service7 Service7 { get; } = service7; }
+[ManualDi] public class Service9(Service8 service8) { public Service8 Service8 { get; } = service8; }
+[ManualDi] public class Service10(Service9 service9) { public Service9 Service9 { get; } = service9; }
+[ManualDi] public class Service11(Service10 service10) { public Service10 Service10 { get; } = service10; }
+[ManualDi] public class Service12(Service11 service11) { public Service11 Service11 { get; } = service11; }
+[ManualDi] public class Service13(Service12 service12) { public Service12 Service12 { get; } = service12; }
+[ManualDi] public class Service14(Service13 service13) { public Service13 Service13 { get; } = service13; }
+[ManualDi] public class Service15(Service14 service14) { public Service14 Service14 { get; } = service14; }
+[ManualDi] public class Service16(Service15 service15) { public Service15 Service15 { get; } = service15; }
+[ManualDi] public class Service17(Service16 service16) { public Service16 Service16 { get; } = service16; }
+[ManualDi] public class Service18(Service17 service17) { public Service17 Service17 { get; } = service17; }
+[ManualDi] public class Service19(Service18 service18) { public Service18 Service18 { get; } = service18; }
+[ManualDi] public class Service20(Service19 service19) { public Service19 Service19 { get; } = service19; }
+[ManualDi] public class Service21(Service20 service20) { public Service20 Service20 { get; } = service20; }
+[ManualDi] public class Service22(Service21 service21) { public Service21 Service21 { get; } = service21; }
+[ManualDi] public class Service23(Service22 service22) { public Service22 Service22 { get; } = service22; }
+[ManualDi] public class Service24(Service23 service23) { public Service23 Service23 { get; } = service23; }
+[ManualDi] public class Service25(Service24 service24) { public Service24 Service24 { get; } = service24; }
+[ManualDi] public class Service26(Service25 service25) { public Service25 Service25 { get; } = service25; }
+[ManualDi] public class Service27(Service26 service26) { public Service26 Service26 { get; } = service26; }
+[ManualDi] public class Service28(Service27 service27) { public Service27 Service27 { get; } = service27; }
+[ManualDi] public class Service29(Service28 service28) { public Service28 Service28 { get; } = service28; }
+[ManualDi] public class Service30(Service29 service29) { public Service29 Service29 { get; } = service29; }
+[ManualDi] public class Service31(Service30 service30) { public Service30 Service30 { get; } = service30; }
+[ManualDi] public class Service32(Service31 service31) { public Service31 Service31 { get; } = service31; }
+[ManualDi] public class Service33(Service32 service32) { public Service32 Service32 { get; } = service32; }
+[ManualDi] public class Service34(Service33 service33) { public Service33 Service33 { get; } = service33; }
+[ManualDi] public class Service35(Service34 service34) { public Service34 Service34 { get; } = service34; }
+[ManualDi] public class Service36(Service35 service35) { public Service35 Service35 { get; } = service35; }
+[ManualDi] public class Service37(Service36 service36) { public Service36 Service36 { get; } = service36; }
+[ManualDi] public class Service38(Service37 service37) { public Service37 Service37 { get; } = service37; }
+[ManualDi] public class Service39(Service38 service38) { public Service38 Service38 { get; } = service38; }
+[ManualDi] public class Service40(Service39 service39) { public Service39 Service39 { get; } = service39; }
+[ManualDi] public class Service41(Service40 service40) { public Service40 Service40 { get; } = service40; }
+[ManualDi] public class Service42(Service41 service41) { public Service41 Service41 { get; } = service41; }
+[ManualDi] public class Service43(Service42 service42) { public Service42 Service42 { get; } = service42; }
+[ManualDi] public class Service44(Service43 service43) { public Service43 Service43 { get; } = service43; }
+[ManualDi] public class Service45(Service44 service44) { public Service44 Service44 { get; } = service44; }
+[ManualDi] public class Service46(Service45 service45) { public Service45 Service45 { get; } = service45; }
+[ManualDi] public class Service47(Service46 service46) { public Service46 Service46 { get; } = service46; }
+[ManualDi] public class Service48(Service47 service47) { public Service47 Service47 { get; } = service47; }
+[ManualDi] public class Service49(Service48 service48) { public Service48 Service48 { get; } = service48; }
+[ManualDi] public class Service50(Service49 service49) { public Service49 Service49 { get; } = service49; }
+[ManualDi] public class Service51(Service50 service50) { public Service50 Service50 { get; } = service50; }
+[ManualDi] public class Service52(Service51 service51) { public Service51 Service51 { get; } = service51; }
+[ManualDi] public class Service53(Service52 service52) { public Service52 Service52 { get; } = service52; }
+[ManualDi] public class Service54(Service53 service53) { public Service53 Service53 { get; } = service53; }
+[ManualDi] public class Service55(Service54 service54) { public Service54 Service54 { get; } = service54; }
+[ManualDi] public class Service56(Service55 service55) { public Service55 Service55 { get; } = service55; }
+[ManualDi] public class Service57(Service56 service56) { public Service56 Service56 { get; } = service56; }
+[ManualDi] public class Service58(Service57 service57) { public Service57 Service57 { get; } = service57; }
+[ManualDi] public class Service59(Service58 service58) { public Service58 Service58 { get; } = service58; }
+[ManualDi] public class Service60(Service59 service59) { public Service59 Service59 { get; } = service59; }
+[ManualDi] public class Service61(Service60 service60) { public Service60 Service60 { get; } = service60; }
+[ManualDi] public class Service62(Service61 service61) { public Service61 Service61 { get; } = service61; }
+[ManualDi] public class Service63(Service62 service62) { public Service62 Service62 { get; } = service62; }
+[ManualDi] public class Service64(Service63 service63) { public Service63 Service63 { get; } = service63; }
+[ManualDi] public class Service65(Service64 service64) { public Service64 Service64 { get; } = service64; }
+[ManualDi] public class Service66(Service65 service65) { public Service65 Service65 { get; } = service65; }
+[ManualDi] public class Service67(Service66 service66) { public Service66 Service66 { get; } = service66; }
+[ManualDi] public class Service68(Service67 service67) { public Service67 Service67 { get; } = service67; }
+[ManualDi] public class Service69(Service68 service68) { public Service68 Service68 { get; } = service68; }
+[ManualDi] public class Service70(Service69 service69) { public Service69 Service69 { get; } = service69; }
+[ManualDi] public class Service71(Service70 service70) { public Service70 Service70 { get; } = service70; }
+[ManualDi] public class Service72(Service71 service71) { public Service71 Service71 { get; } = service71; }
+[ManualDi] public class Service73(Service72 service72) { public Service72 Service72 { get; } = service72; }
+[ManualDi] public class Service74(Service73 service73) { public Service73 Service73 { get; } = service73; }
+[ManualDi] public class Service75(Service74 service74) { public Service74 Service74 { get; } = service74; }
+[ManualDi] public class Service76(Service75 service75) { public Service75 Service75 { get; } = service75; }
+[ManualDi] public class Service77(Service76 service76) { public Service76 Service76 { get; } = service76; }
+[ManualDi] public class Service78(Service77 service77) { public Service77 Service77 { get; } = service77; }
+[ManualDi] public class Service79(Service78 service78) { public Service78 Service78 { get; } = service78; }
+[ManualDi] public class Service80(Service79 service79) { public Service79 Service79 { get; } = service79; }
+[ManualDi] public class Service81(Service80 service80) { public Service80 Service80 { get; } = service80; }
+[ManualDi] public class Service82(Service81 service81) { public Service81 Service81 { get; } = service81; }
+[ManualDi] public class Service83(Service82 service82) { public Service82 Service82 { get; } = service82; }
+[ManualDi] public class Service84(Service83 service83) { public Service83 Service83 { get; } = service83; }
+[ManualDi] public class Service85(Service84 service84) { public Service84 Service84 { get; } = service84; }
+[ManualDi] public class Service86(Service85 service85) { public Service85 Service85 { get; } = service85; }
+[ManualDi] public class Service87(Service86 service86) { public Service86 Service86 { get; } = service86; }
+[ManualDi] public class Service88(Service87 service87) { public Service87 Service87 { get; } = service87; }
+[ManualDi] public class Service89(Service88 service88) { public Service88 Service88 { get; } = service88; }
+[ManualDi] public class Service90(Service89 service89) { public Service89 Service89 { get; } = service89; }
+[ManualDi] public class Service91(Service90 service90) { public Service90 Service90 { get; } = service90; }
+[ManualDi] public class Service92(Service91 service91) { public Service91 Service91 { get; } = service91; }
+[ManualDi] public class Service93(Service92 service92) { public Service92 Service92 { get; } = service92; }
+[ManualDi] public class Service94(Service93 service93) { public Service93 Service93 { get; } = service93; }
+[ManualDi] public class Service95(Service94 service94) { public Service94 Service94 { get; } = service94; }
+[ManualDi] public class Service96(Service95 service95) { public Service95 Service95 { get; } = service95; }
+[ManualDi] public class Service97(Service96 service96) { public Service96 Service96 { get; } = service96; }
+[ManualDi] public class Service98(Service97 service97) { public Service97 Service97 { get; } = service97; }
+[ManualDi] public class Service99(Service98 service98) { public Service98 Service98 { get; } = service98; }
+[ManualDi] public class Service100(Service99 service99) { public Service99 Service99 { get; } = service99; }

@@ -1595,4 +1595,222 @@ public class TestGeneratorIncrementalCaching
         Assert.That(reg4, Is.Null);
         Assert.That(GetRegistrationOutputReasons(runResult2), Is.EqualTo(new[] { IncrementalStepRunReason.Cached }));
     }
+
+    [Test]
+    public void ManualDiSourceGenerator_NonDisposableInterfaceToggledOnClass_RemainsCached()
+    {
+        const string withoutInterface = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public Service() { }
+                }
+            }
+            """;
+
+        const string withInterface = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+
+                [ManualDi]
+                public class Service : IMarker
+                {
+                    public Service() { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), withoutInterface, withInterface);
+        Assert.That(gen2, Is.EqualTo(gen1));
+        var reasons1 = GetOutputReasons(runResult1);
+        Assert.That(reasons1, Is.Not.Empty);
+        Assert.That(reasons1, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiSourceGenerator(), withInterface, withoutInterface);
+        Assert.That(gen4, Is.EqualTo(gen3));
+        var reasons2 = GetOutputReasons(runResult2);
+        Assert.That(reasons2, Is.Not.Empty);
+        Assert.That(reasons2, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_NonDisposableInterfaceToggledOnBaseDiClass_RemainsCached()
+    {
+        const string withoutInterface = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+
+                [ManualDi]
+                public class BaseService { }
+
+                [ManualDi]
+                public class ChildService : BaseService { }
+            }
+            """;
+
+        const string withInterface = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+
+                [ManualDi]
+                public class BaseService : IMarker { }
+
+                [ManualDi]
+                public class ChildService : BaseService { }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), withoutInterface, withInterface);
+        Assert.That(gen2, Is.EqualTo(gen1));
+        var reasons1 = GetOutputReasons(runResult1);
+        Assert.That(reasons1, Is.Not.Empty);
+        Assert.That(reasons1, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiSourceGenerator(), withInterface, withoutInterface);
+        Assert.That(gen4, Is.EqualTo(gen3));
+        var reasons2 = GetOutputReasons(runResult2);
+        Assert.That(reasons2, Is.Not.Empty);
+        Assert.That(reasons2, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_NonDiBaseClassInterfaceChanged_RemainsCached()
+    {
+        const string withoutInterface = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+                public class PlainBase { }
+
+                [ManualDi]
+                public class Service : PlainBase { }
+            }
+            """;
+
+        const string withInterface = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+                public class PlainBase : IMarker { }
+
+                [ManualDi]
+                public class Service : PlainBase { }
+            }
+            """;
+
+        var (gen1, gen2, runResult) = RunIncremental(new ManualDiSourceGenerator(), withoutInterface, withInterface);
+        Assert.That(gen2, Is.EqualTo(gen1));
+        var reasons = GetOutputReasons(runResult);
+        Assert.That(reasons, Is.Not.Empty);
+        Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+    }
+
+    [Test]
+    public void ManualDiSourceGenerator_DisposableInterfaceToggled_Regenerates()
+    {
+        const string nonDisposable = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Service
+                {
+                    public Service() { }
+                    public void Dispose() { }
+                }
+            }
+            """;
+
+        const string disposable = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                [ManualDi]
+                public class Service : global::System.IDisposable
+                {
+                    public Service() { }
+                    public void Dispose() { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), nonDisposable, disposable);
+        Assert.That(gen1, Does.Contain(".SkipDisposable()"));
+        Assert.That(gen2, Does.Not.Contain(".SkipDisposable()"));
+        Assert.That(GetOutputReasons(runResult1), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiSourceGenerator(), disposable, nonDisposable);
+        Assert.That(gen3, Does.Not.Contain(".SkipDisposable()"));
+        Assert.That(gen4, Does.Contain(".SkipDisposable()"));
+        Assert.That(GetOutputReasons(runResult2), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_NonDisposableInterfaceToggledOnClassAndBase_RemainsCached()
+    {
+        const string withoutInterfaces = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+
+                [ManualDiInjectable]
+                public class BaseService
+                {
+                    public void Inject() { }
+                }
+
+                [ManualDiInjectable]
+                public class ChildService : BaseService
+                {
+                    public void Inject(object x) { }
+                }
+            }
+            """;
+
+        const string withInterfaces = """
+            using ManualDi.Sync;
+            namespace TestNs
+            {
+                public interface IMarker { }
+
+                [ManualDiInjectable]
+                public class BaseService : IMarker
+                {
+                    public void Inject() { }
+                }
+
+                [ManualDiInjectable]
+                public class ChildService : BaseService, IMarker
+                {
+                    public void Inject(object x) { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiInjectableSourceGenerator(), withoutInterfaces, withInterfaces);
+        Assert.That(gen2, Is.EqualTo(gen1));
+        var reasons1 = GetOutputReasons(runResult1);
+        Assert.That(reasons1, Is.Not.Empty);
+        Assert.That(reasons1, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiInjectableSourceGenerator(), withInterfaces, withoutInterfaces);
+        Assert.That(gen4, Is.EqualTo(gen3));
+        var reasons2 = GetOutputReasons(runResult2);
+        Assert.That(reasons2, Is.Not.Empty);
+        Assert.That(reasons2, Is.All.EqualTo(IncrementalStepRunReason.Cached));
+    }
 }

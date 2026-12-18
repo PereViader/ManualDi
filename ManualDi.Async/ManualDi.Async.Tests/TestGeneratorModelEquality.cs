@@ -25,7 +25,6 @@ public class TestGeneratorModelEquality
         // Let's verify each field modification changes equality and hash code
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { FileName = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ClassName = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Namespace = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
@@ -34,7 +33,6 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeAsyncMethod = !baseClassData.HasInitializeAsyncMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsDisposable = !baseClassData.IsDisposable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsSealed = !baseClassData.IsSealed }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasBaseDi = !baseClassData.HasBaseDi }));
         
         // BaseTypeCall modification
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = new ManualDiSourceGenerator.BaseTypeCall("Base2", "T") }));
@@ -488,7 +486,6 @@ public class TestGeneratorModelEquality
         return new ManualDiSourceGenerator.ClassData(
             FileName: "TestFile",
             ClassName: "TestClass",
-            Namespace: "TestNamespace",
             Accessibility: "public",
             TypeParameters: "T",
             TypeParameterConstraints: "where T : class",
@@ -500,10 +497,68 @@ public class TestGeneratorModelEquality
             HasInitializeAsyncMethod: false,
             IsDisposable: false,
             BaseTypeCall: new ManualDiSourceGenerator.BaseTypeCall("BaseExtensions", "T"),
-            IsSealed: true,
-            BaseTypesAndInterfaces: default,
-            BaseDiTypesAndInterfaces: default,
-            HasBaseDi: false
+            IsSealed: true
+        );
+    }
+
+    [Test]
+    public void Test_InjectableClassData_Equality()
+    {
+        var classData1 = CreateDefaultInjectableClassData();
+        var classData2 = CreateDefaultInjectableClassData();
+
+        Assert.That(classData1, Is.EqualTo(classData2));
+        Assert.That(classData1.GetHashCode(), Is.EqualTo(classData2.GetHashCode()));
+        Assert.That(classData1 == classData2, Is.True);
+    }
+
+    [Test]
+    public void Test_InjectableClassData_Inequality_DifferentFields()
+    {
+        var baseClassData = CreateDefaultInjectableClassData();
+
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { FileName = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ClassName = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectorClassName = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ObsoleteText = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsAbstract = !baseClassData.IsAbstract }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsOpenGeneric = !baseClassData.IsOpenGeneric }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasUnityPreserve = !baseClassData.HasUnityPreserve }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with
+        {
+            BaseTypeCall = new ManualDiInjectableSourceGenerator.BaseTypeCall("Base2_Injector", "T")
+        }));
+
+        var diffInjectParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[]
+        {
+            new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve")
+        });
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
+    }
+
+    private ManualDiInjectableSourceGenerator.ClassData CreateDefaultInjectableClassData()
+    {
+        var injectParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[]
+        {
+            ManualDiInjectableSourceGenerator.CancellationTokenResolution.Instance
+        });
+
+        return new ManualDiInjectableSourceGenerator.ClassData(
+            FileName: "TestInjector",
+            ClassName: "TestClass",
+            InjectorClassName: "TestInjector",
+            Accessibility: "public",
+            TypeParameters: "T",
+            TypeParameterConstraints: "where T : class",
+            ObsoleteText: "",
+            InjectMethodParameters: injectParams,
+            BaseTypeCall: new ManualDiInjectableSourceGenerator.BaseTypeCall("Base_Injector", "T"),
+            IsAbstract: false,
+            IsOpenGeneric: true,
+            HasUnityPreserve: false
         );
     }
 

@@ -5,7 +5,6 @@ namespace ManualDi.Async.Generators
         internal record ClassData(
             string FileName,
             string ClassName,
-            string? Namespace,
             string Accessibility,
             string? TypeParameters,
             string? TypeParameterConstraints,
@@ -17,10 +16,7 @@ namespace ManualDi.Async.Generators
             bool HasInitializeAsyncMethod,
             bool IsDisposable,
             BaseTypeCall? BaseTypeCall,
-            bool IsSealed,
-            EquatableArray<string> BaseTypesAndInterfaces,
-            EquatableArray<string> BaseDiTypesAndInterfaces,
-            bool HasBaseDi
+            bool IsSealed
         );
 
         internal record RequiredMember(string Name, Resolution Resolution);

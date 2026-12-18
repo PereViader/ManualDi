@@ -1062,5 +1062,120 @@ public class TestManualDiLifecycleAnalyzer
         var mdi010 = diagnostics.Where(d => d.Id == "MDI010").ToList();
         Assert.That(mdi010, Has.Count.EqualTo(11));
         Assert.That(mdi010, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.That(mdi010, Is.All.Matches<Diagnostic>(d => !d.GetMessage().Contains("because [CyclicDependency]")));
+    }
+
+    [Test]
+    public async Task Analyzer_ReviewEdgeCases_HandledCorrectly()
+    {
+        const string code = """
+            using System;
+            using System.Threading.Tasks;
+            using ManualDi.Async;
+
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public ref struct RefKey { }
+                public class Dep { }
+                public enum PlainEnum { A, B, C }
+                public delegate void PlainDelegate(Dep d);
+                public interface IPlainInterface { }
+
+                // [ManualDiInjectable]-only: Initialize / InitializeAsync are NOT lifecycle methods
+                [ManualDiInjectable]
+                public class InjectableWithKeyedInitialize
+                {
+                    public void Initialize([Keyed(typeof(KeyA))] Dep dep) { }
+                    public Task InitializeAsync([Keyed(typeof(KeyA))] Dep dep) => Task.CompletedTask;
+                }
+
+                // ref struct key types must emit MDI008
+                public static class RefStructKeys
+                {
+                    public static void A([Keyed(typeof(Span<int>))] Dep d) { }
+                    public static void B([Keyed(typeof(RefKey))] Dep d) { }
+                }
+
+                // record class is ignored by generator (ClassDeclarationSyntax only)
+                [ManualDi]
+                public record SkippedRecord
+                {
+                    public SkippedRecord([Keyed(typeof(KeyA))] Dep dep) { }
+                    public SkippedRecord() { }
+                    public void Inject([CyclicDependency] Dep dep) { }
+
+                    [Keyed(typeof(KeyA))]
+                    public required Dep Prop { get; init; }
+                }
+
+                public record UnsealedRecordBase
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep BaseProp { get; init; }
+                }
+
+                // sealed [ManualDi] with no accessible constructor cannot generate FromConstructor
+                [ManualDi]
+                public sealed class SealedPrivateCtorWithKeyedRequired
+                {
+                    private SealedPrivateCtorWithKeyedRequired() { }
+
+                    [Keyed(typeof(KeyA))]
+                    public required Dep Prop { get; init; }
+                }
+
+                // virtual Inject should report MDI001 only (no cascading MDI007/MDI010)
+                [ManualDi]
+                public class VirtualInjectNoCascade
+                {
+                    public virtual void Inject([Keyed(typeof(KeyA))] Dep a, [CyclicDependency] Dep b) { }
+                }
+
+                // Indexer parameter with [CyclicDependency] should report MDI010
+                [ManualDi]
+                public class IndexerCyclic
+                {
+                    public int this[[CyclicDependency] int index] => index;
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code, LanguageVersion.Preview);
+
+        Assert.That(diagnostics.Count(d => d.Id == "MDI001"), Is.EqualTo(1));
+        Assert.That(diagnostics.Where(d => d.Id == "MDI004"), Is.Empty);
+        Assert.That(diagnostics.Where(d => d.Id == "MDI005"), Is.Empty);
+        Assert.That(diagnostics.Where(d => d.Id == "MDI006"), Is.Empty);
+        Assert.That(diagnostics.Count(d => d.Id == "MDI007"), Is.EqualTo(4));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI008"), Is.EqualTo(2));
+        Assert.That(diagnostics.Where(d => d.Id == "MDI009"), Is.Empty);
+        Assert.That(diagnostics.Count(d => d.Id == "MDI010"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Analyzer_KeyedInvalidSyntaxArguments_DoesNotReportMisleadingNullMdi008()
+    {
+        const string code = """
+            using ManualDi.Async;
+
+            namespace TestNs
+            {
+                public class Dep { }
+
+                public static class BadKeyArgs
+                {
+                    public static void Unresolved([Keyed(doesNotExist)] Dep a) { }
+                    public static void WrongType([Keyed("notAType")] Dep b) { }
+                    public static void ExplicitNull([Keyed(null)] Dep c) { }
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code);
+        var mdi008 = diagnostics.Where(d => d.Id == "MDI008").ToList();
+
+        Assert.That(mdi008, Has.Count.EqualTo(1));
+        Assert.That(mdi008[0].GetMessage(), Does.Contain("'null'"));
     }
 }

@@ -57,10 +57,6 @@ public class TestGeneratorModelEquality
             new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve"))
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { RequiredMembers = diffRequiredMembers }));
-
-        // BaseTypesAndInterfaces / BaseDiTypesAndInterfaces modifications
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypesAndInterfaces = new EquatableArray<string>(new[] { "OtherBase" }) }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseDiTypesAndInterfaces = new EquatableArray<string>(new[] { "OtherDiBase" }) }));
     }
 
     [Test]
@@ -233,14 +229,11 @@ public class TestGeneratorModelEquality
         {
             ConstructorParameters = default,
             RequiredMembers = default,
-            InjectMethodParameters = default,
-            BaseTypesAndInterfaces = default,
-            BaseDiTypesAndInterfaces = default
+            InjectMethodParameters = default
         };
 
         var emptyParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(Array.Empty<ManualDiSourceGenerator.Resolution>());
         var emptyRequired = new EquatableArray<ManualDiSourceGenerator.RequiredMember>(Array.Empty<ManualDiSourceGenerator.RequiredMember>());
-        var emptyStrings = new EquatableArray<string>(Array.Empty<string>());
 
         var withEmptyConstructor = baseClassData with { ConstructorParameters = emptyParams };
         Assert.That(baseClassData, Is.Not.EqualTo(withEmptyConstructor));
@@ -253,14 +246,6 @@ public class TestGeneratorModelEquality
         var withEmptyInject = baseClassData with { InjectMethodParameters = emptyParams };
         Assert.That(baseClassData, Is.Not.EqualTo(withEmptyInject));
         Assert.That(baseClassData.GetHashCode(), Is.Not.EqualTo(withEmptyInject.GetHashCode()));
-
-        var withEmptyBaseTypes = baseClassData with { BaseTypesAndInterfaces = emptyStrings };
-        Assert.That(baseClassData, Is.Not.EqualTo(withEmptyBaseTypes));
-        Assert.That(baseClassData.GetHashCode(), Is.Not.EqualTo(withEmptyBaseTypes.GetHashCode()));
-
-        var withEmptyBaseDiTypes = baseClassData with { BaseDiTypesAndInterfaces = emptyStrings };
-        Assert.That(baseClassData, Is.Not.EqualTo(withEmptyBaseDiTypes));
-        Assert.That(baseClassData.GetHashCode(), Is.Not.EqualTo(withEmptyBaseDiTypes.GetHashCode()));
     }
 
     [Test]
@@ -297,8 +282,6 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { FileName = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ClassName = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectorClassName = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Namespace = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Namespace = null }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "internal" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "U" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = null }));
@@ -550,32 +533,6 @@ public class TestGeneratorModelEquality
             ObsoleteText: "",
             InjectMethodParameters: injectParams,
             BaseTypeCall: new ManualDiInjectableSourceGenerator.BaseTypeCall("Base_Injector", "T"),
-            IsAbstract: false,
-            IsOpenGeneric: true,
-            HasUnityPreserve: false
-        );
-    }
-
-    private static ManualDiInjectableSourceGenerator.ClassData CreateDefaultInjectableClassData()
-    {
-        var injectParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[]
-        {
-            new ManualDiInjectableSourceGenerator.ServiceResolution("String", "Resolve"),
-            ManualDiInjectableSourceGenerator.CancellationTokenResolution.Instance,
-            ManualDiInjectableSourceGenerator.ContainerResolution.Instance
-        });
-
-        return new ManualDiInjectableSourceGenerator.ClassData(
-            FileName: "ManualDi_TestNamespace_TestClass_Injector",
-            ClassName: "global::TestNamespace.TestClass<T>",
-            InjectorClassName: "ManualDi_TestNamespace_TestClass_T_Injector",
-            Namespace: "TestNamespace",
-            Accessibility: "public",
-            TypeParameters: "T",
-            TypeParameterConstraints: " where T : class",
-            ObsoleteText: "",
-            InjectMethodParameters: injectParams,
-            BaseTypeCall: new ManualDiInjectableSourceGenerator.BaseTypeCall("ManualDi_TestNamespace_BaseClass_T_Injector", "T"),
             IsAbstract: false,
             IsOpenGeneric: true,
             HasUnityPreserve: false

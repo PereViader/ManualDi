@@ -535,9 +535,9 @@ namespace ManualDi.Async.Generators
                    types.TryGetEnumerableType(typeSymbol) is not null;
         }
 
-        public static Location GetAttributeLocation(AttributeData attribute, ISymbol fallbackSymbol)
+        public static Location GetAttributeLocation(AttributeData attribute, ISymbol fallbackSymbol, CancellationToken cancellationToken = default)
         {
-            var syntaxLocation = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation();
+            var syntaxLocation = attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken).GetLocation();
             if (syntaxLocation is not null)
             {
                 return syntaxLocation;

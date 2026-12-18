@@ -43,35 +43,42 @@ namespace ManualDi.Async.Generators
 
         private static void AnalyzeNamedType(SymbolAnalysisContext context, WellKnownTypes types)
         {
-            if (context.Symbol is not INamedTypeSymbol typeSymbol)
+            if (context.Symbol is not INamedTypeSymbol typeSymbol ||
+                typeSymbol.TypeKind == TypeKind.Enum)
             {
                 return;
             }
 
-            var isClass = typeSymbol.TypeKind == TypeKind.Class;
+            var isClass = typeSymbol.TypeKind == TypeKind.Class && !typeSymbol.IsRecord;
             var hasManualDi = isClass && types.HasManualDiAttribute(typeSymbol);
             var hasManualDiInjectable = isClass && types.HasManualDiInjectableAttribute(typeSymbol);
             var isAttributedClass = hasManualDi || hasManualDiInjectable;
-            var classAccessibility = GeneratorHelpers.GetSymbolAccessibility(typeSymbol);
-            var isClassSkipped = isAttributedClass &&
-                                 (typeSymbol.IsStatic || classAccessibility is not (Accessibility.Public or Accessibility.Internal));
+            Accessibility? classAccessibility = null;
+            var isClassSkipped = false;
 
             if (isAttributedClass)
             {
                 if (typeSymbol.IsStatic)
                 {
+                    isClassSkipped = true;
                     context.ReportDiagnostic(Diagnostic.Create(
                         StaticClassNotSupported,
                         GetPrimaryLocation(typeSymbol),
                         typeSymbol.Name));
                 }
-                else if (classAccessibility is not (Accessibility.Public or Accessibility.Internal))
+                else
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InaccessibleClassSkipped,
-                        GetPrimaryLocation(typeSymbol),
-                        typeSymbol.Name,
-                        GeneratorHelpers.FormatAccessibilityForDiagnostic(classAccessibility)));
+                    var accessibility = GeneratorHelpers.GetSymbolAccessibility(typeSymbol);
+                    classAccessibility = accessibility;
+                    if (accessibility is not (Accessibility.Public or Accessibility.Internal))
+                    {
+                        isClassSkipped = true;
+                        context.ReportDiagnostic(Diagnostic.Create(
+                            InaccessibleClassSkipped,
+                            GetPrimaryLocation(typeSymbol),
+                            typeSymbol.Name,
+                            GeneratorHelpers.FormatAccessibilityForDiagnostic(accessibility)));
+                    }
                 }
             }
 
@@ -88,7 +95,7 @@ namespace ManualDi.Async.Generators
                 hasManualDi,
                 isAttributedClass,
                 isClassSkipped,
-                classAccessibility,
+                ref classAccessibility,
                 selectedConstructor,
                 selectedInjectMethod,
                 types);
@@ -131,9 +138,9 @@ namespace ManualDi.Async.Generators
                     {
                         context.ReportDiagnostic(Diagnostic.Create(
                             InvalidCyclicDependencyPlacement,
-                            GeneratorHelpers.GetAttributeLocation(attribute, parameter),
+                            GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
                             parameter.Name,
-                            "[CyclicDependency] is only supported on the selected Inject method of a [ManualDi] type"));
+                            "it is only supported on the selected Inject method of a [ManualDi] type"));
                     }
                 }
             }
@@ -145,7 +152,7 @@ namespace ManualDi.Async.Generators
             bool hasManualDi,
             bool isAttributedClass,
             bool isClassSkipped,
-            Accessibility classAccessibility,
+            ref Accessibility? classAccessibility,
             IMethodSymbol? selectedConstructor,
             IMethodSymbol? selectedInjectMethod,
             WellKnownTypes types)
@@ -155,35 +162,37 @@ namespace ManualDi.Async.Generators
                 return;
             }
 
-            foreach (var constructor in typeSymbol.Constructors)
+            if (typeSymbol.TypeKind is not (TypeKind.Interface or TypeKind.Delegate))
             {
-                if (constructor.IsStatic || constructor.MethodKind != MethodKind.Constructor)
+                foreach (var constructor in typeSymbol.Constructors)
                 {
-                    continue;
-                }
+                    if (constructor.IsStatic || constructor.MethodKind != MethodKind.Constructor)
+                    {
+                        continue;
+                    }
 
-                AnalyzeConstructorParameterAttributes(
-                    context,
-                    typeSymbol,
-                    constructor,
-                    hasManualDi,
-                    isClassSkipped,
-                    selectedConstructor,
-                    types);
+                    AnalyzeConstructorParameterAttributes(
+                        context,
+                        typeSymbol,
+                        constructor,
+                        hasManualDi,
+                        selectedConstructor,
+                        types);
+                }
             }
 
             foreach (var member in typeSymbol.GetMembers())
             {
                 switch (member)
                 {
-                    case IPropertySymbol property when types.KeyedAttribute is not null:
+                    case IPropertySymbol property:
                         AnalyzePropertyKeyedAttributes(
                             context,
                             typeSymbol,
                             property,
                             hasManualDi,
                             isClassSkipped,
-                            classAccessibility,
+                            ref classAccessibility,
                             selectedConstructor,
                             types);
                         break;
@@ -195,7 +204,7 @@ namespace ManualDi.Async.Generators
                             field,
                             hasManualDi,
                             isClassSkipped,
-                            classAccessibility,
+                            ref classAccessibility,
                             selectedConstructor,
                             types);
                         break;
@@ -219,41 +228,44 @@ namespace ManualDi.Async.Generators
             IPropertySymbol property,
             bool hasManualDi,
             bool isClassSkipped,
-            Accessibility classAccessibility,
+            ref Accessibility? classAccessibility,
             IMethodSymbol? selectedConstructor,
             WellKnownTypes types)
         {
-            foreach (var attribute in property.GetAttributes())
+            if (types.KeyedAttribute is not null)
             {
-                if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
+                foreach (var attribute in property.GetAttributes())
                 {
-                    continue;
+                    if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
+                    {
+                        continue;
+                    }
+
+                    ValidateKeyedTypeArgument(context, attribute, property);
+
+                    var isAccessibleSettable = !property.IsIndexer &&
+                                               property.SetMethod is not null &&
+                                               (hasManualDi && isClassSkipped
+                                                   ? GeneratorHelpers.IsInternallyAccessible(property.DeclaredAccessibility) &&
+                                                     GeneratorHelpers.IsInternallyAccessible(property.SetMethod.DeclaredAccessibility)
+                                                   : context.Compilation.IsSymbolAccessibleWithin(property, context.Compilation.Assembly) &&
+                                                     context.Compilation.IsSymbolAccessibleWithin(property.SetMethod, context.Compilation.Assembly));
+
+                    ValidateKeyedMemberPlacement(
+                        context,
+                        typeSymbol,
+                        property,
+                        property.Type,
+                        property.IsStatic,
+                        property.IsRequired,
+                        isAccessibleSettable,
+                        hasManualDi,
+                        isClassSkipped,
+                        ref classAccessibility,
+                        selectedConstructor,
+                        types,
+                        attribute);
                 }
-
-                ValidateKeyedTypeArgument(context, attribute, property);
-
-                var isAccessibleSettable = !property.IsIndexer &&
-                                           property.SetMethod is not null &&
-                                           (hasManualDi && isClassSkipped
-                                               ? GeneratorHelpers.IsInternallyAccessible(property.DeclaredAccessibility) &&
-                                                 GeneratorHelpers.IsInternallyAccessible(property.SetMethod.DeclaredAccessibility)
-                                               : context.Compilation.IsSymbolAccessibleWithin(property, context.Compilation.Assembly) &&
-                                                 context.Compilation.IsSymbolAccessibleWithin(property.SetMethod, context.Compilation.Assembly));
-
-                ValidateKeyedMemberPlacement(
-                    context,
-                    typeSymbol,
-                    property,
-                    property.Type,
-                    property.IsStatic,
-                    property.IsRequired,
-                    isAccessibleSettable,
-                    hasManualDi,
-                    isClassSkipped,
-                    classAccessibility,
-                    selectedConstructor,
-                    types,
-                    attribute);
             }
 
             if (property.IsIndexer)
@@ -262,12 +274,22 @@ namespace ManualDi.Async.Generators
                 {
                     foreach (var attribute in parameter.GetAttributes())
                     {
-                        if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
+                        if (types.KeyedAttribute is not null &&
+                            SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
                         {
                             ValidateKeyedTypeArgument(context, attribute, parameter);
                             context.ReportDiagnostic(Diagnostic.Create(
                                 InvalidKeyedAttributePlacement,
-                                GeneratorHelpers.GetAttributeLocation(attribute, parameter),
+                                GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
+                                parameter.Name,
+                                "indexer parameters are not resolved by ManualDi"));
+                        }
+                        else if (types.CyclicDependencyAttribute is not null &&
+                                 SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.CyclicDependencyAttribute))
+                        {
+                            context.ReportDiagnostic(Diagnostic.Create(
+                                InvalidCyclicDependencyPlacement,
+                                GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
                                 parameter.Name,
                                 "indexer parameters are not resolved by ManualDi"));
                         }
@@ -282,7 +304,7 @@ namespace ManualDi.Async.Generators
             IFieldSymbol field,
             bool hasManualDi,
             bool isClassSkipped,
-            Accessibility classAccessibility,
+            ref Accessibility? classAccessibility,
             IMethodSymbol? selectedConstructor,
             WellKnownTypes types)
         {
@@ -310,7 +332,7 @@ namespace ManualDi.Async.Generators
                     isAccessibleSettable,
                     hasManualDi,
                     isClassSkipped,
-                    classAccessibility,
+                    ref classAccessibility,
                     selectedConstructor,
                     types,
                     attribute);
@@ -327,7 +349,7 @@ namespace ManualDi.Async.Generators
             bool isAccessibleSettable,
             bool hasManualDi,
             bool isClassSkipped,
-            Accessibility classAccessibility,
+            ref Accessibility? classAccessibility,
             IMethodSymbol? selectedConstructor,
             WellKnownTypes types,
             AttributeData attribute)
@@ -353,26 +375,29 @@ namespace ManualDi.Async.Generators
             else if (!hasManualDi)
             {
                 if (typeSymbol.TypeKind != TypeKind.Class ||
+                    typeSymbol.IsRecord ||
                     typeSymbol.IsStatic ||
                     typeSymbol.IsSealed ||
-                    classAccessibility is not (Accessibility.Public or Accessibility.Internal))
+                    (classAccessibility ??= GeneratorHelpers.GetSymbolAccessibility(typeSymbol)) is not (Accessibility.Public or Accessibility.Internal))
                 {
                     reason = $"declaring type '{typeSymbol.Name}' cannot participate in [ManualDi] FromConstructor generation";
                 }
             }
             else if (!isClassSkipped &&
                      typeSymbol.IsSealed &&
-                     selectedConstructor is not null &&
-                     GeneratorHelpers.HasSetsRequiredMembersAttribute(selectedConstructor, context.Compilation))
+                     (selectedConstructor is null ||
+                      GeneratorHelpers.HasSetsRequiredMembersAttribute(selectedConstructor, context.Compilation)))
             {
-                reason = $"the selected constructor on sealed type '{typeSymbol.Name}' has [SetsRequiredMembers]";
+                reason = selectedConstructor is null
+                    ? $"sealed type '{typeSymbol.Name}' has no accessible constructor for FromConstructor generation"
+                    : $"the selected constructor on sealed type '{typeSymbol.Name}' has [SetsRequiredMembers]";
             }
 
             if (reason is not null)
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     InvalidKeyedAttributePlacement,
-                    GeneratorHelpers.GetAttributeLocation(attribute, member),
+                    GeneratorHelpers.GetAttributeLocation(attribute, member, context.CancellationToken),
                     member.Name,
                     reason));
             }
@@ -383,7 +408,6 @@ namespace ManualDi.Async.Generators
             INamedTypeSymbol typeSymbol,
             IMethodSymbol constructor,
             bool hasManualDi,
-            bool isClassSkipped,
             IMethodSymbol? selectedConstructor,
             WellKnownTypes types)
         {
@@ -422,7 +446,7 @@ namespace ManualDi.Async.Generators
                         {
                             context.ReportDiagnostic(Diagnostic.Create(
                                 InvalidKeyedAttributePlacement,
-                                GeneratorHelpers.GetAttributeLocation(attribute, parameter),
+                                GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
                                 parameter.Name,
                                 reason));
                         }
@@ -432,9 +456,9 @@ namespace ManualDi.Async.Generators
                     {
                         context.ReportDiagnostic(Diagnostic.Create(
                             InvalidCyclicDependencyPlacement,
-                            GeneratorHelpers.GetAttributeLocation(attribute, parameter),
+                            GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
                             parameter.Name,
-                            "[CyclicDependency] is not supported on constructor parameters; move the dependency to Inject"));
+                            "it is not supported on constructor parameters; move the dependency to Inject"));
                     }
                 }
             }
@@ -462,7 +486,7 @@ namespace ManualDi.Async.Generators
                         if (isAttributedClass)
                         {
                             string? reason = null;
-                            if (method.Name is "Initialize" or "InitializeAsync")
+                            if (hasManualDi && method.Name is "Initialize" or "InitializeAsync")
                             {
                                 reason = $"{method.Name} does not resolve dependencies";
                             }
@@ -474,7 +498,8 @@ namespace ManualDi.Async.Generators
                                 {
                                     reason = "out, IDiContainer, CancellationToken, and collection parameters cannot be keyed";
                                 }
-                                else if (!isSelectedInjectMethod)
+                                else if (!isSelectedInjectMethod &&
+                                         !(GeneratorHelpers.IsInjectMethodCandidate(method) && GeneratorHelpers.IsVirtualOrOverride(method)))
                                 {
                                     reason = "this Inject method is not selected by ManualDi";
                                 }
@@ -484,7 +509,7 @@ namespace ManualDi.Async.Generators
                             {
                                 context.ReportDiagnostic(Diagnostic.Create(
                                     InvalidKeyedAttributePlacement,
-                                    GeneratorHelpers.GetAttributeLocation(attribute, parameter),
+                                    GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
                                     parameter.Name,
                                     reason));
                             }
@@ -496,27 +521,28 @@ namespace ManualDi.Async.Generators
                         string? reason = null;
                         if (!hasManualDi)
                         {
-                            reason = "[CyclicDependency] is only supported on [ManualDi] types";
+                            reason = "it is only supported on [ManualDi] types";
                         }
                         else if (method.Name != "Inject")
                         {
-                            reason = "[CyclicDependency] is only supported on the selected Inject method";
+                            reason = "it is only supported on the selected Inject method";
                         }
                         else if (parameter.RefKind == RefKind.Out ||
                                  GeneratorHelpers.IsContainerOrCancellationToken(parameter.Type, types))
                         {
-                            reason = "[CyclicDependency] cannot be used on out, IDiContainer, or CancellationToken parameters";
+                            reason = "it cannot be used on out, IDiContainer, or CancellationToken parameters";
                         }
-                        else if (!isSelectedInjectMethod)
+                        else if (!isSelectedInjectMethod &&
+                                 !(GeneratorHelpers.IsInjectMethodCandidate(method) && GeneratorHelpers.IsVirtualOrOverride(method)))
                         {
-                            reason = "[CyclicDependency] is only supported on the selected Inject method";
+                            reason = "it is only supported on the selected Inject method";
                         }
 
                         if (reason is not null)
                         {
                             context.ReportDiagnostic(Diagnostic.Create(
                                 InvalidCyclicDependencyPlacement,
-                                GeneratorHelpers.GetAttributeLocation(attribute, parameter),
+                                GeneratorHelpers.GetAttributeLocation(attribute, parameter, context.CancellationToken),
                                 parameter.Name,
                                 reason));
                         }
@@ -534,7 +560,7 @@ namespace ManualDi.Async.Generators
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     InvalidKeyedTypeArgument,
-                    GeneratorHelpers.GetAttributeLocation(attribute, targetSymbol),
+                    GeneratorHelpers.GetAttributeLocation(attribute, targetSymbol, context.CancellationToken),
                     display));
             }
         }
@@ -548,7 +574,7 @@ namespace ManualDi.Async.Generators
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     InvalidKeyedTypeArgument,
-                    GeneratorHelpers.GetAttributeLocation(attribute, targetSymbol),
+                    GeneratorHelpers.GetAttributeLocation(attribute, targetSymbol, context.CancellationToken),
                     display));
             }
         }
@@ -561,7 +587,14 @@ namespace ManualDi.Async.Generators
                 return false;
             }
 
-            if (attribute.ConstructorArguments[0].Value is not ITypeSymbol keyType)
+            var arg = attribute.ConstructorArguments[0];
+            if (arg.Kind == TypedConstantKind.Error || (!arg.IsNull && arg.Kind != TypedConstantKind.Type))
+            {
+                display = string.Empty;
+                return false;
+            }
+
+            if (arg.Value is not ITypeSymbol keyType)
             {
                 display = "null";
                 return true;
@@ -596,6 +629,7 @@ namespace ManualDi.Async.Generators
             }
 
             return keyType.IsValueType &&
+                   !keyType.IsRefLikeType &&
                    keyType.SpecialType != SpecialType.System_Void &&
                    keyType.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
         }
@@ -825,7 +859,7 @@ namespace ManualDi.Async.Generators
                 return $"it returns '{method.ReturnType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}'; InitializeAsync must return Task";
             }
 
-            return "InitializeAsync must accept a single CancellationToken parameter";
+            return "InitializeAsync must accept a single by-value CancellationToken parameter";
         }
 
         private static string FormatCallableSignature(INamedTypeSymbol typeSymbol, IMethodSymbol method)

@@ -89,7 +89,7 @@ namespace ManualDi.Async.Generators
             isEnabledByDefault: true);
 #pragma warning restore RS2008
 
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
             ImmutableArray.Create(
                 VirtualLifecycleMethodNotSupported,
                 StaticClassNotSupported,

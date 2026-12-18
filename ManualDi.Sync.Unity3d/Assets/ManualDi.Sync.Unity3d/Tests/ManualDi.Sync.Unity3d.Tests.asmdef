@@ -1,6 +1,6 @@
 {
     "name": "ManualDi.Sync.Unity3d.Tests",
-    "rootNamespace": "ManualDi.Tests.PlayMode",
+    "rootNamespace": "ManualDi.Sync.Unity3d.Tests",
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",

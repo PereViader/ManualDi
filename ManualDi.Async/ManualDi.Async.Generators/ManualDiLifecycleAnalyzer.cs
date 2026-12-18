@@ -53,28 +53,32 @@ namespace ManualDi.Async.Generators
             var hasManualDi = isClass && types.HasManualDiAttribute(typeSymbol);
             var hasManualDiInjectable = isClass && types.HasManualDiInjectableAttribute(typeSymbol);
             var isAttributedClass = hasManualDi || hasManualDiInjectable;
-            Accessibility? classAccessibility = isAttributedClass
-                ? GeneratorHelpers.GetSymbolAccessibility(typeSymbol)
-                : null;
-            var isClassSkipped = isAttributedClass &&
-                                 (typeSymbol.IsStatic || classAccessibility is not (Accessibility.Public or Accessibility.Internal));
+            Accessibility? classAccessibility = null;
+            var isClassSkipped = false;
 
             if (isAttributedClass)
             {
                 if (typeSymbol.IsStatic)
                 {
+                    isClassSkipped = true;
                     context.ReportDiagnostic(Diagnostic.Create(
                         StaticClassNotSupported,
                         GetPrimaryLocation(typeSymbol),
                         typeSymbol.Name));
                 }
-                else if (classAccessibility is not (Accessibility.Public or Accessibility.Internal))
+                else
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InaccessibleClassSkipped,
-                        GetPrimaryLocation(typeSymbol),
-                        typeSymbol.Name,
-                        GeneratorHelpers.FormatAccessibilityForDiagnostic(classAccessibility!.Value)));
+                    var accessibility = GeneratorHelpers.GetSymbolAccessibility(typeSymbol);
+                    classAccessibility = accessibility;
+                    if (accessibility is not (Accessibility.Public or Accessibility.Internal))
+                    {
+                        isClassSkipped = true;
+                        context.ReportDiagnostic(Diagnostic.Create(
+                            InaccessibleClassSkipped,
+                            GetPrimaryLocation(typeSymbol),
+                            typeSymbol.Name,
+                            GeneratorHelpers.FormatAccessibilityForDiagnostic(accessibility)));
+                    }
                 }
             }
 

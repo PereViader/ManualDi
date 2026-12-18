@@ -106,10 +106,17 @@ public class TestGeneratorModelEquality
         var res1 = new ManualDiSourceGenerator.EnumerableResolution("List", info1);
         var res2 = new ManualDiSourceGenerator.EnumerableResolution("List", info2);
         var res3 = new ManualDiSourceGenerator.EnumerableResolution("List", info3);
+        var res4 = new ManualDiSourceGenerator.EnumerableResolution("List", info1, "KeyA");
+        var res5 = new ManualDiSourceGenerator.EnumerableResolution("List", info2, "KeyA");
+        var res6 = new ManualDiSourceGenerator.EnumerableResolution("List", info1, "KeyB");
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
         Assert.That(res1, Is.Not.EqualTo(res3));
+        Assert.That(res1, Is.Not.EqualTo(res4));
+        Assert.That(res4, Is.EqualTo(res5));
+        Assert.That(res4.GetHashCode(), Is.EqualTo(res5.GetHashCode()));
+        Assert.That(res4, Is.Not.EqualTo(res6));
     }
 
     [Test]

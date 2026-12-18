@@ -645,4 +645,76 @@ public class TestGeneratorIncrementalCaching
         Assert.That(reasons, Is.Not.Empty);
         Assert.That(reasons, Is.All.EqualTo(IncrementalStepRunReason.Cached));
     }
+
+    [Test]
+    public void ManualDiSourceGenerator_KeyedCollectionAttributeAddedChangedRemoved_Regenerates()
+    {
+        const string unkeyed = """
+            using System.Collections.Generic;
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public struct KeyB { }
+                public interface IDep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public Service(IReadOnlyList<IDep> deps) { }
+                }
+            }
+            """;
+
+        const string keyedA = """
+            using System.Collections.Generic;
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public struct KeyB { }
+                public interface IDep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public Service([Keyed(typeof(KeyA))] IReadOnlyList<IDep> deps) { }
+                }
+            }
+            """;
+
+        const string keyedB = """
+            using System.Collections.Generic;
+            using ManualDi.Async;
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public struct KeyB { }
+                public interface IDep { }
+
+                [ManualDi]
+                public class Service
+                {
+                    public Service([Keyed(typeof(KeyB))] IReadOnlyList<IDep> deps) { }
+                }
+            }
+            """;
+
+        var (gen1, gen2, runResult1) = RunIncremental(new ManualDiSourceGenerator(), unkeyed, keyedA);
+        Assert.That(gen1, Does.Contain("c.ResolveAll<global::TestNs.IDep>()"));
+        Assert.That(gen2, Does.Contain("c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyA>()"));
+        Assert.That(gen2, Does.Contain("d.AllConstructorDependency<global::ManualDi.Async.Keyed<global::TestNs.IDep, global::TestNs.KeyA>>();"));
+        Assert.That(GetOutputReasons(runResult1), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+
+        var (gen3, gen4, runResult2) = RunIncremental(new ManualDiSourceGenerator(), keyedA, keyedB);
+        Assert.That(gen3, Does.Contain("KeyA"));
+        Assert.That(gen4, Does.Contain("c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>()"));
+        Assert.That(gen4, Does.Contain("d.AllConstructorDependency<global::ManualDi.Async.Keyed<global::TestNs.IDep, global::TestNs.KeyB>>();"));
+        Assert.That(GetOutputReasons(runResult2), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+
+        var (_, gen5, runResult3) = RunIncremental(new ManualDiSourceGenerator(), keyedB, unkeyed);
+        Assert.That(gen5, Does.Contain("c.ResolveAll<global::TestNs.IDep>()"));
+        Assert.That(gen5, Does.Contain("d.AllConstructorDependency<global::TestNs.IDep>();"));
+        Assert.That(GetOutputReasons(runResult3), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
+    }
 }

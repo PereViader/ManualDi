@@ -187,7 +187,8 @@ namespace ManualDi.Async.Generators
 
                 return new EnumerableResolution(
                     elementTypeNoNullable,
-                    new EnumerableInfo(isListNullable, isElementNullable, elementTypeWithNullability, arraySymbol is not null)
+                    new EnumerableInfo(isListNullable, isElementNullable, elementTypeWithNullability, arraySymbol is not null),
+                    keyTypeName
                 );
             }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp;
@@ -1397,6 +1398,592 @@ namespace ManualDi.Async.Tests
             var result = container.ResolveKeyedNullable<IStorage, PrimaryKey>();
 
             Assert.That(result, Is.TypeOf<SqlStorage>());
+        }
+
+        public struct TertiaryKey { }
+
+        public sealed class OrderedStorageCollectionConsumer(
+            [Keyed(typeof(PrimaryKey))] IReadOnlyList<IOrderedStorage> primaryStorages,
+            [Keyed(typeof(SecondaryKey))] List<IOrderedStorage>? optionalSecondaryStorages,
+            LifecycleLog log)
+        {
+            public IReadOnlyList<IOrderedStorage> PrimaryStorages => primaryStorages;
+            public List<IOrderedStorage>? OptionalSecondaryStorages => optionalSecondaryStorages;
+            public bool AllInitializedBeforeConsumerInit { get; private set; }
+
+            public Task InitializeAsync(CancellationToken ct)
+            {
+                AllInitializedBeforeConsumerInit = primaryStorages.All(s => s.IsInitialized);
+                log.Events.Add("CollectionConsumer.Init");
+                return Task.CompletedTask;
+            }
+        }
+
+        [ManualDi]
+        public sealed class GeneratedKeyedCollectionConsumer(
+            [Keyed(typeof(PrimaryKey))] IReadOnlyList<IOrderedStorage> primaryStorages,
+            [Keyed(typeof(SecondaryKey))] List<IOrderedStorage>? optionalSecondaryStorages,
+            LifecycleLog log) : IAsyncDisposable
+        {
+            [Keyed(typeof(PrimaryKey))]
+            public required IOrderedStorage[] RequiredPrimaryArray { get; init; }
+
+            public IReadOnlyList<IOrderedStorage> PrimaryStorages => primaryStorages;
+            public List<IOrderedStorage>? OptionalSecondaryStorages => optionalSecondaryStorages;
+            public IOrderedStorage[]? InjectedPrimaryArray { get; private set; }
+            public bool AllInitializedBeforeConsumerInit { get; private set; }
+
+            public void Inject([Keyed(typeof(PrimaryKey))] IOrderedStorage[] injectedPrimaryArray)
+            {
+                InjectedPrimaryArray = injectedPrimaryArray;
+            }
+
+            public Task InitializeAsync(CancellationToken ct)
+            {
+                AllInitializedBeforeConsumerInit = primaryStorages.All(s => s.IsInitialized) &&
+                                                   RequiredPrimaryArray.All(s => s.IsInitialized);
+                log.Events.Add("GeneratedCollectionConsumer.Init");
+                return Task.CompletedTask;
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                log.Events.Add("GeneratedCollectionConsumer.Dispose");
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        [ManualDi]
+        public sealed class CyclicKeyedCollectionConsumer
+        {
+            public IReadOnlyList<IOrderedStorage> Storages { get; private set; } = [];
+
+            public void Inject([CyclicDependency, Keyed(typeof(PrimaryKey))] IReadOnlyList<IOrderedStorage> storages)
+            {
+                Storages = storages;
+            }
+        }
+
+        [ManualDi]
+        public sealed class PrimaryDependsOnCollectionConsumerStorage(
+            GeneratedKeyedCollectionConsumer consumer,
+            LifecycleLog log) : IOrderedStorage
+        {
+            public GeneratedKeyedCollectionConsumer Consumer => consumer;
+            public string Name => "PrimaryDependsOnConsumer";
+            public bool IsInitialized { get; private set; }
+
+            public Task InitializeAsync(CancellationToken ct)
+            {
+                IsInitialized = true;
+                log.Events.Add("PrimaryDepends.Init");
+                return Task.CompletedTask;
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                log.Events.Add("PrimaryDepends.Dispose");
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        [ManualDi]
+        public sealed class PrimaryDependsOnCyclicCollectionConsumerStorage(
+            CyclicKeyedCollectionConsumer consumer) : IOrderedStorage
+        {
+            public CyclicKeyedCollectionConsumer Consumer => consumer;
+            public string Name => "PrimaryCyclic";
+            public bool IsInitialized => true;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+
+        [ManualDiInjectable]
+        public sealed class InjectableKeyedCollectionTarget
+        {
+            public IReadOnlyList<IStorage>? PrimaryStorages { get; private set; }
+            public IStorage[]? SecondaryArray { get; private set; }
+
+            public void Inject(
+                [Keyed(typeof(PrimaryKey))] IReadOnlyList<IStorage> primaryStorages,
+                [Keyed(typeof(SecondaryKey))] IStorage[]? secondaryArray)
+            {
+                PrimaryStorages = primaryStorages;
+                SecondaryArray = secondaryArray;
+            }
+        }
+
+        private static List<Binding> GetContainerBindings(DiContainer container)
+        {
+            var field = typeof(DiContainer).GetField("bindings", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return (List<Binding>)field.GetValue(container)!;
+        }
+
+        [Test]
+        public async Task TestTryResolveKeyed_ResolvesWhenBoundAndReturnsFalseOtherwise()
+        {
+            await using var container = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage, ConfigurableStorage>().FromInstance(new ConfigurableStorage("Unkeyed"));
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IStorage, CloudStorage, PrimaryKey>().Default().FromConstructor();
+            }).Build(CancellationToken.None);
+
+            Assert.That(container.TryResolveKeyed<IStorage, PrimaryKey>(out var primary), Is.True);
+            Assert.That(primary, Is.TypeOf<SqlStorage>());
+
+            Assert.That(container.TryResolveKeyed<IStorage, SecondaryKey>(out var secondary), Is.False);
+            Assert.That(secondary, Is.Null);
+
+            Assert.That(container.TryResolveKeyed<SqlStorage, PrimaryKey>(out var wrongApparent), Is.False);
+            Assert.That(wrongApparent, Is.Null);
+        }
+
+        [Test]
+        public async Task TestTryResolveKeyed_ParentContainer_ResolvesAndRespectsChildOverride()
+        {
+            await using var parent = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IStorage, CloudStorage, SecondaryKey>().Default().FromConstructor();
+            }).Build(CancellationToken.None);
+
+            await using var child = await new DiContainerBindings()
+                .WithParentContainer(parent)
+                .Install(b =>
+                {
+                    b.BindKeyed<IStorage, CloudStorage, PrimaryKey>().Default().FromConstructor();
+                })
+                .Build(CancellationToken.None);
+
+            Assert.That(child.TryResolveKeyed<IStorage, PrimaryKey>(out var primary), Is.True);
+            Assert.That(primary, Is.TypeOf<CloudStorage>());
+
+            Assert.That(child.TryResolveKeyed<IStorage, SecondaryKey>(out var secondary), Is.True);
+            Assert.That(secondary, Is.TypeOf<CloudStorage>());
+
+            Assert.That(child.TryResolveKeyed<IStorage, TertiaryKey>(out var missing), Is.False);
+            Assert.That(missing, Is.Null);
+        }
+
+        [Test]
+        public async Task TestWouldResolveKeyed_ChecksKeyAndParentWithoutFalsePositives()
+        {
+            await using var parent = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage, CloudStorage>().Default().FromConstructor();
+                b.BindKeyed<IStorage, SqlStorage, SecondaryKey>().Default().FromConstructor();
+            }).Build(CancellationToken.None);
+
+            await using var child = await new DiContainerBindings()
+                .WithParentContainer(parent)
+                .Install(b =>
+                {
+                    b.BindKeyed<IStorage, CloudStorage, PrimaryKey>().Default().FromConstructor();
+                })
+                .Build(CancellationToken.None);
+
+            Assert.That(child.WouldResolveKeyed<IStorage, PrimaryKey>(), Is.True);
+            Assert.That(child.WouldResolveKeyed<IStorage, SecondaryKey>(), Is.True);
+            Assert.That(child.WouldResolveKeyed<IStorage, TertiaryKey>(), Is.False);
+            Assert.That(parent.WouldResolveKeyed<IStorage, PrimaryKey>(), Is.False);
+            Assert.That(parent.WouldResolveKeyed<IStorage, SecondaryKey>(), Is.True);
+        }
+
+        [Test]
+        public async Task TestResolveAllKeyed_ResolvesOnlyMatchingKeyInOrderIncludingParent()
+        {
+            await using var parent = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage, ConfigurableStorage>().FromInstance(new ConfigurableStorage("ParentUnkeyed"));
+                b.BindKeyed<IStorage, ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("ParentPrimary1"));
+                b.BindKeyed<IStorage, ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("ParentPrimary2"));
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(new ConfigurableStorage("ParentSecondary"));
+            }).Build(CancellationToken.None);
+
+            await using var child = await new DiContainerBindings()
+                .WithParentContainer(parent)
+                .Install(b =>
+                {
+                    b.BindKeyed<IStorage, ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("ChildPrimary"));
+                    b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("ConcretePrimary1"));
+                    b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("ConcretePrimary2"));
+                })
+                .Build(CancellationToken.None);
+
+            var primaryAll = child.ResolveAllKeyed<IStorage, PrimaryKey>();
+            Assert.That(primaryAll.Select(x => x.Name), Is.EqualTo(new[]
+            {
+                "ChildPrimary",
+                "ParentPrimary1",
+                "ParentPrimary2"
+            }));
+
+            var secondaryAll = child.ResolveAllKeyed<IStorage, SecondaryKey>();
+            Assert.That(secondaryAll.Select(x => x.Name), Is.EqualTo(new[] { "ParentSecondary" }));
+
+            var tertiaryAll = child.ResolveAllKeyed<IStorage, TertiaryKey>();
+            Assert.That(tertiaryAll, Is.Empty);
+
+            var concreteAll = child.ResolveAllKeyed<ConfigurableStorage, PrimaryKey>();
+            Assert.That(concreteAll.Select(x => x.Name), Is.EqualTo(new[]
+            {
+                "ConcretePrimary1",
+                "ConcretePrimary2"
+            }));
+        }
+
+        [Test]
+        public async Task TestResolveAllKeyed_AllConstructorDependency_OrdersCreationInitAndDisposal()
+        {
+            var log = new LifecycleLog();
+
+            var container = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<LifecycleLog>().FromInstance(log);
+                b.Bind<OrderedStorageCollectionConsumer>()
+                    .FromMethod(c => new OrderedStorageCollectionConsumer(
+                        c.ResolveAllKeyed<IOrderedStorage, PrimaryKey>(),
+                        c.WouldResolveKeyed<IOrderedStorage, SecondaryKey>()
+                            ? c.ResolveAllKeyed<IOrderedStorage, SecondaryKey>()
+                            : null,
+                        c.Resolve<LifecycleLog>()))
+                    .InitializeAsync((o, ct) => ((OrderedStorageCollectionConsumer)o).InitializeAsync(ct))
+                    .DependsOn(d =>
+                    {
+                        d.AllConstructorDependency<Keyed<IOrderedStorage, PrimaryKey>>();
+                        d.AllConstructorDependency<Keyed<IOrderedStorage, SecondaryKey>>();
+                        d.ConstructorDependency<LifecycleLog>();
+                    });
+
+                b.BindKeyed<IOrderedStorage, OrderedSqlStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IOrderedStorage, OrderedCloudStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IOrderedStorage, LoggedConfigurableStorage, TertiaryKey>()
+                    .Default()
+                    .FromMethod(c => new LoggedConfigurableStorage("Tertiary", c.Resolve<LifecycleLog>()));
+            }).Build(CancellationToken.None);
+
+            var consumer = container.Resolve<OrderedStorageCollectionConsumer>();
+            Assert.That(consumer.PrimaryStorages.Select(s => s.Name), Is.EqualTo(new[] { "Sql", "Cloud" }));
+            Assert.That(consumer.OptionalSecondaryStorages, Is.Null);
+            Assert.That(consumer.AllInitializedBeforeConsumerInit, Is.True);
+
+            await container.DisposeAsync();
+
+            Assert.That(log.Events.IndexOf("Sql.Init"), Is.LessThan(log.Events.IndexOf("CollectionConsumer.Init")));
+            Assert.That(log.Events.IndexOf("Cloud.Init"), Is.LessThan(log.Events.IndexOf("CollectionConsumer.Init")));
+        }
+
+        [Test]
+        public void TestResolveAllKeyed_CircularDependencyThroughSecondaryKeyedBindingThrows()
+        {
+            var log = new LifecycleLog();
+
+            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<LifecycleLog>().FromInstance(log);
+                    b.Bind<GeneratedKeyedCollectionConsumer>().Default().FromConstructor();
+                    b.BindKeyed<IOrderedStorage, OrderedSqlStorage, PrimaryKey>().Default().FromConstructor();
+                    b.BindKeyed<IOrderedStorage, PrimaryDependsOnCollectionConsumerStorage, PrimaryKey>().Default().FromConstructor();
+                }).Build(CancellationToken.None);
+            });
+
+            Assert.That(ex!.Message, Does.Contain("Circular dependency detected"));
+        }
+
+        [Test]
+        public async Task TestResolveAllKeyed_SubContainerPropagatesToParentAndWiresAllBeforeSubContainer()
+        {
+            var log = new LifecycleLog();
+
+            var container = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<LifecycleLog>().FromInstance(log);
+                b.BindSubContainer<GeneratedKeyedCollectionConsumer>(sub =>
+                {
+                    sub.Bind<GeneratedKeyedCollectionConsumer>().Default().FromConstructor();
+                    sub.BindKeyed<IOrderedStorage, OrderedSqlStorage, PrimaryKey>().Default().FromConstructor();
+                });
+
+                b.BindKeyed<IOrderedStorage, OrderedCloudStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IOrderedStorage, LoggedConfigurableStorage, SecondaryKey>()
+                    .Default()
+                    .FromMethod(c => new LoggedConfigurableStorage("Secondary", c.Resolve<LifecycleLog>()));
+            }).Build(CancellationToken.None);
+
+            var consumer = container.Resolve<GeneratedKeyedCollectionConsumer>();
+            Assert.That(consumer.PrimaryStorages.Select(s => s.Name), Is.EqualTo(new[] { "Sql", "Cloud" }));
+            Assert.That(consumer.RequiredPrimaryArray.Select(s => s.Name), Is.EqualTo(new[] { "Sql", "Cloud" }));
+            Assert.That(consumer.InjectedPrimaryArray!.Select(s => s.Name), Is.EqualTo(new[] { "Sql", "Cloud" }));
+            Assert.That(consumer.OptionalSecondaryStorages!.Select(s => s.Name), Is.EqualTo(new[] { "Secondary" }));
+            Assert.That(consumer.AllInitializedBeforeConsumerInit, Is.True);
+
+            await container.DisposeAsync();
+
+            Assert.That(log.Events.IndexOf("Cloud.Init"), Is.LessThan(log.Events.IndexOf("GeneratedCollectionConsumer.Init")));
+            Assert.That(log.Events.IndexOf("GeneratedCollectionConsumer.Dispose"), Is.LessThan(log.Events.IndexOf("Cloud.Dispose")));
+        }
+
+        [Test]
+        public async Task TestResolveAllKeyed_CyclicKeyedCollectionInjectBreaksCycle()
+        {
+            var log = new LifecycleLog();
+
+            await using var container = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<LifecycleLog>().FromInstance(log);
+                b.Bind<CyclicKeyedCollectionConsumer>().Default().FromConstructor();
+                b.BindKeyed<IOrderedStorage, OrderedSqlStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IOrderedStorage, PrimaryDependsOnCyclicCollectionConsumerStorage, PrimaryKey>().Default().FromConstructor();
+            }).Build(CancellationToken.None);
+
+            var consumer = container.Resolve<CyclicKeyedCollectionConsumer>();
+            Assert.That(consumer.Storages.Select(s => s.Name), Is.EqualTo(new[] { "Sql", "PrimaryCyclic" }));
+            Assert.That(((PrimaryDependsOnCyclicCollectionConsumerStorage)consumer.Storages[1]).Consumer, Is.SameAs(consumer));
+        }
+
+        [Test]
+        public async Task TestResolveAllKeyed_ManualDiInjector_InjectsKeyedCollections()
+        {
+            await using var boundContainer = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage, ConfigurableStorage>().FromInstance(new ConfigurableStorage("Unkeyed"));
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IStorage, CloudStorage, PrimaryKey>().Default().FromConstructor();
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(new ConfigurableStorage("Sec"));
+            }).Build(CancellationToken.None);
+
+            var boundTarget = new InjectableKeyedCollectionTarget();
+            ManualDiInjector.Inject(boundTarget, boundContainer);
+            Assert.That(boundTarget.PrimaryStorages!.Select(s => s.Name), Is.EqualTo(new[] { "Sql", "Cloud" }));
+            Assert.That(boundTarget.SecondaryArray!.Select(s => s.Name), Is.EqualTo(new[] { "Sec" }));
+
+            await using var missingOptionalContainer = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage, ConfigurableStorage>().FromInstance(new ConfigurableStorage("Unkeyed"));
+            }).Build(CancellationToken.None);
+
+            var emptyTarget = new InjectableKeyedCollectionTarget();
+            ManualDiInjector.Inject(emptyTarget, missingOptionalContainer);
+            Assert.That(emptyTarget.PrimaryStorages, Is.Empty);
+            Assert.That(emptyTarget.SecondaryArray, Is.Null);
+        }
+
+        [Test]
+        public void TestKeyedCollection_GeneratorEmitsResolveAllKeyedAndKeyedDependencies_NoDiagnostics()
+        {
+            const string code = """
+                using System.Collections.Generic;
+                using ManualDi.Async;
+
+                namespace TestNs
+                {
+                    public struct KeyA { }
+                    public struct KeyB { }
+                    public interface IDep { }
+
+                    [ManualDi]
+                    [ManualDiInjectable]
+                    public class KeyedCollectionConsumer
+                    {
+                        [Keyed(typeof(KeyA))]
+                        public required IDep[] RequiredKeyedArr { get; init; }
+
+                        public KeyedCollectionConsumer(
+                            [Keyed(typeof(KeyA))] IReadOnlyList<IDep> ctorList,
+                            [Keyed(typeof(KeyB))] List<IDep>? optList,
+                            [Keyed(typeof(KeyB))] IDep?[]? optNullableArr)
+                        {
+                        }
+
+                        public void Inject(
+                            [Keyed(typeof(KeyA))] IEnumerable<IDep> injectItems,
+                            [Keyed(typeof(KeyB))] IDep[]? injectOptArr,
+                            [CyclicDependency, Keyed(typeof(KeyA))] IReadOnlyList<IDep> cyclicItems)
+                        {
+                        }
+                    }
+                }
+                """;
+
+            var (diGenerated, diDiagnostics) = GeneratorTestHelper.Generate(code, LanguageVersion.Preview);
+            Assert.That(diDiagnostics, Is.Empty);
+
+            var diFile = diGenerated.Single();
+            Assert.That(diFile, Does.Contain("c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyA>().ToArray()"));
+            Assert.That(diFile, Does.Contain("c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyA>()"));
+            Assert.That(diFile, Does.Contain("c.WouldResolveKeyed<global::TestNs.IDep, global::TestNs.KeyB>() ? c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>() : null"));
+            Assert.That(diFile, Does.Contain("c.WouldResolveKeyed<global::TestNs.IDep, global::TestNs.KeyB>() ? c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>().ConvertAll<global::TestNs.IDep?>(x => x).ToArray() : null"));
+            Assert.That(diFile, Does.Contain("d.AllConstructorDependency<global::ManualDi.Async.Keyed<global::TestNs.IDep, global::TestNs.KeyA>>();"));
+            Assert.That(diFile, Does.Contain("d.AllConstructorDependency<global::ManualDi.Async.Keyed<global::TestNs.IDep, global::TestNs.KeyB>>();"));
+            Assert.That(diFile, Does.Contain("d.NullableInjectionDependency<global::ManualDi.Async.Keyed<global::TestNs.IDep, global::TestNs.KeyA>>();"));
+            Assert.That(diFile, Does.Not.Contain("ResolveAll<global::TestNs.IDep>"));
+            Assert.That(diFile, Does.Not.Contain("WouldResolve<global::TestNs.IDep>"));
+            Assert.That(diFile, Does.Not.Contain("AllConstructorDependency<global::TestNs.IDep>"));
+
+            var (injGenerated, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, LanguageVersion.Preview);
+            Assert.That(injDiagnostics, Is.Empty);
+
+            var injFile = injGenerated.Single(x => x.Contains("public static class ") && x.Contains("KeyedCollectionConsumer_Injector"));
+            Assert.That(injFile, Does.Contain("container.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyA>()"));
+            Assert.That(injFile, Does.Contain("container.WouldResolveKeyed<global::TestNs.IDep, global::TestNs.KeyB>() ? container.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>().ToArray() : null"));
+            Assert.That(injFile, Does.Not.Contain("ResolveAll<global::TestNs.IDep>"));
+            Assert.That(injFile, Does.Not.Contain("WouldResolve<global::TestNs.IDep>"));
+        }
+
+        [Test]
+        public async Task TestUnbindKeyed_RemovesKeyedAndAssociatedUnkeyedEntriesWithoutInstantiating()
+        {
+            var brokenFactoryInvoked = false;
+
+            var bindings = new DiContainerBindings();
+            bindings.BindKeyed<IStorage, SqlStorage, PrimaryKey>()
+                .FromMethod(_ =>
+                {
+                    brokenFactoryInvoked = true;
+                    throw new InvalidOperationException("Should not be constructed");
+                });
+            bindings.UnbindKeyed<IStorage, PrimaryKey>();
+
+            await using var container = await bindings.Build(CancellationToken.None);
+
+            Assert.That(brokenFactoryInvoked, Is.False);
+            Assert.That(container.WouldResolveKeyed<IStorage, PrimaryKey>(), Is.False);
+            Assert.That(container.TryResolveKeyed<IStorage, PrimaryKey>(out var keyed), Is.False);
+            Assert.That(keyed, Is.Null);
+            Assert.That(container.ResolveKeyedNullable<IStorage, PrimaryKey>(), Is.Null);
+            Assert.That(container.ResolveAllKeyed<IStorage, PrimaryKey>(), Is.Empty);
+            Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<IStorage, PrimaryKey>());
+            Assert.That(container.WouldResolve<IStorage>(), Is.False);
+            Assert.That(container.WouldResolve<SqlStorage>(), Is.False);
+            Assert.That(GetContainerBindings(container), Is.Empty);
+        }
+
+        [Test]
+        public async Task TestUnbindKeyed_TwoArgAndMultipleSameKeyBindings_RemovesAllCleanly()
+        {
+            await using var container = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<SqlStorage, PrimaryKey>().Default().FromConstructor();
+                b.UnbindKeyed<SqlStorage, PrimaryKey>();
+
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(new ConfigurableStorage("A"));
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(new ConfigurableStorage("B"));
+                b.UnbindKeyed<IStorage, SecondaryKey>();
+
+                // No-op when not bound
+                b.UnbindKeyed<IStorage, TertiaryKey>();
+            }).Build(CancellationToken.None);
+
+            Assert.That(container.WouldResolveKeyed<SqlStorage, PrimaryKey>(), Is.False);
+            Assert.That(container.WouldResolve<SqlStorage>(), Is.False);
+            Assert.That(container.WouldResolveKeyed<IStorage, SecondaryKey>(), Is.False);
+            Assert.That(container.WouldResolve<IStorage>(), Is.False);
+            Assert.That(container.WouldResolve<ConfigurableStorage>(), Is.False);
+            Assert.That(GetContainerBindings(container), Is.Empty);
+        }
+
+        [Test]
+        public async Task TestUnbindKeyed_PreservesOtherKeysAndUnkeyedBindingsAcrossAllChainPositions()
+        {
+            var unkeyedSharedSql = new SqlStorage();
+            var s0 = new ConfigurableStorage("0-unkeyed");
+            var s1 = new ConfigurableStorage("1-primary-head");
+            var s2 = new ConfigurableStorage("2-secondary-middle");
+            var s3 = new ConfigurableStorage("3-tertiary-tail");
+
+            // Remove head, middle, tail from IStorage chain and append afterwards
+            await using var container1 = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<SqlStorage>().FromInstance(unkeyedSharedSql);
+                b.BindKeyed<IStorage, ConfigurableStorage, PrimaryKey>().FromInstance(s1); // head of IStorage and ConfigurableStorage
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(s2); // middle
+                b.BindKeyed<IStorage, ConfigurableStorage, TertiaryKey>().FromInstance(s3); // tail
+
+                b.UnbindKeyed<IStorage, PrimaryKey>(); // remove head
+                b.UnbindKeyed<IStorage, TertiaryKey>(); // remove tail
+                b.BindAll<IStorage, ConfigurableStorage>().FromInstance(s0); // append after tail removal
+            }).Build(CancellationToken.None);
+
+            Assert.That(container1.Resolve<SqlStorage>(), Is.SameAs(unkeyedSharedSql));
+            Assert.That(container1.WouldResolveKeyed<IStorage, PrimaryKey>(), Is.False);
+            Assert.That(container1.WouldResolveKeyed<IStorage, TertiaryKey>(), Is.False);
+            Assert.That(container1.ResolveKeyed<IStorage, SecondaryKey>(), Is.SameAs(s2));
+            Assert.That(container1.ResolveAll<IStorage>(), Is.EqualTo(new IStorage[] { s2, s0 }));
+            Assert.That(container1.ResolveAll<ConfigurableStorage>(), Is.EqualTo(new[] { s2, s0 }));
+
+            // Remove middle element when chain has 3+ elements
+            await using var container2 = await new DiContainerBindings().Install(b =>
+            {
+                b.BindAll<IStorage, ConfigurableStorage>().FromInstance(s0);
+                b.BindKeyed<IStorage, ConfigurableStorage, PrimaryKey>().FromInstance(s1);
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(s2);
+                b.BindKeyed<IStorage, ConfigurableStorage, TertiaryKey>().FromInstance(s3);
+
+                b.UnbindKeyed<IStorage, SecondaryKey>();
+            }).Build(CancellationToken.None);
+
+            Assert.That(container2.WouldResolveKeyed<IStorage, SecondaryKey>(), Is.False);
+            Assert.That(container2.ResolveAll<IStorage>(), Is.EqualTo(new IStorage[] { s0, s1, s3 }));
+            Assert.That(container2.ResolveAll<ConfigurableStorage>(), Is.EqualTo(new[] { s0, s1, s3 }));
+        }
+
+        [Test]
+        public async Task TestUnbindKeyed_WithParentContainer_FallsBackToParentWithoutMutatingParent()
+        {
+            await using var parent = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+            }).Build(CancellationToken.None);
+
+            await using var child = await new DiContainerBindings()
+                .WithParentContainer(parent)
+                .Install(b =>
+                {
+                    b.BindKeyed<IStorage, CloudStorage, PrimaryKey>().Default().FromConstructor();
+                    b.UnbindKeyed<IStorage, PrimaryKey>();
+                })
+                .Build(CancellationToken.None);
+
+            Assert.That(parent.ResolveKeyed<IStorage, PrimaryKey>(), Is.TypeOf<SqlStorage>());
+            Assert.That(child.ResolveKeyed<IStorage, PrimaryKey>(), Is.TypeOf<SqlStorage>());
+            Assert.That(child.WouldResolve<CloudStorage>(), Is.False);
+        }
+
+        [Test]
+        public async Task TestRebindKeyed_ReplacesExistingAndPreservesOtherKeys()
+        {
+            var brokenFactoryInvoked = false;
+
+            await using var container = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IStorage, SqlStorage, PrimaryKey>()
+                    .FromMethod(_ =>
+                    {
+                        brokenFactoryInvoked = true;
+                        throw new InvalidOperationException("Old binding should not run");
+                    });
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>()
+                    .FromInstance(new ConfigurableStorage("Secondary"));
+
+                b.RebindKeyed<IStorage, CloudStorage, PrimaryKey>().Default().FromConstructor();
+
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("OldConcrete"));
+                b.RebindKeyed<ConfigurableStorage, PrimaryKey>().FromInstance(new ConfigurableStorage("NewConcrete"));
+
+                // Rebind when not yet bound behaves like BindKeyed
+                b.RebindKeyed<string, TertiaryKey>().FromInstance("FreshRebind");
+            }).Build(CancellationToken.None);
+
+            Assert.That(brokenFactoryInvoked, Is.False);
+            Assert.That(container.ResolveKeyed<IStorage, PrimaryKey>(), Is.TypeOf<CloudStorage>());
+            Assert.That(container.ResolveKeyed<IStorage, SecondaryKey>().Name, Is.EqualTo("Secondary"));
+            Assert.That(container.WouldResolve<SqlStorage>(), Is.False);
+            Assert.That(container.ResolveAll<IStorage>().Select(s => s.Name), Is.EqualTo(new[] { "Secondary", "Cloud" }));
+            Assert.That(container.ResolveKeyed<ConfigurableStorage, PrimaryKey>().Name, Is.EqualTo("NewConcrete"));
+            Assert.That(container.ResolveAll<ConfigurableStorage>().Select(s => s.Name), Is.EqualTo(new[] { "Secondary", "NewConcrete" }));
+            Assert.That(container.ResolveKeyed<string, TertiaryKey>(), Is.EqualTo("FreshRebind"));
         }
     }
 }

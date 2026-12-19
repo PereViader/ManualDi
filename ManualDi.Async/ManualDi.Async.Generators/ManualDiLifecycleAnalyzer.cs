@@ -6,8 +6,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace ManualDi.Async.Generators
 {
     /// <summary>
-    /// Reports <c>MDI001</c> when a <c>[ManualDi]</c> or <c>[ManualDiInjectable]</c> type declares a
-    /// <c>virtual</c>, <c>abstract</c>, or <c>override</c> lifecycle method (<c>Inject</c>, <c>Initialize</c>, or <c>InitializeAsync</c>).
+    /// Analyzes <c>[ManualDi]</c>, <c>[ManualDiInjectable]</c>, <c>[Keyed]</c>, and <c>[CyclicDependency]</c> usage
+    /// and reports diagnostics (<c>MDI001</c>–<c>MDI010</c>) for silent skips, ambiguities, and invalid placements.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class ManualDiLifecycleAnalyzer : DiagnosticAnalyzer
@@ -15,8 +15,35 @@ namespace ManualDi.Async.Generators
         public static readonly DiagnosticDescriptor VirtualLifecycleMethodNotSupported =
             ManualDiLifecycleAnalyzerCore.VirtualLifecycleMethodNotSupported;
 
+        public static readonly DiagnosticDescriptor StaticClassNotSupported =
+            ManualDiLifecycleAnalyzerCore.StaticClassNotSupported;
+
+        public static readonly DiagnosticDescriptor InaccessibleClassSkipped =
+            ManualDiLifecycleAnalyzerCore.InaccessibleClassSkipped;
+
+        public static readonly DiagnosticDescriptor SkippedLifecycleMethod =
+            ManualDiLifecycleAnalyzerCore.SkippedLifecycleMethod;
+
+        public static readonly DiagnosticDescriptor AmbiguousConstructor =
+            ManualDiLifecycleAnalyzerCore.AmbiguousConstructor;
+
+        public static readonly DiagnosticDescriptor MultipleInjectMethods =
+            ManualDiLifecycleAnalyzerCore.MultipleInjectMethods;
+
+        public static readonly DiagnosticDescriptor InvalidKeyedAttributePlacement =
+            ManualDiLifecycleAnalyzerCore.InvalidKeyedAttributePlacement;
+
+        public static readonly DiagnosticDescriptor InvalidKeyedTypeArgument =
+            ManualDiLifecycleAnalyzerCore.InvalidKeyedTypeArgument;
+
+        public static readonly DiagnosticDescriptor FromConstructorSkippedDueToRequiredMember =
+            ManualDiLifecycleAnalyzerCore.FromConstructorSkippedDueToRequiredMember;
+
+        public static readonly DiagnosticDescriptor InvalidCyclicDependencyPlacement =
+            ManualDiLifecycleAnalyzerCore.InvalidCyclicDependencyPlacement;
+
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-            ManualDiLifecycleAnalyzerCore.SupportedDiagnostics;
+            ManualDiLifecycleAnalyzerCore.AsyncSupportedDiagnostics;
 
         public override void Initialize(AnalysisContext context)
         {

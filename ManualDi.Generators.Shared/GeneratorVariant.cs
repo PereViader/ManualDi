@@ -5,8 +5,12 @@ namespace ManualDi.Generators
     /// </summary>
     internal sealed class GeneratorVariant
     {
+        public static readonly string ToolVersion =
+            typeof(GeneratorVariant).Assembly.GetName().Version?.ToString() ?? "1.0.0.0";
+
         public static readonly GeneratorVariant Sync = new(
             rootNamespace: "ManualDi.Sync",
+            toolName: "ManualDi.Sync.Generators",
             supportsAsyncDisposable: false,
             supportsCyclicDependencies: false,
             supportsInitializeAsync: false,
@@ -15,6 +19,7 @@ namespace ManualDi.Generators
 
         public static readonly GeneratorVariant Async = new(
             rootNamespace: "ManualDi.Async",
+            toolName: "ManualDi.Async.Generators",
             supportsAsyncDisposable: true,
             supportsCyclicDependencies: true,
             supportsInitializeAsync: true,
@@ -23,6 +28,7 @@ namespace ManualDi.Generators
 
         private GeneratorVariant(
             string rootNamespace,
+            string toolName,
             bool supportsAsyncDisposable,
             bool supportsCyclicDependencies,
             bool supportsInitializeAsync,
@@ -30,6 +36,8 @@ namespace ManualDi.Generators
             bool initializeTakesContainer)
         {
             RootNamespace = rootNamespace;
+            ToolName = toolName;
+            GeneratedCodeAttribute = $"[global::System.CodeDom.Compiler.GeneratedCode(\"{toolName}\", \"{ToolVersion}\")]";
             GlobalNamespacePrefix = $"global::{rootNamespace}.";
             ManualDiAttributeMetadataName = $"{rootNamespace}.ManualDiAttribute";
             ManualDiInjectableAttributeMetadataName = $"{rootNamespace}.ManualDiInjectableAttribute";
@@ -44,6 +52,8 @@ namespace ManualDi.Generators
         }
 
         public string RootNamespace { get; }
+        public string ToolName { get; }
+        public string GeneratedCodeAttribute { get; }
         public string GlobalNamespacePrefix { get; }
         public string ManualDiAttributeMetadataName { get; }
         public string ManualDiInjectableAttributeMetadataName { get; }

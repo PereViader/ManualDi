@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using ManualDi.Async.Generators;
+using ManualDi.Generators;
 using System.Linq;
 using NUnit.Framework;
 using Microsoft.CodeAnalysis;
@@ -24,7 +25,8 @@ public class TestsSourceGenerator
         var code = File.ReadAllText("TestSourceGenerator.Source.cs");
         var generated = GeneratorTestHelper.Generate(code);
         Assert.That(generated.diagnostics, Is.Empty);
-        return Verifier.Verify(generated.code);
+        return Verifier.Verify(generated.code)
+            .ScrubLinesWithReplace(line => line.Replace($"\"{GeneratorVariant.ToolVersion}\"", "\"{Version}\""));
     }
 
     [Test]
@@ -716,5 +718,409 @@ public class TestsSourceGenerator
 
         var registrationTree = outputCompilation.SyntaxTrees.Single(t => t.FilePath.Contains("ManualDi_Injection_Registration"));
         Assert.That(registrationTree.ToString(), Does.Contain("internal sealed class ModuleInitializerAttribute : global::System.Attribute"));
+    }
+
+    [Test]
+    public void Generators_MatchGeneratedClassVisibilityToTargetType_NoDiagnostics()
+    {
+        const string code = """
+            using ManualDi.Async;
+
+            namespace TestNs
+            {
+                [ManualDi]
+                [ManualDiInjectable]
+                public class PublicService
+                {
+                    public PublicService() { }
+                    public void Inject() { }
+                }
+
+                [ManualDi]
+                [ManualDiInjectable]
+                internal class InternalService
+                {
+                    public InternalService() { }
+                    public void Inject() { }
+                }
+
+                public class PublicOuter
+                {
+                    [ManualDi]
+                    [ManualDiInjectable]
+                    internal class InternalNested { }
+                }
+
+                internal class InternalOuter
+                {
+                    [ManualDi]
+                    [ManualDiInjectable]
+                    public class PublicNestedInInternal { }
+                }
+            }
+            """;
+
+        var (diComp, diGenDiag) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(diGenDiag, Is.Empty);
+        Assert.That(diComp.GetDiagnostics(), Is.Empty);
+
+        var diNs = diComp.GlobalNamespace.GetNamespaceMembers().Single(n => n.Name == "ManualDi").GetNamespaceMembers().Single(n => n.Name == "Async");
+        Assert.That(diNs.GetTypeMembers("ManualDi_TestNs_PublicService_Extensions").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Public));
+        Assert.That(diNs.GetTypeMembers("ManualDi_TestNs_InternalService_Extensions").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+        Assert.That(diNs.GetTypeMembers("ManualDi_TestNs_PublicOuter_InternalNested_Extensions").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+        Assert.That(diNs.GetTypeMembers("ManualDi_TestNs_InternalOuter_PublicNestedInInternal_Extensions").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+
+        var (injComp, injGenDiag) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+        Assert.That(injGenDiag, Is.Empty);
+        Assert.That(injComp.GetDiagnostics(), Is.Empty);
+
+        var injNs = injComp.GlobalNamespace.GetNamespaceMembers().Single(n => n.Name == "ManualDi").GetNamespaceMembers().Single(n => n.Name == "Async");
+        Assert.That(injNs.GetTypeMembers("ManualDi_TestNs_PublicService_Injector").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Public));
+        Assert.That(injNs.GetTypeMembers("ManualDi_TestNs_InternalService_Injector").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+        Assert.That(injNs.GetTypeMembers("ManualDi_TestNs_PublicOuter_InternalNested_Injector").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+        Assert.That(injNs.GetTypeMembers("ManualDi_TestNs_InternalOuter_PublicNestedInInternal_Injector").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+        Assert.That(injNs.GetTypeMembers("ManualDi_Injection_Registration").Single().DeclaredAccessibility, Is.EqualTo(Accessibility.Internal));
+    }
+
+    [Test]
+    public void Generators_EmitGeneratedCodeAndEditorBrowsableAttributesCorrectly()
+    {
+        const string code = """
+            using ManualDi.Async;
+
+            namespace TestNs
+            {
+                [ManualDi]
+                [ManualDiInjectable]
+                public class NonSealedService
+                {
+                    public NonSealedService() { }
+                    public void Inject() { }
+                }
+
+                [ManualDi]
+                [ManualDiInjectable]
+                public sealed class SealedService
+                {
+                    public SealedService() { }
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        static bool HasGeneratedCode(ISymbol symbol, string expectedTool, string expectedVersion)
+        {
+            return symbol.GetAttributes().Any(a =>
+                a.AttributeClass?.ToDisplayString() == "System.CodeDom.Compiler.GeneratedCodeAttribute" &&
+                a.ConstructorArguments.Length == 2 &&
+                Equals(a.ConstructorArguments[0].Value, expectedTool) &&
+                Equals(a.ConstructorArguments[1].Value, expectedVersion));
+        }
+
+        static bool HasEditorBrowsableNever(ISymbol symbol)
+        {
+            return symbol.GetAttributes().Any(a =>
+                a.AttributeClass?.ToDisplayString() == "System.ComponentModel.EditorBrowsableAttribute" &&
+                a.ConstructorArguments.Length == 1 &&
+                Equals(a.ConstructorArguments[0].Value, (int)System.ComponentModel.EditorBrowsableState.Never));
+        }
+
+        var (diComp, diGenDiag) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(diGenDiag, Is.Empty);
+        Assert.That(diComp.GetDiagnostics(), Is.Empty);
+
+        var diNs = diComp.GlobalNamespace.GetNamespaceMembers().Single(n => n.Name == "ManualDi").GetNamespaceMembers().Single(n => n.Name == "Async");
+
+        var nonSealedExt = diNs.GetTypeMembers("ManualDi_TestNs_NonSealedService_Extensions").Single();
+        Assert.That(HasGeneratedCode(nonSealedExt, GeneratorVariant.Async.ToolName, GeneratorVariant.ToolVersion), Is.True);
+        Assert.That(HasEditorBrowsableNever(nonSealedExt), Is.True);
+        Assert.That(HasEditorBrowsableNever(nonSealedExt.GetMembers("FromConstructor").Single()), Is.False);
+        Assert.That(HasEditorBrowsableNever(nonSealedExt.GetMembers("Default").Single()), Is.False);
+        Assert.That(HasEditorBrowsableNever(nonSealedExt.GetMembers("DefaultImpl").Single()), Is.True);
+
+        var sealedExt = diNs.GetTypeMembers("ManualDi_TestNs_SealedService_Extensions").Single();
+        Assert.That(HasGeneratedCode(sealedExt, GeneratorVariant.Async.ToolName, GeneratorVariant.ToolVersion), Is.True);
+        Assert.That(HasEditorBrowsableNever(sealedExt), Is.True);
+        Assert.That(HasEditorBrowsableNever(sealedExt.GetMembers("FromConstructor").Single()), Is.False);
+        Assert.That(HasEditorBrowsableNever(sealedExt.GetMembers("Default").Single()), Is.False);
+
+        var (injComp, injGenDiag) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+        Assert.That(injGenDiag, Is.Empty);
+        Assert.That(injComp.GetDiagnostics(), Is.Empty);
+
+        var injNs = injComp.GlobalNamespace.GetNamespaceMembers().Single(n => n.Name == "ManualDi").GetNamespaceMembers().Single(n => n.Name == "Async");
+
+        var nonSealedInj = injNs.GetTypeMembers("ManualDi_TestNs_NonSealedService_Injector").Single();
+        Assert.That(HasGeneratedCode(nonSealedInj, GeneratorVariant.Async.ToolName, GeneratorVariant.ToolVersion), Is.True);
+        Assert.That(HasEditorBrowsableNever(nonSealedInj), Is.True);
+        Assert.That(HasEditorBrowsableNever(nonSealedInj.GetMembers("Inject").Single()), Is.True);
+
+        var registration = injNs.GetTypeMembers("ManualDi_Injection_Registration").Single();
+        Assert.That(HasGeneratedCode(registration, GeneratorVariant.Async.ToolName, GeneratorVariant.ToolVersion), Is.True);
+        Assert.That(HasEditorBrowsableNever(registration), Is.True);
+        Assert.That(HasEditorBrowsableNever(registration.GetMembers("Register").Single()), Is.True);
+    }
+
+    [Test]
+    public void ManualDiInjectableSourceGenerator_ModuleInitializerPolyfill_ReceivesGeneratedCodeAndEditorBrowsable()
+    {
+        const string polyfillTypes = """
+            namespace System
+            {
+                public class Object { }
+                public abstract class ValueType { }
+                public struct Void { }
+                public struct Boolean { }
+                public struct Int32 { }
+                public struct IntPtr { }
+                public abstract class Enum : ValueType { }
+                public abstract class Delegate { }
+                public abstract class MulticastDelegate : Delegate { }
+                public class String { }
+                public class Type { }
+                public struct RuntimeTypeHandle { }
+                public abstract class Attribute { }
+                public sealed class AttributeUsageAttribute : Attribute
+                {
+                    public AttributeUsageAttribute(AttributeTargets validOn) { }
+                    public bool Inherited { get; set; }
+                    public bool AllowMultiple { get; set; }
+                }
+                [Flags]
+                public enum AttributeTargets { All = 32767, Class = 4, Method = 64 }
+                public sealed class FlagsAttribute : Attribute { }
+                public delegate void Action<in T1, in T2>(T1 arg1, T2 arg2);
+            }
+            namespace System.Runtime.CompilerServices
+            {
+                public enum MethodImplOptions { AggressiveInlining = 256 }
+                public sealed class MethodImplAttribute : global::System.Attribute
+                {
+                    public MethodImplAttribute(MethodImplOptions methodImplOptions) { }
+                }
+            }
+            namespace System.CodeDom.Compiler
+            {
+                public sealed class GeneratedCodeAttribute : global::System.Attribute
+                {
+                    public GeneratedCodeAttribute(string tool, string version) { }
+                }
+            }
+            namespace System.ComponentModel
+            {
+                public enum EditorBrowsableState { Always = 0, Never = 1, Advanced = 2 }
+                public sealed class EditorBrowsableAttribute : global::System.Attribute
+                {
+                    public EditorBrowsableAttribute(EditorBrowsableState state) { }
+                }
+            }
+            namespace ManualDi.Async
+            {
+                [global::System.AttributeUsage(global::System.AttributeTargets.Class, Inherited = false)]
+                public sealed class ManualDiInjectableAttribute : global::System.Attribute { }
+                public interface IDiContainer
+                {
+                    T Resolve<T>();
+                }
+                public static class ManualDiInjector
+                {
+                    public static void Register(global::System.Type type, global::System.Action<object, IDiContainer> inject) { }
+                }
+                public class System { }
+            }
+            namespace Async
+            {
+                [global::ManualDi.Async.ManualDiInjectable]
+                public class Target { }
+            }
+            """;
+
+        var compilation = CSharpCompilation.Create(
+            "PolyfillWithAttributesTestAssembly",
+            [CSharpSyntaxTree.ParseText(SourceText.From(polyfillTypes, Encoding.UTF8))],
+            [],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+                .WithNullableContextOptions(NullableContextOptions.Enable));
+
+        var driver = CSharpGeneratorDriver.Create(new ManualDiInjectableSourceGenerator());
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out var outputCompilation, out var generatorDiagnostics);
+
+        Assert.That(generatorDiagnostics, Is.Empty);
+        var errors = outputCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.That(errors, Is.Empty);
+
+        var registrationTree = outputCompilation.SyntaxTrees.Single(t => t.FilePath.Contains("ManualDi_Injection_Registration"));
+        var text = registrationTree.ToString().Replace("\r\n", "\n");
+        Assert.That(text, Does.Contain($"    {GeneratorVariant.Async.GeneratedCodeAttribute}\n    {EmitterHelpers.EditorBrowsableNeverAttribute}\n    internal sealed class ModuleInitializerAttribute : global::System.Attribute"));
+    }
+
+    [Test]
+    public void Generators_ObsoleteAttributeFormatting_IsProperlyIndented()
+    {
+        const string code = """
+            #pragma warning disable CS0612
+            using System;
+            using ManualDi.Async;
+
+            namespace TestNs
+            {
+                [Obsolete]
+                [ManualDi]
+                [ManualDiInjectable]
+                internal class InternalObsoleteService
+                {
+                    public InternalObsoleteService() { }
+                    public void Inject() { }
+                }
+
+                [Obsolete("Use replacement")]
+                [ManualDi]
+                [ManualDiInjectable]
+                public class PublicObsoleteService
+                {
+                    public PublicObsoleteService() { }
+                    public void Inject() { }
+                }
+            }
+            """;
+
+        var (diComp, diGenDiag) = RunGenerator(new ManualDiSourceGenerator(), code);
+        Assert.That(diGenDiag, Is.Empty);
+        Assert.That(diComp.GetDiagnostics(), Is.Empty);
+
+        foreach (var tree in diComp.SyntaxTrees.Skip(1))
+        {
+            var text = tree.ToString();
+            Assert.That(text, Does.Not.Contain("\r\ninternal static "));
+            Assert.That(text, Does.Not.Contain("\ninternal static "));
+            Assert.That(text, Does.Not.Contain("\r\npublic static "));
+            Assert.That(text, Does.Not.Contain("\npublic static "));
+
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            var obsoleteLineIndices = Enumerable.Range(0, lines.Length)
+                .Where(i => lines[i].Trim() == "[global::System.Obsolete]")
+                .ToList();
+            Assert.That(obsoleteLineIndices, Has.Count.EqualTo(3));
+            foreach (var idx in obsoleteLineIndices)
+            {
+                Assert.That(lines[idx], Is.EqualTo("        [global::System.Obsolete]"));
+                Assert.That(lines[idx + 1], Does.StartWith("        ").And.Not.StartWith("         "));
+            }
+        }
+
+        var (injComp, injGenDiag) = RunGenerator(new ManualDiInjectableSourceGenerator(), code);
+        Assert.That(injGenDiag, Is.Empty);
+        Assert.That(injComp.GetDiagnostics(), Is.Empty);
+
+        foreach (var tree in injComp.SyntaxTrees.Skip(1).Where(t => t.FilePath.Contains("_Injector")))
+        {
+            var text = tree.ToString();
+            Assert.That(text, Does.Not.Contain("\r\ninternal static "));
+            Assert.That(text, Does.Not.Contain("\ninternal static "));
+            Assert.That(text, Does.Not.Contain("\r\npublic static "));
+            Assert.That(text, Does.Not.Contain("\npublic static "));
+
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            var idx = Array.FindIndex(lines, l => l.Trim() == "[global::System.Obsolete]");
+            Assert.That(idx, Is.GreaterThan(0));
+            Assert.That(lines[idx], Is.EqualTo("        [global::System.Obsolete]"));
+            Assert.That(lines[idx + 1], Does.StartWith("        ").And.Not.StartWith("         "));
+        }
+    }
+
+    [Test]
+    public void GeneratorTestHelper_MultipleInputSyntaxTrees_ReturnsOnlyGeneratedCodeAndNoDiagnostics()
+    {
+        const string depCode = """
+            namespace TestNamespace
+            {
+                public class Dep1 { }
+                public class Dep2 { }
+            }
+            """;
+
+        const string partialOne = """
+            using ManualDi.Async;
+
+            namespace TestNamespace
+            {
+                [ManualDi]
+                [ManualDiInjectable]
+                public partial class MultiFileService
+                {
+                    public MultiFileService(Dep1 dep1) { }
+                }
+            }
+            """;
+
+        const string partialTwo = """
+            namespace TestNamespace
+            {
+                public partial class MultiFileService
+                {
+                    public void Inject(Dep2 dep2) { }
+                }
+
+                public class UnrelatedHelper { }
+            }
+            """;
+
+        var (diCode, diDiagnostics) = GeneratorTestHelper.Generate([depCode, partialOne, partialTwo]);
+        Assert.That(diDiagnostics, Is.Empty);
+        var diFiles = diCode.ToList();
+        Assert.That(diFiles, Has.Count.EqualTo(1));
+        Assert.That(diFiles[0], Does.Contain("ManualDi_TestNamespace_MultiFileService_Extensions"));
+        Assert.That(diFiles[0], Does.Contain("Dep1"));
+        Assert.That(diFiles[0], Does.Contain("Dep2"));
+        Assert.That(diFiles[0], Does.Not.Contain("UnrelatedHelper"));
+
+        var (injCode, injDiagnostics) = GeneratorTestHelper.GenerateInjectable([depCode, partialOne, partialTwo]);
+        Assert.That(injDiagnostics, Is.Empty);
+        var injFiles = injCode.ToList();
+        Assert.That(injFiles, Has.Count.EqualTo(2));
+        Assert.That(injFiles.Any(f => f.Contains("ManualDi_TestNamespace_MultiFileService_Injector")), Is.True);
+        Assert.That(injFiles.Any(f => f.Contains("ManualDi_Injection_Registration")), Is.True);
+        Assert.That(injFiles.Any(f => f.Contains("UnrelatedHelper")), Is.False);
+
+        var (emptyCode, emptyDiagnostics) = GeneratorTestHelper.Generate([depCode, "namespace TestNamespace { public class Other { } }"]);
+        Assert.That(emptyDiagnostics, Is.Empty);
+        Assert.That(emptyCode, Is.Empty);
+    }
+
+    [Test]
+    public void GeneratorTestHelper_GeneratorDiagnostics_SurfacedAndAsserted()
+    {
+        const string code = "namespace TestNamespace { public class Plain { } }";
+
+        var (generatedCode, compilationDiagnostics, generatorDiagnostics) =
+            GeneratorTestHelper.GenerateWithDiagnostics(new DiagnosticReportingGenerator(), [code]);
+
+        Assert.That(compilationDiagnostics, Is.Empty);
+        Assert.That(generatedCode.Count(), Is.EqualTo(1));
+        Assert.That(generatorDiagnostics, Has.Length.EqualTo(1));
+        Assert.That(generatorDiagnostics[0].Id, Is.EqualTo("TEST001"));
+
+        Assert.Throws<AssertionException>(() =>
+            GeneratorTestHelper.Generate(new DiagnosticReportingGenerator(), code));
+    }
+
+    private sealed class DiagnosticReportingGenerator : IIncrementalGenerator
+    {
+        private static readonly DiagnosticDescriptor Descriptor = new(
+            "TEST001",
+            "Test generator diagnostic",
+            "Test generator diagnostic message",
+            "Test",
+            DiagnosticSeverity.Warning,
+            isEnabledByDefault: true);
+
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            context.RegisterPostInitializationOutput(static ctx =>
+                ctx.AddSource("Trigger.g.cs", "// <auto-generated/>\n"));
+
+            context.RegisterSourceOutput(context.CompilationProvider, static (spc, _) =>
+                spc.ReportDiagnostic(Diagnostic.Create(Descriptor, Location.None)));
+        }
     }
 }

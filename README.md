@@ -13,12 +13,12 @@ Welcome to ManualDi – a fast and extensible C# dependency injection library
 BenchmarkDotNet [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync/ManualDi.Sync.Benchmark/Benchmark.cs) and [Async](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Async/ManualDi.Async.Benchmark/Benchmark.cs) benchmarks between Microsoft and ManualDi
 
 ```
-| Method         | Mean [ns]     | Error [ns]  | StdDev [ns] | Gen0   | Gen1   | Allocated [KB] |
-|------------    |--------------:|------------:|------------:|-------:|-------:|---------------:|
-| NoContainer    |      2.001 ns |   0.0737 ns |   0.1211 ns | 0.0005 | 0.0000 |        0.02 KB |
-| ManualDi.Sync  |  2,750.093 ns |  29.3003 ns |  22.8757 ns | 0.2441 | 0.0076 |       12.13 KB |
-| ManualDi.Async |  4,590.951 ns |  84.7925 ns |  66.2004 ns | 0.2747 | 0.0076 |       13.77 KB |
-| MicrosoftDi    | 33,266.088 ns | 643.1793 ns | 982.2028 ns | 2.4414 | 0.6714 |      121.87 KB |
+| Method         | Mean [ns]   | Error [ns] | StdDev [ns] | Gen0   | Gen1   | Allocated [KB] |
+|----------------|------------:|-----------:|------------:|-------:|-------:|---------------:|
+| NoContainer    |    196.1 ns |    3.88 ns |     7.47 ns | 0.0477 | 0.0000 |        2.34 KB |
+| ManualDi.Sync  |  3,110.5 ns |   61.69 ns |   121.77 ns | 0.4272 | 0.0267 |       20.93 KB |
+| ManualDi.Async |  4,531.2 ns |   90.49 ns |   123.86 ns | 0.4578 | 0.0305 |       22.55 KB |
+| MicrosoftDi    | 34,799.1 ns |  681.92 ns | 1,246.94 ns | 2.4414 | 0.6714 |      121.87 KB |
 ```
 
 Unity3d [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync.Unity3d/Assets/ManualDi.Sync.Unity3d/Tests/Benchmark.cs) and [Async](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Async.Unity3d/Assets/ManualDi.Async.Unity3d/Tests/Benchmark.cs) benchmarks between [Zenject](https://github.com/modesttree/Zenject), [VContainer](https://github.com/hadashiA/VContainer), [Reflex](https://github.com/gustavopsantos/Reflex) and ManualDi
@@ -99,7 +99,7 @@ In the section below we will add two examples to see an example of the lifecycle
 ## ManualDi.Sync sample
 
 ```csharp
-using DiContainer diContainer = new DiContainerBindings()
+using IDiContainer diContainer = new DiContainerBindings()
     .Install(b => {
         // Setup the instances involved in the object graph
         // The order of instantiation, injection and subsequent initialization is the reverse of the dependency graph
@@ -161,7 +161,7 @@ OtherClass.Dispose
 ## ManualDi.Async sample
 
 ```csharp
-await using DiContainer diContainer = await new DiContainerBindings()
+await using IDiContainer diContainer = await new DiContainerBindings()
     .Install(b => {
         // Setup the instances involved in the object graph
         // The order of instantiation, injection and subsequent initialization is the reverse of the dependency graph
@@ -463,7 +463,7 @@ b.Bind<PluginRunner>()
 
 Note: Non-cyclic `Inject(...)` parameters (without `[CyclicDependency]`) also use `ConstructorDependency<T>()`, `NullableConstructorDependency<T>()`, and `AllConstructorDependency<T>()` so that dependencies are injected and initialized before the consumer. A separate `AllInjectionDependency<T>()` is not needed for `[CyclicDependency]` collection parameters because all instances are already constructed before `Inject` runs, zero bindings is valid, and cyclic dependencies opt out of ordering.
 
-Note: For keyed dependencies resolved via `ResolveKeyed<T, TKey>()` or `ResolveKeyedNullable<T, TKey>()`, pass `Keyed<T, TKey>` as the type argument to the dependency resolver methods (e.g., `d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>()`). The source generator emits this automatically for `[Keyed(typeof(TKey))]` parameters and `required` members.
+Note: For keyed dependencies resolved via `ResolveKeyed<T, TKey>()`, `ResolveKeyedNullable<T, TKey>()`, or `ResolveAllKeyed<T, TKey>()`, pass `Keyed<T, TKey>` as the type argument to the dependency resolver methods (e.g., `d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>()` or `d.AllConstructorDependency<Keyed<IStorage, PrimaryKey>>()`). The source generator emits this automatically for `[Keyed(typeof(TKey))]` parameters, collection parameters, and `required` members.
 
 ## Inject
 
@@ -627,17 +627,22 @@ public struct SecondaryKey { }
 
 b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
 b.BindKeyed<IStorage, CloudStorage, SecondaryKey>().Default().FromConstructor();
+
+// Remove or replace keyed bindings during installation
+b.UnbindKeyed<IStorage, SecondaryKey>();
+b.RebindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
 ```
 
 ### Source generator
 
-You can inject keyed dependencies into constructor or method parameters using the `[Keyed]` attribute:
+You can inject keyed dependencies (including collections) into constructor or method parameters using the `[Keyed]` attribute:
 
 ```csharp
 [ManualDi]
 public class StorageConsumer(
     [Keyed(typeof(PrimaryKey))] IStorage primaryStorage,
-    [Keyed(typeof(SecondaryKey))] IStorage? secondaryStorage)
+    [Keyed(typeof(SecondaryKey))] IStorage? secondaryStorage,
+    [Keyed(typeof(PrimaryKey))] IReadOnlyList<IStorage> primaryStorages)
 {
 }
 ```
@@ -850,8 +855,8 @@ catch (Exception e)
 The report will return the order of creation, injection and initialization. The example above returns 
 
 ```csharp
-Apparent: System.String, Concrete: System.String
-Apparent: System.Object, Concrete: System.Object
+Concrete: System.String
+Concrete: System.Object
 ```
 
 Note: If you think there is some other piece of data that should be added open a discussion with the suggestion.
@@ -965,6 +970,32 @@ Resolve a keyed reference type instance from the container bound with `BindKeyed
 ```csharp
 IStorage? secondaryStorage = container.ResolveKeyedNullable<IStorage, SecondaryKey>();
 ```
+
+## TryResolveKeyed
+
+Resolve a keyed instance from the container bound with `BindKeyed`. Returns true if found and false if not.
+
+```csharp
+bool found = container.TryResolveKeyed<IStorage, PrimaryKey>(out IStorage? primaryStorage);
+```
+
+## WouldResolveKeyed
+
+Checks whether a keyed binding for the given apparent type and key is registered on the container or any parent container without resolving it.
+
+```csharp
+bool isBound = container.WouldResolveKeyed<IStorage, PrimaryKey>();
+```
+
+## ResolveAllKeyed
+
+Resolve all registered keyed instances for the given apparent type and key from the container (including parent containers). If no instances are available the list is empty.
+
+```csharp
+List<IStorage> primaryStorages = container.ResolveAllKeyed<IStorage, PrimaryKey>();
+```
+
+When calling `ResolveAllKeyed<T, TKey>()` inside a manual `FromMethod`/`FromMethodAsync` binding in `ManualDi.Async`, pair it with `.DependsOn(d => d.AllConstructorDependency<Keyed<T, TKey>>())` so all matching keyed bindings are created before the consumer.
 
 # On-Demand Injection (ManualDiInjector)
 

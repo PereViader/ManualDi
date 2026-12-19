@@ -9,10 +9,10 @@ namespace ManualDi.Sync
     {
         public abstract Type ConcreteType { get; }
         
-        public bool TryToDispose = true;
-        public object? FromDelegate; // Contains either FromDelegate or an instance of type TConcrete
-        public InstanceContainerDelegate? InjectionDelegate;
-        public InstanceContainerDelegate? InitializationDelegate;
+        internal bool TryToDispose = true;
+        internal object? FromDelegate; // Contains either FromDelegate or an instance of type TConcrete
+        internal InstanceContainerDelegate? InjectionDelegate;
+        internal InstanceContainerDelegate? InitializationDelegate;
 
         internal object? Instance;
         internal bool isResolving;

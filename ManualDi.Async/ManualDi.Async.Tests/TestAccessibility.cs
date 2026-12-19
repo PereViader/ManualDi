@@ -108,6 +108,7 @@ public class TestAccessibility
         }
     }
 
+#pragma warning disable MDI003
     internal class InternalOuterWithPrivateMiddle
     {
         private class PrivateMiddle
@@ -120,6 +121,7 @@ public class TestAccessibility
             }
         }
     }
+#pragma warning restore MDI003
 
     // --- Runtime tests ---
 
@@ -315,6 +317,7 @@ public class TestAccessibility
         Assert.That(diFiles, Has.Count.EqualTo(2));
 
         var directFile = diFiles.Single(f => f.Contains("DirectProtectedInternal_Extensions"));
+        Assert.That(directFile, Does.Contain("internal static class ManualDi_TestNs_PublicOuter_DirectProtectedInternal_Extensions"));
         Assert.That(directFile, Does.Contain("internal static global::ManualDi.Async.Binding<global::TestNs.PublicOuter.DirectProtectedInternal> FromConstructor"));
         Assert.That(directFile, Does.Contain("internal static global::ManualDi.Async.Binding<global::TestNs.PublicOuter.DirectProtectedInternal> Default("));
         Assert.That(directFile, Does.Contain("to.Inject("));
@@ -322,6 +325,7 @@ public class TestAccessibility
         Assert.That(directFile, Does.Contain(".InitializeAsync(ct)"));
 
         var leafFile = diFiles.Single(f => f.Contains("PublicLeaf_Extensions"));
+        Assert.That(leafFile, Does.Contain("internal static class ManualDi_TestNs_PublicOuter_ProtectedInternalMiddle_PublicLeaf_Extensions"));
         Assert.That(leafFile, Does.Contain("internal static global::ManualDi.Async.Binding<global::TestNs.PublicOuter.ProtectedInternalMiddle.PublicLeaf> FromConstructor"));
         Assert.That(leafFile, Does.Contain("internal static global::ManualDi.Async.Binding<global::TestNs.PublicOuter.ProtectedInternalMiddle.PublicLeaf> Default("));
 
@@ -330,11 +334,11 @@ public class TestAccessibility
         var injFiles = injCode.ToList();
         Assert.That(injFiles, Has.Count.EqualTo(3)); // 2 injectors + 1 registration
 
-        var directInj = injFiles.Single(f => f.Contains("public static class ManualDi_TestNs_PublicOuter_DirectProtectedInternal_Injector"));
+        var directInj = injFiles.Single(f => f.Contains("internal static class ManualDi_TestNs_PublicOuter_DirectProtectedInternal_Injector"));
         Assert.That(directInj, Does.Contain("internal static void Inject(global::TestNs.PublicOuter.DirectProtectedInternal target"));
         Assert.That(directInj, Does.Contain("target.Inject("));
 
-        var leafInj = injFiles.Single(f => f.Contains("public static class ManualDi_TestNs_PublicOuter_ProtectedInternalMiddle_PublicLeaf_Injector"));
+        var leafInj = injFiles.Single(f => f.Contains("internal static class ManualDi_TestNs_PublicOuter_ProtectedInternalMiddle_PublicLeaf_Injector"));
         Assert.That(leafInj, Does.Contain("internal static void Inject(global::TestNs.PublicOuter.ProtectedInternalMiddle.PublicLeaf target"));
     }
 

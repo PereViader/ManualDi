@@ -17,6 +17,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ManualDiInjectableSourceGeneratorCore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ManualDiInjectableSourceGeneratorCore.Emitter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ManualDiLifecycleAnalyzerCore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ManualDiLifecycleAnalyzerCore.Descriptors.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ManualDiSourceGeneratorCore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ManualDiSourceGeneratorCore.Emitter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WellKnownTypes.cs" />

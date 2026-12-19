@@ -1,19 +1,40 @@
+using System;
+
 namespace ManualDi.Generators
 {
     internal sealed record AssemblyFlags(
         bool HasModuleInitializer,
         bool HasUnityPreserve,
-        bool HasUnityRuntimeInitialize
+        bool HasUnityRuntimeInitialize,
+        bool HasGeneratedCode,
+        bool HasEditorBrowsable
     );
+
+    /// <summary>
+    /// Lightweight projection containing only the names needed to emit <c>ManualDi_Injection_Registration</c>,
+    /// decoupling registration caching from injector method details.
+    /// </summary>
+    internal readonly record struct RegistrationEntry(string ClassName, string InjectorClassName)
+        : IComparable<RegistrationEntry>
+    {
+        public int CompareTo(RegistrationEntry other)
+        {
+            var classNameComparison = string.CompareOrdinal(ClassName, other.ClassName);
+            return classNameComparison != 0
+                ? classNameComparison
+                : string.CompareOrdinal(InjectorClassName, other.InjectorClassName);
+        }
+    }
 
     internal sealed record DiClassData(
         string FileName,
         string ClassName,
-        string? Namespace,
         string Accessibility,
         string? TypeParameters,
         string? TypeParameterConstraints,
-        string ObsoleteText,
+        bool IsObsolete,
+        bool HasGeneratedCode,
+        bool HasEditorBrowsable,
         EquatableArray<Resolution> ConstructorParameters,
         EquatableArray<RequiredMember> RequiredMembers,
         EquatableArray<Resolution> InjectMethodParameters,
@@ -21,26 +42,24 @@ namespace ManualDi.Generators
         bool HasInitializeAsyncMethod,
         bool IsDisposable,
         BaseTypeCall? BaseTypeCall,
-        bool IsSealed,
-        EquatableArray<string> BaseTypesAndInterfaces,
-        EquatableArray<string> BaseDiTypesAndInterfaces,
-        bool HasBaseDi
+        bool IsSealed
     );
 
     internal sealed record InjectableClassData(
         string FileName,
         string ClassName,
         string InjectorClassName,
-        string? Namespace,
         string Accessibility,
         string? TypeParameters,
         string? TypeParameterConstraints,
-        string ObsoleteText,
+        bool IsObsolete,
         EquatableArray<Resolution> InjectMethodParameters,
         BaseTypeCall? BaseTypeCall,
         bool IsAbstract,
         bool IsOpenGeneric,
-        bool HasUnityPreserve
+        bool HasUnityPreserve,
+        bool HasGeneratedCode,
+        bool HasEditorBrowsable
     );
 
     internal sealed record RequiredMember(string Name, Resolution Resolution);
@@ -59,7 +78,8 @@ namespace ManualDi.Generators
     internal sealed record EnumerableResolution(
         string TypeName,
         EnumerableInfo EnumerableInfo,
-        bool IsCyclic = false
+        bool IsCyclic = false,
+        string? KeyTypeName = null
     ) : Resolution;
 
     internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;

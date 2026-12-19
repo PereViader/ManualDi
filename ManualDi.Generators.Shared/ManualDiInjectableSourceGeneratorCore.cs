@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Immutable;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 
@@ -27,12 +29,40 @@ namespace ManualDi.Generators
                 return new AssemblyFlags(
                     HasModuleInitializer: hasModuleInitializer,
                     HasUnityPreserve: compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null,
-                    HasUnityRuntimeInitialize: compilation.GetTypeByMetadataName("UnityEngine.RuntimeInitializeOnLoadMethodAttribute") is not null
+                    HasUnityRuntimeInitialize: compilation.GetTypeByMetadataName("UnityEngine.RuntimeInitializeOnLoadMethodAttribute") is not null,
+                    HasGeneratedCode: GeneratorHelpers.HasGeneratedCodeAttribute(compilation),
+                    HasEditorBrowsable: GeneratorHelpers.HasEditorBrowsableAttribute(compilation)
                 );
             });
 
-            var registrationData = assemblyFlags.Combine(classData.Collect());
-            context.RegisterSourceOutput(registrationData, (spc, tuple) => GenerateRegistration(spc, tuple.Left, tuple.Right!, variant));
+            var registrationEntries = classData
+                .Where(static x => x is not null && !x.IsAbstract && !x.IsOpenGeneric)
+                .Select(static (x, _) => new RegistrationEntry(x!.ClassName, x.InjectorClassName))
+                .Collect()
+                .Select(static (entries, _) => CreateSortedEntries(entries));
+
+            var registrationData = assemblyFlags.Combine(registrationEntries);
+            context.RegisterSourceOutput(registrationData, (spc, tuple) => GenerateRegistration(spc, tuple.Left, tuple.Right, variant));
+        }
+
+        /// <summary>
+        /// Sorts collected registration entries ordinally so generated output and incremental equality are deterministic.
+        /// </summary>
+        private static EquatableArray<RegistrationEntry> CreateSortedEntries(ImmutableArray<RegistrationEntry> entries)
+        {
+            if (entries.IsDefaultOrEmpty)
+            {
+                return default;
+            }
+
+            var array = new RegistrationEntry[entries.Length];
+            entries.CopyTo(array);
+            if (array.Length > 1)
+            {
+                Array.Sort(array);
+            }
+
+            return new EquatableArray<RegistrationEntry>(array);
         }
 
         private static InjectableClassData? GetClassData(GeneratorAttributeSyntaxContext context, GeneratorVariant variant, CancellationToken ct)
@@ -51,16 +81,17 @@ namespace ManualDi.Generators
                 FileName: header.FileName,
                 ClassName: header.ClassName,
                 InjectorClassName: header.FileName,
-                Namespace: header.Namespace,
                 Accessibility: header.Accessibility,
                 TypeParameters: header.TypeParameters,
                 TypeParameterConstraints: header.TypeParameterConstraints,
-                ObsoleteText: header.ObsoleteText,
+                IsObsolete: header.IsObsolete,
                 InjectMethodParameters: injectParameters,
                 BaseTypeCall: baseTypeCall,
                 IsAbstract: header.Symbol.IsAbstract,
                 IsOpenGeneric: header.IsOpenGeneric,
-                HasUnityPreserve: hasUnityPreserve
+                HasUnityPreserve: hasUnityPreserve,
+                HasGeneratedCode: header.HasGeneratedCode,
+                HasEditorBrowsable: header.HasEditorBrowsable
             );
         }
     }

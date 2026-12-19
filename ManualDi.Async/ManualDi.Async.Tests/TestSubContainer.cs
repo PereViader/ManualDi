@@ -548,7 +548,7 @@ public class TestSubContainer
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<(DiContainer Container, WeakReference<DiContainerBindings> BindingsRef)> BuildWithSubContainerAsync()
+    private static async Task<(IDiContainer Container, WeakReference<DiContainerBindings> BindingsRef)> BuildWithSubContainerAsync()
     {
         var bindings = new DiContainerBindings().Install(b =>
         {
@@ -890,5 +890,55 @@ public class TestSubContainer
         var child = container.Resolve<GeneratedNullableAndAllChildService>();
         Assert.That(child.ParentDep, Is.Null);
         Assert.That(child.AllParentDeps, Is.Empty);
+    }
+
+    [Test]
+    public async Task BindSubContainer_WithGrandParentContainerAndNestedIsolatedSubContainer_RespectsBoundaries()
+    {
+        var grandParentService = new ParentService();
+        var middleFoo = new ChildFoo();
+        bool isolatedSawGrandParent = true;
+        bool isolatedSawMiddle = true;
+        bool directIsolatedSawGrandParent = true;
+
+        await using var grandParent = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>().FromInstance(grandParentService);
+        }).Build(CancellationToken.None);
+
+        await using var parent = await new DiContainerBindings()
+            .WithParentContainer(grandParent)
+            .Install(b =>
+            {
+                b.BindIsolatedSubContainer<int[]>(directIsolated =>
+                {
+                    directIsolated.Bind<int[]>().FromInstance([1]);
+                    directIsolated.QueueInitialize(c => directIsolatedSawGrandParent = c.WouldResolve<IParentService>());
+                });
+                b.BindSubContainer<ParentConsumer>(middle =>
+                {
+                    middle.Bind<IFoo>().FromInstance(middleFoo);
+                    middle.BindIsolatedSubContainer<string>(isolated =>
+                    {
+                        isolated.Bind<string>().FromInstance("7");
+                        isolated.QueueInitialize(c =>
+                        {
+                            isolatedSawGrandParent = c.WouldResolve<IParentService>();
+                            isolatedSawMiddle = c.WouldResolve<IFoo>();
+                        });
+                    });
+                    middle.Bind<ChildDependingOnParent>()
+                        .FromMethod(c => new ChildDependingOnParent(c.Resolve<IParentService>()))
+                        .DependsOn(d => d.ConstructorDependency<IParentService>());
+                    middle.Bind<ParentConsumer>()
+                        .FromMethod(c => new ParentConsumer(c.Resolve<ChildDependingOnParent>()))
+                        .DependsOn(d => d.ConstructorDependency<ChildDependingOnParent>());
+                });
+            }).Build(CancellationToken.None);
+
+        Assert.That(parent.Resolve<ParentConsumer>().Child.ParentService, Is.SameAs(grandParentService));
+        Assert.That(isolatedSawGrandParent, Is.False);
+        Assert.That(isolatedSawMiddle, Is.False);
+        Assert.That(directIsolatedSawGrandParent, Is.False);
     }
 }

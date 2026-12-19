@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -18,23 +16,24 @@ namespace ManualDi.Generators
             {
             """);
 
+            EmitterHelpers.AppendGeneratedCodeAttributes(stringBuilder, "    ", variant, data.HasGeneratedCode, data.HasEditorBrowsable);
+
             if (data.HasUnityPreserve)
             {
                 stringBuilder.AppendLine("    [global::UnityEngine.Scripting.Preserve]");
             }
 
             stringBuilder.AppendLine($$"""
-                public static class {{data.InjectorClassName}}
+                {{data.Accessibility}} static class {{data.InjectorClassName}}
                 {
             """);
 
             var closedTypeParameters = data.TypeParameters is not null ? "<" + data.TypeParameters + ">" : "";
 
-            stringBuilder.Append($$"""
-                    {{EmitterHelpers.AggressiveInliningAttribute}}
-                    {{data.ObsoleteText}}{{data.Accessibility}} static void Inject{{closedTypeParameters}}({{data.ClassName}} target, {{variant.GlobalNamespacePrefix}}IDiContainer container){{data.TypeParameterConstraints}}
+            EmitterHelpers.AppendMethodAttributes(stringBuilder, "        ", data.HasEditorBrowsable, data.IsObsolete, aggressiveInlining: true);
+            stringBuilder.AppendLine($$"""
+                    {{data.Accessibility}} static void Inject{{closedTypeParameters}}({{data.ClassName}} target, {{variant.GlobalNamespacePrefix}}IDiContainer container){{data.TypeParameterConstraints}}
                     {
-
             """);
 
             if (data.BaseTypeCall is not null)
@@ -51,7 +50,6 @@ namespace ManualDi.Generators
                 EmitterHelpers.AppendRefLocals(stringBuilder, data.InjectMethodParameters, "            ", "container");
                 stringBuilder.Append("            target.Inject(");
                 EmitterHelpers.AppendArguments(stringBuilder, data.InjectMethodParameters, "                ", "container");
-
                 stringBuilder.AppendLine(");");
             }
 
@@ -67,11 +65,10 @@ namespace ManualDi.Generators
         private static void GenerateRegistration(
             SourceProductionContext context,
             AssemblyFlags flags,
-            ImmutableArray<InjectableClassData> classes,
+            EquatableArray<RegistrationEntry> entries,
             GeneratorVariant variant)
         {
-            var eligibleClasses = classes.Where(x => !x.IsAbstract && !x.IsOpenGeneric).ToList();
-            if (eligibleClasses.Count == 0)
+            if (entries.Count == 0)
             {
                 return;
             }
@@ -86,6 +83,9 @@ namespace ManualDi.Generators
                 namespace System.Runtime.CompilerServices
                 {
                     [global::System.AttributeUsage(global::System.AttributeTargets.Method, Inherited = false)]
+                """);
+                EmitterHelpers.AppendGeneratedCodeAttributes(stringBuilder, "    ", variant, flags.HasGeneratedCode, flags.HasEditorBrowsable);
+                stringBuilder.AppendLine("""
                     internal sealed class ModuleInitializerAttribute : global::System.Attribute
                     {
                     }
@@ -96,6 +96,8 @@ namespace ManualDi.Generators
 
             stringBuilder.AppendLine($"namespace {variant.RootNamespace}");
             stringBuilder.AppendLine("{");
+
+            EmitterHelpers.AppendGeneratedCodeAttributes(stringBuilder, "    ", variant, flags.HasGeneratedCode, flags.HasEditorBrowsable);
 
             if (flags.HasUnityPreserve)
             {
@@ -118,15 +120,15 @@ namespace ManualDi.Generators
                 stringBuilder.AppendLine("        [global::UnityEngine.Scripting.Preserve]");
             }
 
-            stringBuilder.AppendLine($$"""
-                    {{EmitterHelpers.AggressiveInliningAttribute}}
+            EmitterHelpers.AppendMethodAttributes(stringBuilder, "        ", flags.HasEditorBrowsable, isObsolete: false);
+            stringBuilder.AppendLine("""
                     public static void Register()
                     {
             """);
 
-            foreach (var data in eligibleClasses)
+            foreach (var entry in entries)
             {
-                stringBuilder.AppendLine($"            {variant.GlobalNamespacePrefix}ManualDiInjector.Register(typeof({data.ClassName}), static (o, c) => {variant.GlobalNamespacePrefix}{data.InjectorClassName}.Inject(({data.ClassName})o, c));");
+                stringBuilder.AppendLine($"            {variant.GlobalNamespacePrefix}ManualDiInjector.Register(typeof({entry.ClassName}), static (o, c) => {variant.GlobalNamespacePrefix}{entry.InjectorClassName}.Inject(({entry.ClassName})o, c));");
             }
 
             stringBuilder.AppendLine("""

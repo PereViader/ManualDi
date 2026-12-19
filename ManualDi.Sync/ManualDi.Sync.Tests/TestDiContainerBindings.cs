@@ -1,7 +1,6 @@
 using NSubstitute;
 using NUnit.Framework;
 using System;
-using System.Threading;
 
 namespace ManualDi.Sync.Tests;
 
@@ -114,24 +113,6 @@ public class TestDiContainerBindings
             .Build();
 
         startupDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
-    }
-
-    [Test]
-    public void TestQueueStartupWithCancellationToken()
-    {
-        var startup = Substitute.For<Action<string, CancellationToken>>();
-
-        using var cts = new CancellationTokenSource();
-        using var container = new DiContainerBindings()
-            .WithCancellationTokenSource(cts)
-            .Install(b =>
-            {
-                b.Bind<string>().FromInstance("hello");
-                b.QueueStartup(startup);
-            })
-            .Build();
-
-        startup.Received(1).Invoke("hello", cts.Token);
     }
 
     [Test]

@@ -585,7 +585,7 @@ public class TestDiContainerDispose
             b.QueueDispose(action);
             b.QueueDispose(queuedDisposable);
             b.Bind<IB>().FromInstance(boundDisposable);
-        }).Build();
+        }).Build(CancellationToken.None);
 
         await container.DisposeAsync();
 

@@ -17,8 +17,6 @@ namespace ManualDi.Sync
         private readonly int? containerInitializationsCount;
         private readonly int? containerDisposablesCount;
 
-        private bool failureDebugReportEnabled;
-
         internal IDiContainer? parentDiContainer;
         internal DiContainerBindings? parentDiContainerBindings;
         private CancellationTokenSource? cancellationTokenSource;
@@ -122,12 +120,6 @@ namespace ManualDi.Sync
             return this;
         }
 
-        public DiContainerBindings WithFailureDebugReport()
-        {
-            failureDebugReportEnabled = true;
-            return this;
-        }
-
         public DiContainerBindings WithCancellationTokenSource(CancellationTokenSource cancellationTokenSource)
         {
             this.cancellationTokenSource = cancellationTokenSource;
@@ -177,8 +169,7 @@ namespace ManualDi.Sync
                 runtimeParentDiContainer,
                 cancellationTokenSource ?? new CancellationTokenSource(),
                 containerInitializationsCount,
-                containerDisposablesCount,
-                failureDebugReportEnabled);
+                containerDisposablesCount);
 
             try
             {
@@ -208,13 +199,6 @@ namespace ManualDi.Sync
             }
             catch (Exception buildException)
             {
-                if (failureDebugReportEnabled &&
-                    !buildException.Data.IsReadOnly &&
-                    !buildException.Data.Contains(DiContainer.FailureDebugReportKey))
-                {
-                    buildException.Data[DiContainer.FailureDebugReportKey] = diContainer.GetFailureDebugReport();
-                }
-
                 try
                 {
                     diContainer.Dispose();

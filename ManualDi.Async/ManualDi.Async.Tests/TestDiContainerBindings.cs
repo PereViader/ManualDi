@@ -74,7 +74,7 @@ public class TestDiContainerBindings
 
         var container = await new DiContainerBindings()
             .Install(b => b.QueueDispose(disposable))
-            .Build();
+            .Build(CancellationToken.None);
 
         disposable.DidNotReceive().Dispose();
 
@@ -132,32 +132,14 @@ public class TestDiContainerBindings
     }
 
     [Test]
-    public async Task TestQueueStartupWithCancellationToken()
-    {
-        var startup = Substitute.For<Action<string, CancellationToken>>();
-
-        using var cts = new CancellationTokenSource();
-        await using var container = await new DiContainerBindings()
-            .WithCancellationTokenSource(cts)
-            .Install(b =>
-            {
-                b.Bind<string>().FromInstance("hello");
-                b.QueueStartup(startup);
-            })
-            .Build();
-
-        startup.Received(1).Invoke("hello", cts.Token);
-    }
-
-    [Test]
-    public async Task TestBuildWithDefaultCancellationToken()
+    public async Task TestBuildReturnTypeIsValueTaskOfIDiContainer()
     {
         var returnType = typeof(DiContainerBindings).GetMethod(nameof(DiContainerBindings.Build))!.ReturnType;
         Assert.That(returnType, Is.EqualTo(typeof(ValueTask<IDiContainer>)));
 
         IDiContainer container = await new DiContainerBindings()
             .Install(b => b.Bind<string>().FromInstance("ok"))
-            .Build();
+            .Build(CancellationToken.None);
 
         Assert.That(container.Resolve<string>(), Is.EqualTo("ok"));
         await container.DisposeAsync();

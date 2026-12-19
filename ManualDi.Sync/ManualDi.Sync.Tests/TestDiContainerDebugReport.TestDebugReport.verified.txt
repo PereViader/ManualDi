@@ -1,2 +1,0 @@
-Concrete: System.String
-Concrete: System.Object

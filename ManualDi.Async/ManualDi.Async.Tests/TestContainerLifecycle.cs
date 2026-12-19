@@ -47,7 +47,6 @@ public class TestContainerLifecycle
         var child1Child = Substitute.For<IChild1Child>();
         var child2Child = Substitute.For<IChild2Child>();
         var startup = Substitute.For<IStartup>();
-        var startupSyncWithCtAction = Substitute.For<Action>();
         var startupAsyncAction = Substitute.For<Action>();
         
         var container = await new DiContainerBindings().Install(b =>
@@ -86,11 +85,6 @@ public class TestContainerLifecycle
 
             
             b.QueueStartup<IStartup>(e => e.Run());
-            b.QueueStartup<IStartup>((e, ct) =>
-            {
-                Assert.That(ct.CanBeCanceled, Is.True);
-                startupSyncWithCtAction.Invoke();
-            });
             b.QueueStartupAsync<IStartup>((e, ct) =>
             {
                 startupAsyncAction.Invoke();
@@ -115,7 +109,6 @@ public class TestContainerLifecycle
             startup.InitializeAsync();
 
             startup.Run();
-            startupSyncWithCtAction.Invoke();
             startupAsyncAction.Invoke();
 
             startup.DisposeAsync();

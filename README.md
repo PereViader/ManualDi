@@ -173,7 +173,7 @@ await using IDiContainer diContainer = await new DiContainerBindings()
         // Instruct the container the Startup logic to run once all dependencies created and initialized.
         b.QueueStartupAsync<Startup>(static (startup, ct) => startup.Execute(ct));
     })
-    .Build();
+    .Build(CancellationToken.None);
 
 public interface IOtherClass { }
 
@@ -817,8 +817,9 @@ else
 ```
 
 # Failure debug report
+(ManualDi.Async**)
 
-An object graph might sometimes be complicated to understand the order things will run. When an exception happens during the DiContainer creation and initialization it can sometimes be difficult to understand why.
+An async object graph might sometimes be complicated to understand the order things will run. When an exception happens during the DiContainer creation and initialization it can sometimes be difficult to understand why.
 
 The failure debug report adds extra data to the exception when one is thrown so that you can better understand the order in which things run.
 
@@ -836,7 +837,7 @@ try
             b.Bind<string>();
         })
         .WithFailureDebugReport()  // enable the report
-        .Build();
+        .Build(CancellationToken.None);
 }
 catch (Exception e)
 {

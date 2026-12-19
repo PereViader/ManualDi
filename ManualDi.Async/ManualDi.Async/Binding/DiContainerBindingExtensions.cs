@@ -150,18 +150,6 @@ namespace ManualDi.Async
             });
             return diContainerBindings;
         }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static DiContainerBindings QueueStartup<T>(this DiContainerBindings diContainerBindings, Action<T, CancellationToken> startup)
-            where T : class
-        {
-            diContainerBindings.QueueStartup(c =>
-            {
-                var resolved = c.Resolve<T>();
-                startup.Invoke(resolved, c.CancellationToken);
-            });
-            return diContainerBindings;
-        }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static DiContainerBindings QueueStartupAsync<T>(this DiContainerBindings diContainerBindings, Func<T, CancellationToken, Task> startup)

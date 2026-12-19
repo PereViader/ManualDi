@@ -40,7 +40,7 @@ namespace ManualDi.Generators
             var hasRefParams = EmitterHelpers.HasRefParameters(data.ConstructorParameters);
             var methodIndent = variant.UsesDependsOn ? "                " : "            ";
 
-            stringBuilder.AppendLine("        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+            stringBuilder.AppendLine($"        {EmitterHelpers.AggressiveInliningAttribute}");
             stringBuilder.AppendLine($"        {data.ObsoleteText}{data.Accessibility} static {variant.GlobalNamespacePrefix}Binding<{data.ClassName}> FromConstructor{closedTypeParameters}(this {variant.GlobalNamespacePrefix}Binding<{data.ClassName}> binding){data.TypeParameterConstraints}");
             stringBuilder.AppendLine("        {");
 
@@ -111,7 +111,7 @@ namespace ManualDi.Generators
             string closedTypeParameters,
             GeneratorVariant variant)
         {
-            stringBuilder.AppendLine("        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+            stringBuilder.AppendLine($"        {EmitterHelpers.AggressiveInliningAttribute}");
             stringBuilder.AppendLine($"        {data.ObsoleteText}{data.Accessibility} static {variant.GlobalNamespacePrefix}Binding<{data.ClassName}> Default{closedTypeParameters}(this {variant.GlobalNamespacePrefix}Binding<{data.ClassName}> binding){data.TypeParameterConstraints}");
             stringBuilder.AppendLine("        {");
 
@@ -132,8 +132,8 @@ namespace ManualDi.Generators
 
             stringBuilder.AppendLine($"            return DefaultImpl{defaultImplCallTypeArgs}(binding);");
             stringBuilder.AppendLine("        }");
-            stringBuilder.AppendLine(variant.EmitDefaultBlankLineSpaces ? "        " : "");
-            stringBuilder.AppendLine("        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+            stringBuilder.AppendLine();
+            stringBuilder.AppendLine($"        {EmitterHelpers.AggressiveInliningAttribute}");
             stringBuilder.AppendLine($"        {data.ObsoleteText}{data.Accessibility} static {variant.GlobalNamespacePrefix}Binding<{defaultImplTypeParam}> DefaultImpl{defaultImplTypeParameters}({variant.GlobalNamespacePrefix}Binding<{defaultImplTypeParam}> binding) where {defaultImplTypeParam} : {data.ClassName}{data.TypeParameterConstraints}");
             stringBuilder.AppendLine("        {");
 

@@ -173,18 +173,8 @@ namespace ManualDi.Generators
                 return symbol.TypeParameters;
             }
 
-            var chain = new List<INamedTypeSymbol>();
-            var current = symbol;
-            while (current is not null)
-            {
-                if (current.TypeParameters.Length > 0)
-                {
-                    chain.Add(current);
-                }
-                current = current.ContainingType;
-            }
-
-            if (chain.Count == 0)
+            var chain = GetGenericTypeChain(symbol);
+            if (chain is null)
             {
                 return ImmutableArray<ITypeParameterSymbol>.Empty;
             }
@@ -205,18 +195,8 @@ namespace ManualDi.Generators
                 return symbol.TypeArguments;
             }
 
-            var chain = new List<INamedTypeSymbol>();
-            var current = symbol;
-            while (current is not null)
-            {
-                if (current.TypeArguments.Length > 0)
-                {
-                    chain.Add(current);
-                }
-                current = current.ContainingType;
-            }
-
-            if (chain.Count == 0)
+            var chain = GetGenericTypeChain(symbol);
+            if (chain is null)
             {
                 return ImmutableArray<ITypeSymbol>.Empty;
             }
@@ -228,6 +208,23 @@ namespace ManualDi.Generators
             }
 
             return result.ToImmutable();
+        }
+
+        private static List<INamedTypeSymbol>? GetGenericTypeChain(INamedTypeSymbol symbol)
+        {
+            List<INamedTypeSymbol>? chain = null;
+            var current = symbol;
+            while (current is not null)
+            {
+                if (current.TypeParameters.Length > 0)
+                {
+                    chain ??= new List<INamedTypeSymbol>();
+                    chain.Add(current);
+                }
+                current = current.ContainingType;
+            }
+
+            return chain;
         }
 
         public static string? GetTypeParameterConstraints(INamedTypeSymbol symbol)

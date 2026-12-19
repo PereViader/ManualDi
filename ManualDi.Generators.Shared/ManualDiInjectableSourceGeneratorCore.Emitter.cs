@@ -31,7 +31,7 @@ namespace ManualDi.Generators
             var closedTypeParameters = data.TypeParameters is not null ? "<" + data.TypeParameters + ">" : "";
 
             stringBuilder.Append($$"""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+                    {{EmitterHelpers.AggressiveInliningAttribute}}
                     {{data.ObsoleteText}}{{data.Accessibility}} static void Inject{{closedTypeParameters}}({{data.ClassName}} target, {{variant.GlobalNamespacePrefix}}IDiContainer container){{data.TypeParameterConstraints}}
                     {
 
@@ -118,8 +118,8 @@ namespace ManualDi.Generators
                 stringBuilder.AppendLine("        [global::UnityEngine.Scripting.Preserve]");
             }
 
-            stringBuilder.AppendLine("""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            stringBuilder.AppendLine($$"""
+                    {{EmitterHelpers.AggressiveInliningAttribute}}
                     public static void Register()
                     {
             """);

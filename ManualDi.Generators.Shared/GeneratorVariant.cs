@@ -11,8 +11,7 @@ namespace ManualDi.Generators
             supportsCyclicDependencies: false,
             supportsInitializeAsync: false,
             usesDependsOn: false,
-            initializeTakesContainer: true,
-            emitDefaultBlankLineSpaces: false);
+            initializeTakesContainer: true);
 
         public static readonly GeneratorVariant Async = new(
             rootNamespace: "ManualDi.Async",
@@ -20,8 +19,7 @@ namespace ManualDi.Generators
             supportsCyclicDependencies: true,
             supportsInitializeAsync: true,
             usesDependsOn: true,
-            initializeTakesContainer: false,
-            emitDefaultBlankLineSpaces: true);
+            initializeTakesContainer: false);
 
         private GeneratorVariant(
             string rootNamespace,
@@ -29,8 +27,7 @@ namespace ManualDi.Generators
             bool supportsCyclicDependencies,
             bool supportsInitializeAsync,
             bool usesDependsOn,
-            bool initializeTakesContainer,
-            bool emitDefaultBlankLineSpaces)
+            bool initializeTakesContainer)
         {
             RootNamespace = rootNamespace;
             GlobalNamespacePrefix = $"global::{rootNamespace}.";
@@ -44,7 +41,6 @@ namespace ManualDi.Generators
             SupportsInitializeAsync = supportsInitializeAsync;
             UsesDependsOn = usesDependsOn;
             InitializeTakesContainer = initializeTakesContainer;
-            EmitDefaultBlankLineSpaces = emitDefaultBlankLineSpaces;
         }
 
         public string RootNamespace { get; }
@@ -59,6 +55,5 @@ namespace ManualDi.Generators
         public bool SupportsInitializeAsync { get; }
         public bool UsesDependsOn { get; }
         public bool InitializeTakesContainer { get; }
-        public bool EmitDefaultBlankLineSpaces { get; }
     }
 }

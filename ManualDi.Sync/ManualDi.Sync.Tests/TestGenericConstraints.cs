@@ -854,7 +854,8 @@ namespace ManualDi.Sync.Tests
             var extDriver = CSharpGeneratorDriver.Create(
                 new ManualDiSourceGenerator().AsSourceGenerator(),
                 new ManualDiInjectableSourceGenerator().AsSourceGenerator());
-            extDriver.RunGeneratorsAndUpdateCompilation(externalCompilation, out var extOutputCompilation, out _);
+            extDriver.RunGeneratorsAndUpdateCompilation(externalCompilation, out var extOutputCompilation, out var extGenDiagnostics);
+            Assert.That(extGenDiagnostics, Is.Empty);
 
             using var ms = new MemoryStream();
             var emitResult = extOutputCompilation.Emit(ms);
@@ -907,7 +908,8 @@ namespace ManualDi.Sync.Tests
             var consumerDriver = CSharpGeneratorDriver.Create(
                 new ManualDiSourceGenerator().AsSourceGenerator(),
                 new ManualDiInjectableSourceGenerator().AsSourceGenerator());
-            consumerDriver.RunGeneratorsAndUpdateCompilation(consumerCompilation, out var consumerOutput, out _);
+            consumerDriver.RunGeneratorsAndUpdateCompilation(consumerCompilation, out var consumerOutput, out var consumerGenDiagnostics);
+            Assert.That(consumerGenDiagnostics, Is.Empty);
 
             var diagnostics = consumerOutput.GetDiagnostics();
             Assert.That(diagnostics, Is.Empty, "Cross-assembly diagnostics:\n" + string.Join("\n", diagnostics));

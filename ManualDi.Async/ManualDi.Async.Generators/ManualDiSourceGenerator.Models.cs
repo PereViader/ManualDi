@@ -5,7 +5,6 @@ namespace ManualDi.Async.Generators
         internal record ClassData(
             string FileName,
             string ClassName,
-            string? Namespace,
             string Accessibility,
             string? TypeParameters,
             string? TypeParameterConstraints,
@@ -19,10 +18,7 @@ namespace ManualDi.Async.Generators
             bool HasInitializeAsyncMethod,
             bool IsDisposable,
             BaseTypeCall? BaseTypeCall,
-            bool IsSealed,
-            EquatableArray<string> BaseTypesAndInterfaces,
-            EquatableArray<string> BaseDiTypesAndInterfaces,
-            bool HasBaseDi
+            bool IsSealed
         );
 
         internal record RequiredMember(string Name, Resolution Resolution);
@@ -33,7 +29,7 @@ namespace ManualDi.Async.Generators
 
         internal sealed record ServiceResolution(string TypeName, string ResolutionMethod, bool IsCyclic, string? KeyTypeName = null) : Resolution;
 
-        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic) : Resolution;
+        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic, string? KeyTypeName = null) : Resolution;
 
         internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;
 

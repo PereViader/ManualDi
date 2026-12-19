@@ -1,3 +1,5 @@
+using System;
+
 namespace ManualDi.Async.Generators
 {
     public partial class ManualDiInjectableSourceGenerator
@@ -10,11 +12,26 @@ namespace ManualDi.Async.Generators
             bool HasEditorBrowsable
         );
 
+        /// <summary>
+        /// Lightweight projection containing only the names needed to emit <c>ManualDi_Injection_Registration</c>,
+        /// decoupling registration caching from injector method details.
+        /// </summary>
+        internal readonly record struct RegistrationEntry(string ClassName, string InjectorClassName)
+            : IComparable<RegistrationEntry>
+        {
+            public int CompareTo(RegistrationEntry other)
+            {
+                var classNameComparison = string.CompareOrdinal(ClassName, other.ClassName);
+                return classNameComparison != 0
+                    ? classNameComparison
+                    : string.CompareOrdinal(InjectorClassName, other.InjectorClassName);
+            }
+        }
+
         internal record ClassData(
             string FileName,
             string ClassName,
             string InjectorClassName,
-            string? Namespace,
             string Accessibility,
             string? TypeParameters,
             string? TypeParameterConstraints,
@@ -34,7 +51,7 @@ namespace ManualDi.Async.Generators
 
         internal sealed record ServiceResolution(string TypeName, string ResolutionMethod, string? KeyTypeName = null) : Resolution;
 
-        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo) : Resolution;
+        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, string? KeyTypeName = null) : Resolution;
 
         internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;
 

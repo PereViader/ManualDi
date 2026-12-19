@@ -357,4 +357,54 @@ public class TestDiContainerBindingsError
         Assert.That(subCts.IsCancellationRequested, Is.True);
         Assert.Throws<ObjectDisposedException>(() => _ = subCts.Token);
     }
+
+    [TestCase("missing")]
+    [TestCase("null_sync")]
+    [TestCase("null_async")]
+    public async Task TestBuildRollback_WhenMissingFromDelegateOrNullFactory_DisposesSyncAndAsyncQueuedAndCts(string mode)
+    {
+        var cts = new CancellationTokenSource();
+        var syncDisposable = Substitute.For<IDisposable>();
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+        var asyncDisposeFuncCalled = false;
+
+        var bindings = new DiContainerBindings()
+            .WithCancellationTokenSource(cts)
+            .Install(b =>
+            {
+                b.QueueDispose(syncDisposable);
+                b.QueueAsyncDispose(asyncDisposable);
+                b.QueueAsyncDispose(async () =>
+                {
+                    await Task.Yield();
+                    asyncDisposeFuncCalled = true;
+                });
+
+                var stringBinding = b.Bind<string>();
+                if (mode == "null_sync")
+                {
+                    stringBinding.FromMethod(_ => null!);
+                }
+                else if (mode == "null_async")
+                {
+                    stringBinding.FromMethodAsync(async (_, _) =>
+                    {
+                        await Task.Yield();
+                        return null;
+                    });
+                }
+            });
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        var expectedMessage = mode == "missing"
+            ? $"The from delegate for Binding with Concrete type {typeof(string)} is null"
+            : $"Could not create object for Binding with Concrete type {typeof(string)}";
+        Assert.That(ex!.Message, Is.EqualTo(expectedMessage));
+
+        Assert.That(asyncDisposeFuncCalled, Is.True);
+        await asyncDisposable.Received(1).DisposeAsync();
+        syncDisposable.Received(1).Dispose();
+        Assert.That(cts.IsCancellationRequested, Is.True);
+        Assert.Throws<ObjectDisposedException>(() => _ = cts.Token);
+    }
 }

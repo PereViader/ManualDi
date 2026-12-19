@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Text.RegularExpressions;
 using System.Threading;
 using NUnit.Framework;
 using UnityEngine;
@@ -300,6 +301,263 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var operation = SceneManager.UnloadSceneAsync(scene)!;
             operation.completed += _ => tcs.TrySetResult(true);
             return tcs.Task;
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperation_WhenDestroyOnDisposeFalse_KeepsGameObjectOnDispose()
+        {
+            Image image = null!;
+            GameObject gameObject = null!;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperation(
+                        () => Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab.GetComponent<Image>()),
+                        destroyOnDispose: false);
+                }).Build(ct))
+                {
+                    image = container.Resolve<Image>();
+                    Assert.IsNotNull(image);
+                    gameObject = image.gameObject;
+                }
+            });
+
+            yield return null;
+
+            Assert.That(image != null, Is.True);
+            Assert.That(gameObject != null, Is.True);
+            Object.Destroy(gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponent_WhenDestroyOnDisposeFalse_KeepsGameObjectOnDispose()
+        {
+            Image image = null!;
+            GameObject gameObject = null!;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperationGetComponent(
+                        () => Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab),
+                        destroyOnDispose: false);
+                }).Build(ct))
+                {
+                    image = container.Resolve<Image>();
+                    Assert.IsNotNull(image);
+                    gameObject = image.gameObject;
+                }
+            });
+
+            yield return null;
+
+            Assert.That(image != null, Is.True);
+            Assert.That(gameObject != null, Is.True);
+            Object.Destroy(gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperation_WhenMultipleObjectsInstantiated_ThrowsAndDestroysAllObjects()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromAsyncInstantiateOperation(() =>
+                            Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab.GetComponent<Image>(), 2));
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when instantiating more than 1 object");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            });
+
+            yield return null;
+            Assert.That(Object.FindObjectsByType<Image>(FindObjectsSortMode.None), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponent_WhenMultipleObjectsInstantiated_ThrowsAndDestroysAllObjects()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromAsyncInstantiateOperationGetComponent(() =>
+                            Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab, 2));
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when instantiating more than 1 object");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            });
+
+            yield return null;
+            Assert.That(Object.FindObjectsByType<Image>(FindObjectsSortMode.None), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperation_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            IDiContainer container = null!;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperation(() =>
+                        Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab.GetComponent<Image>()));
+                }).Build(ct);
+            });
+
+            var image = container.Resolve<Image>();
+            Object.Destroy(image.gameObject);
+            yield return null;
+
+            yield return TestExtensions.Async(async _ => await container.DisposeAsync());
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponent_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            IDiContainer container = null!;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperationGetComponent(() =>
+                        Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab));
+                }).Build(ct);
+            });
+
+            var image = container.Resolve<Image>();
+            Object.Destroy(image.gameObject);
+            yield return null;
+
+            yield return TestExtensions.Async(async _ => await container.DisposeAsync());
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponentInChildren_ResolvesChildObjectComponent()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<CanvasGroup>().FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName);
+                }).Build(ct))
+                {
+                    var canvasGroup = container.Resolve<CanvasGroup>();
+                    Assert.IsNotNull(canvasGroup);
+                    Assert.IsNotNull(canvasGroup.transform.parent);
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponent_InvalidSceneName_ThrowsInvalidOperationException()
+        {
+            LogAssert.Expect(LogType.Error, new Regex("Scene 'NonExistentScene' couldn't be loaded"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromLoadSceneAsyncGetComponent("NonExistentScene");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponentInChildren_InvalidSceneName_ThrowsInvalidOperationException()
+        {
+            LogAssert.Expect(LogType.Error, new Regex("Scene 'NonExistentScene' couldn't be loaded"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromLoadSceneAsyncGetComponentInChildren("NonExistentScene");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponent_MissingComponentOnRoot_ThrowsAndUnloadsScene()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<CanvasGroup>().FromLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneName);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException because CanvasGroup is only on a child");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponentInChildren_MissingComponentInScene_ThrowsAndUnloadsScene()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Button>().FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException because Button does not exist in scene");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
         }
     }
 }

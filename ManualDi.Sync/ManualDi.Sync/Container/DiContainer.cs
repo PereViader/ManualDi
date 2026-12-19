@@ -34,7 +34,7 @@ namespace ManualDi.Sync
             this.cancellationTokenSource = cancellationTokenSource;
         }
 
-        public void Initialize()
+        internal void Initialize()
         {
             foreach (var node in allBindings.Values)
             {
@@ -169,6 +169,11 @@ namespace ManualDi.Sync
         public void QueueDispose(Action disposableAction)
         {
             diContainerDisposer.QueueDispose(disposableAction);
+        }
+
+        internal void QueueDisposeObject(object disposable)
+        {
+            diContainerDisposer.QueueDisposeObject(disposable);
         }
 
         public void Dispose()

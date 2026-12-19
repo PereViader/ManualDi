@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -35,7 +33,7 @@ namespace ManualDi.Sync.Generators
 
             var closedTypeParameters = data.TypeParameters is not null ? "<" + data.TypeParameters + ">" : "";
 
-            GeneratorHelpers.AppendMethodAttributes(stringBuilder, "        ", data.HasEditorBrowsable, data.IsObsolete);
+            GeneratorHelpers.AppendMethodAttributes(stringBuilder, "        ", data.HasEditorBrowsable, data.IsObsolete, aggressiveInlining: true);
             stringBuilder.AppendLine($$"""
                     {{data.Accessibility}} static void Inject{{closedTypeParameters}}({{data.ClassName}} target, global::ManualDi.Sync.IDiContainer container){{data.TypeParameterConstraints}}
                     {
@@ -70,10 +68,9 @@ namespace ManualDi.Sync.Generators
             context.AddSource($"{data.FileName}.g.cs", SourceText.From(stringBuilder.ToString(), Encoding.UTF8));
         }
 
-        private static void GenerateRegistration(SourceProductionContext context, AssemblyFlags flags, ImmutableArray<ClassData> classes)
+        private static void GenerateRegistration(SourceProductionContext context, AssemblyFlags flags, EquatableArray<RegistrationEntry> entries)
         {
-            var eligibleClasses = classes.Where(x => !x.IsAbstract && !x.IsOpenGeneric).ToList();
-            if (eligibleClasses.Count == 0)
+            if (entries.Count == 0)
             {
                 return;
             }
@@ -136,9 +133,9 @@ namespace ManualDi.Sync.Generators
                     {
             """);
 
-            foreach (var data in eligibleClasses)
+            foreach (var entry in entries)
             {
-                stringBuilder.AppendLine($"            global::ManualDi.Sync.ManualDiInjector.Register(typeof({data.ClassName}), static (o, c) => global::ManualDi.Sync.{data.InjectorClassName}.Inject(({data.ClassName})o, c));");
+                stringBuilder.AppendLine($"            global::ManualDi.Sync.ManualDiInjector.Register(typeof({entry.ClassName}), static (o, c) => global::ManualDi.Sync.{entry.InjectorClassName}.Inject(({entry.ClassName})o, c));");
             }
 
             stringBuilder.AppendLine("""
@@ -206,14 +203,13 @@ namespace ManualDi.Sync.Generators
                     var info = enumRes.EnumerableInfo;
                     if (info.IsListNullable)
                     {
-                        sb.Append("container.WouldResolve<");
-                        sb.Append(enumRes.TypeName);
-                        sb.Append(">() ? ");
+                        var wouldResolveMethod = enumRes.KeyTypeName is not null ? "WouldResolveKeyed" : "WouldResolve";
+                        AppendContainerCall(sb, wouldResolveMethod, enumRes.TypeName, enumRes.KeyTypeName);
+                        sb.Append(" ? ");
                     }
 
-                    sb.Append("container.ResolveAll<");
-                    sb.Append(enumRes.TypeName);
-                    sb.Append(">()");
+                    var resolveAllMethod = enumRes.KeyTypeName is not null ? "ResolveAllKeyed" : "ResolveAll";
+                    AppendContainerCall(sb, resolveAllMethod, enumRes.TypeName, enumRes.KeyTypeName);
 
                     if (info.IsElementNullable)
                     {
@@ -233,18 +229,23 @@ namespace ManualDi.Sync.Generators
                     }
                     return;
                 case ServiceResolution serviceRes:
-                    sb.Append("container.");
-                    sb.Append(serviceRes.ResolutionMethod);
-                    sb.Append("<");
-                    sb.Append(serviceRes.TypeName);
-                    if (serviceRes.KeyTypeName is not null)
-                    {
-                        sb.Append(", ");
-                        sb.Append(serviceRes.KeyTypeName);
-                    }
-                    sb.Append(">()");
+                    AppendContainerCall(sb, serviceRes.ResolutionMethod, serviceRes.TypeName, serviceRes.KeyTypeName);
                     return;
             }
+        }
+
+        private static void AppendContainerCall(StringBuilder sb, string methodName, string typeName, string? keyTypeName)
+        {
+            sb.Append("container.");
+            sb.Append(methodName);
+            sb.Append('<');
+            sb.Append(typeName);
+            if (keyTypeName is not null)
+            {
+                sb.Append(", ");
+                sb.Append(keyTypeName);
+            }
+            sb.Append(">()");
         }
     }
 }

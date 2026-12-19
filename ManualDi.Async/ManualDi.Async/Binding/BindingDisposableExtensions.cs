@@ -12,7 +12,6 @@ namespace ManualDi.Async
             return binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding Dispose<TBinding>(this TBinding binding, DisposeObjectDelegate disposeObjectDelegate) 
             where TBinding : Binding
         {
@@ -23,7 +22,6 @@ namespace ManualDi.Async
             return binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding Dispose<TBinding>(this TBinding binding, DisposeObjectContextDelegate disposeObjectContextDelegate)
             where TBinding : Binding
         {
@@ -34,7 +32,6 @@ namespace ManualDi.Async
             return binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding DisposeAsync<TBinding>(this TBinding binding, AsyncDisposeObjectDelegate asyncDisposeObjectDelegate)
             where TBinding : Binding
         {
@@ -45,7 +42,6 @@ namespace ManualDi.Async
             return binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding DisposeAsync<TBinding>(this TBinding binding, AsyncDisposeObjectContextDelegate asyncDisposeObjectContextDelegate)
             where TBinding : Binding
         {

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace ManualDi.Sync
@@ -11,9 +10,9 @@ namespace ManualDi.Sync
     {
         internal readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         private readonly List<ContainerDelegate> injectDelegates;
-        private readonly List<ContainerDelegate> initializationDelegates;
+        private readonly List<ContainerDelegate> initializeDelegates;
         private readonly List<ContainerDelegate> startupDelegates;
-        private readonly List<Action> disposeActions;
+        private readonly List<object> disposables;
         private readonly int? containerInitializationsCount;
         private readonly int? containerDisposablesCount;
 
@@ -33,8 +32,8 @@ namespace ManualDi.Sync
         {
             bindingsByType = bindingsCapacity.HasValue ? new(bindingsCapacity.Value) : new();
             injectDelegates = injectCapacity.HasValue ? new(injectCapacity.Value) : new();
-            initializationDelegates = initializationCapacity.HasValue ? new(initializationCapacity.Value) : new();
-            disposeActions = disposeCapacity.HasValue ? new(disposeCapacity.Value) : new();
+            initializeDelegates = initializationCapacity.HasValue ? new(initializationCapacity.Value) : new();
+            disposables = disposeCapacity.HasValue ? new(disposeCapacity.Value) : new();
             startupDelegates = startupCapacity.HasValue ? new(startupCapacity.Value) : new();
             this.containerInitializationsCount = containerInitializationsCount;
             this.containerDisposablesCount = containerDisposablesCount;
@@ -74,15 +73,115 @@ namespace ManualDi.Sync
             var typeIntPtr = type.TypeHandle.Value;
             return bindingsByType.Remove(typeIntPtr);
         }
+
+        internal void RemoveKeyedBindings(Type keyedType, Type apparentType)
+        {
+            var keyedTypeIntPtr = keyedType.TypeHandle.Value;
+            if (!bindingsByType.TryGetValue(keyedTypeIntPtr, out var keyedNode))
+            {
+                return;
+            }
+
+            bindingsByType.Remove(keyedTypeIntPtr);
+
+            RemoveBindingFromApparentAndConcrete(apparentType, keyedNode.Binding);
+
+            BindingChainNode? current = keyedNode.Next;
+            while (current is not null)
+            {
+                RemoveBindingFromApparentAndConcrete(apparentType, current.Binding);
+                current = current.Next;
+            }
+        }
+
+        private void RemoveBindingFromApparentAndConcrete(Type apparentType, Binding binding)
+        {
+            RemoveBindingInstance(apparentType, binding);
+            if (binding.ConcreteType != apparentType)
+            {
+                RemoveBindingInstance(binding.ConcreteType, binding);
+            }
+        }
+
+        private void RemoveBindingInstance(Type type, Binding bindingToRemove)
+        {
+            var typeIntPtr = type.TypeHandle.Value;
+            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
+            {
+                return;
+            }
+
+            if (ReferenceEquals(node.Binding, bindingToRemove))
+            {
+                if (node.Next is null)
+                {
+                    bindingsByType.Remove(typeIntPtr);
+                    return;
+                }
+
+                bindingsByType[typeIntPtr] = PromoteHead(node.Next);
+                return;
+            }
+
+            if (node.Next is null)
+            {
+                return;
+            }
+
+            var head = node.Next;
+            if (ReferenceEquals(head.Binding, bindingToRemove))
+            {
+                bindingsByType[typeIntPtr] = head.Next is null
+                    ? new BindingNode(node.Binding)
+                    : new BindingNode(node.Binding, CreateChainHead(head.Next, head.Tail));
+                return;
+            }
+
+            BindingChainNode previous = head;
+            BindingChainNode? current = head.Next;
+            while (current is not null)
+            {
+                if (ReferenceEquals(current.Binding, bindingToRemove))
+                {
+                    previous.Next = current.Next;
+                    if (ReferenceEquals(current, head.Tail))
+                    {
+                        head.Tail = previous;
+                    }
+                    return;
+                }
+
+                previous = current;
+                current = current.Next;
+            }
+        }
+
+        private static BindingNode PromoteHead(BindingChainHead head)
+        {
+            return head.Next is null
+                ? new BindingNode(head.Binding)
+                : new BindingNode(head.Binding, CreateChainHead(head.Next, head.Tail));
+        }
+
+        private static BindingChainHead CreateChainHead(BindingChainNode first, BindingChainNode existingTail)
+        {
+            var newHead = new BindingChainHead(first.Binding);
+            if (first.Next is not null)
+            {
+                newHead.Next = first.Next;
+                newHead.Tail = existingTail;
+            }
+            return newHead;
+        }
         
-        public void QueueInjection(ContainerDelegate containerDelegate)
+        public void QueueInject(ContainerDelegate containerDelegate)
         {
             injectDelegates.Add(containerDelegate);
         }
 
-        public void QueueInitialization(ContainerDelegate containerDelegate)
+        public void QueueInitialize(ContainerDelegate containerDelegate)
         {
-            initializationDelegates.Add(containerDelegate);
+            initializeDelegates.Add(containerDelegate);
         }
         
         public void QueueStartup(ContainerDelegate containerDelegate)
@@ -92,7 +191,12 @@ namespace ManualDi.Sync
         
         public void QueueDispose(Action action)
         {
-            disposeActions.Add(action);
+            disposables.Add(action);
+        }
+
+        public void QueueDispose(IDisposable disposable)
+        {
+            disposables.Add(disposable);
         }
         
         public DiContainerBindings WithParentContainer(IDiContainer? diContainer)
@@ -151,8 +255,7 @@ namespace ManualDi.Sync
             return binding;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public DiContainer Build()
+        public IDiContainer Build()
         {
             return Build(parentDiContainer);
         }
@@ -168,9 +271,9 @@ namespace ManualDi.Sync
 
             try
             {
-                for (int i = 0; i < disposeActions.Count; i++)
+                for (int i = 0; i < disposables.Count; i++)
                 {
-                    diContainer.QueueDispose(disposeActions[i]);
+                    diContainer.QueueDisposeObject(disposables[i]);
                 }
 
                 diContainer.Initialize();
@@ -180,7 +283,7 @@ namespace ManualDi.Sync
                     injectDelegate.Invoke(diContainer);
                 }
 
-                foreach (var initializationDelegate in initializationDelegates)
+                foreach (var initializationDelegate in initializeDelegates)
                 {
                     initializationDelegate.Invoke(diContainer);
                 }

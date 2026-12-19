@@ -47,7 +47,16 @@ namespace ManualDi.Generators
 
             for (int i = 0; i < _array.Length; i++)
             {
-                if (!EqualityComparer<T>.Default.Equals(_array[i], other._array[i]))
+                var left = _array[i];
+                var right = other._array[i];
+                if (left is null)
+                {
+                    if (right is not null)
+                    {
+                        return false;
+                    }
+                }
+                else if (!left.Equals(right))
                 {
                     return false;
                 }

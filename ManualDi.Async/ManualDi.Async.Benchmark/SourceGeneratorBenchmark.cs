@@ -15,11 +15,13 @@ public class SourceGeneratorBenchmark
     private CSharpCompilation _plainCompilation = null!;
     private CSharpCompilation _deepHierarchyCompilation = null!;
     private CSharpCompilation _requiredCompilation = null!;
+    private CSharpCompilation _injectableCompilation = null!;
     private CSharpCompilation _incrementalUpdatedCompilation = null!;
 
     private GeneratorDriver _plainDriver = null!;
     private GeneratorDriver _deepHierarchyDriver = null!;
     private GeneratorDriver _requiredDriver = null!;
+    private GeneratorDriver _injectableDriver = null!;
     private GeneratorDriver _warmedIncrementalDriver = null!;
 
     [GlobalSetup]
@@ -51,14 +53,20 @@ public class SourceGeneratorBenchmark
         var requiredTree = CSharpSyntaxTree.ParseText(requiredSource, parseOptions);
         _requiredCompilation = CSharpCompilation.Create("RequiredAsm", [requiredTree], references, compilationOptions);
 
+        var injectableSource = BuildInjectableServicesSource();
+        var injectableTree = CSharpSyntaxTree.ParseText(injectableSource, parseOptions);
+        _injectableCompilation = CSharpCompilation.Create("InjectableAsm", [injectableTree], references, compilationOptions);
+
         var updatedSource = BuildPlainServicesSource(computeValue: 2);
         var updatedTree = CSharpSyntaxTree.ParseText(updatedSource, parseOptions);
         _incrementalUpdatedCompilation = _plainCompilation.ReplaceSyntaxTree(plainTree, updatedTree);
 
         var generator = new ManualDiSourceGenerator().AsSourceGenerator();
+        var injectableGenerator = new ManualDiInjectableSourceGenerator().AsSourceGenerator();
         _plainDriver = CSharpGeneratorDriver.Create([generator], parseOptions: parseOptions);
         _deepHierarchyDriver = CSharpGeneratorDriver.Create([generator], parseOptions: parseOptions);
         _requiredDriver = CSharpGeneratorDriver.Create([generator], parseOptions: parseOptions);
+        _injectableDriver = CSharpGeneratorDriver.Create([injectableGenerator], parseOptions: parseOptions);
 
         _warmedIncrementalDriver = CSharpGeneratorDriver.Create([generator], parseOptions: parseOptions)
             .RunGenerators(_plainCompilation);
@@ -66,6 +74,7 @@ public class SourceGeneratorBenchmark
         VerifyNoErrors(_plainDriver, _plainCompilation);
         VerifyNoErrors(_deepHierarchyDriver, _deepHierarchyCompilation);
         VerifyNoErrors(_requiredDriver, _requiredCompilation);
+        VerifyNoErrors(_injectableDriver, _injectableCompilation);
     }
 
     [Benchmark]
@@ -84,6 +93,12 @@ public class SourceGeneratorBenchmark
     public GeneratorDriverRunResult RequiredMembers_200()
     {
         return _requiredDriver.RunGenerators(_requiredCompilation).GetRunResult();
+    }
+
+    [Benchmark]
+    public GeneratorDriverRunResult InjectableServices_200()
+    {
+        return _injectableDriver.RunGenerators(_injectableCompilation).GetRunResult();
     }
 
     [Benchmark]
@@ -250,6 +265,29 @@ public class SourceGeneratorBenchmark
                     }
                     """);
             }
+        }
+
+        return sb.ToString();
+    }
+
+    private static string BuildInjectableServicesSource()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("using System.Collections.Generic;");
+        sb.AppendLine("using ManualDi.Async;");
+        sb.AppendLine("namespace BenchNs;");
+        sb.AppendLine("public interface IDep { }");
+        sb.AppendLine("public class Dep : IDep { }");
+
+        for (int i = 0; i < ClassCount; i++)
+        {
+            sb.AppendLine($$"""
+                [ManualDiInjectable]
+                public class InjectableService{{i}}
+                {
+                    public void Inject(IDep dep, Dep? optionalDep, IReadOnlyList<IDep> deps) { }
+                }
+                """);
         }
 
         return sb.ToString();

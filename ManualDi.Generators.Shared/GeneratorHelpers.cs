@@ -82,6 +82,44 @@ namespace ManualDi.Generators
             return true;
         }
 
+        public static bool CheckFirstDeclarationAndObsolete(
+            INamedTypeSymbol symbol,
+            SyntaxNode targetNode,
+            INamedTypeSymbol? attributeSymbol,
+            INamedTypeSymbol? obsoleteAttributeSymbol,
+            CancellationToken ct,
+            out bool isObsolete)
+        {
+            var isFirst = true;
+            var foundFirst = false;
+            isObsolete = false;
+
+            foreach (var attribute in symbol.GetAttributes())
+            {
+                var attrClass = attribute.AttributeClass;
+                if (!foundFirst && SymbolEqualityComparer.Default.Equals(attrClass, attributeSymbol))
+                {
+                    var declaringNode = attribute.ApplicationSyntaxReference?.GetSyntax(ct).Parent?.Parent;
+                    if (declaringNode is not null)
+                    {
+                        isFirst = declaringNode == targetNode;
+                        foundFirst = true;
+                        if (!isFirst)
+                        {
+                            return false;
+                        }
+                    }
+                }
+                else if (obsoleteAttributeSymbol is not null &&
+                         SymbolEqualityComparer.Default.Equals(attrClass, obsoleteAttributeSymbol))
+                {
+                    isObsolete = true;
+                }
+            }
+
+            return isFirst;
+        }
+
         public static bool TryGetTargetClassHeader(
             GeneratorAttributeSyntaxContext context,
             GeneratorVariant variant,
@@ -97,9 +135,9 @@ namespace ManualDi.Generators
             }
 
             var compilation = context.SemanticModel.Compilation;
-            var wellKnownTypes = new WellKnownTypes(compilation, variant);
+            var wellKnownTypes = WellKnownTypes.Get(compilation, variant);
             var targetAttribute = isInjectable ? wellKnownTypes.ManualDiInjectableAttribute : wellKnownTypes.ManualDiAttribute;
-            if (!IsFirstAttributedDeclaration(symbol, context.TargetNode, targetAttribute, ct))
+            if (!CheckFirstDeclarationAndObsolete(symbol, context.TargetNode, targetAttribute, wellKnownTypes.ObsoleteAttribute, ct, out var isObsolete))
             {
                 header = default;
                 return false;
@@ -112,13 +150,12 @@ namespace ManualDi.Generators
                 return false;
             }
 
-            var className = FullyQualifyTypeWithoutNullable(symbol);
+            var className = wellKnownTypes.GetFullyQualifiedClassName(symbol);
             var fileName = FormatGeneratedTypeName(className, generatedClassSuffix);
             var allTypeParameters = GetAllTypeParameters(symbol);
             var typeParameters = allTypeParameters.Length > 0
                 ? string.Join(", ", allTypeParameters.Select(x => FormatMemberName(x.Name)))
                 : null;
-            var isObsolete = wellKnownTypes.IsSymbolObsolete(symbol);
             var typeParameterConstraints = GetTypeParameterConstraints(allTypeParameters);
 
             header = new TargetClassHeader(
@@ -130,10 +167,37 @@ namespace ManualDi.Generators
                 typeParameters: typeParameters,
                 typeParameterConstraints: typeParameterConstraints,
                 isObsolete: isObsolete,
-                hasGeneratedCode: HasGeneratedCodeAttribute(compilation),
-                hasEditorBrowsable: HasEditorBrowsableAttribute(compilation),
+                hasGeneratedCode: wellKnownTypes.HasGeneratedCode,
+                hasEditorBrowsable: wellKnownTypes.HasEditorBrowsable,
                 isOpenGeneric: allTypeParameters.Length > 0);
             return true;
+        }
+
+        [ThreadStatic]
+        private static StringBuilder? _cachedStringBuilder;
+
+        public static StringBuilder AcquireStringBuilder(int initialCapacity = 1024)
+        {
+            var sb = _cachedStringBuilder;
+            if (sb is not null)
+            {
+                _cachedStringBuilder = null;
+                sb.Clear();
+                return sb;
+            }
+
+            return new StringBuilder(initialCapacity);
+        }
+
+        public static string ReleaseStringBuilder(StringBuilder sb)
+        {
+            var result = sb.ToString();
+            if (sb.Capacity <= 16384)
+            {
+                sb.Clear();
+                _cachedStringBuilder = sb;
+            }
+            return result;
         }
 
         private static readonly SymbolDisplayFormat FullyQualifiedWithNullabilityFormat =
@@ -144,7 +208,8 @@ namespace ManualDi.Generators
         public static string FormatGeneratedTypeName(string className, string suffix)
         {
             var startIndex = className.StartsWith("global::", StringComparison.Ordinal) ? 8 : 0;
-            var sb = new StringBuilder("ManualDi_", className.Length - startIndex + 20);
+            var sb = AcquireStringBuilder(className.Length - startIndex + 20);
+            sb.Append("ManualDi_");
             for (int i = startIndex; i < className.Length; i++)
             {
                 var c = className[i];
@@ -166,7 +231,7 @@ namespace ManualDi.Generators
                 }
             }
             sb.Append(suffix);
-            return sb.ToString();
+            return ReleaseStringBuilder(sb);
         }
 
         public static ImmutableArray<ITypeParameterSymbol> GetAllTypeParameters(INamedTypeSymbol symbol)
@@ -314,7 +379,7 @@ namespace ManualDi.Generators
             sb.Append(constraint);
         }
 
-        public static string FormatTypeArguments(ImmutableArray<ITypeSymbol> typeArguments)
+        public static string FormatTypeArguments(ImmutableArray<ITypeSymbol> typeArguments, WellKnownTypes types)
         {
             if (typeArguments.Length == 0)
             {
@@ -323,19 +388,38 @@ namespace ManualDi.Generators
 
             if (typeArguments.Length == 1)
             {
-                return FullyQualifyTypeWithNullable(typeArguments[0]);
+                return types.GetFullyQualifiedTypeWithNullable(typeArguments[0]);
             }
 
-            var sb = new StringBuilder();
+            var sb = AcquireStringBuilder(64);
             for (int i = 0; i < typeArguments.Length; i++)
             {
                 if (i > 0)
                 {
                     sb.Append(", ");
                 }
-                sb.Append(FullyQualifyTypeWithNullable(typeArguments[i]));
+                sb.Append(types.GetFullyQualifiedTypeWithNullable(typeArguments[i]));
             }
-            return sb.ToString();
+            return ReleaseStringBuilder(sb);
+        }
+
+        public static ITypeSymbol UnwrapNullable(ITypeSymbol typeSymbol, out bool isNullable)
+        {
+            if (typeSymbol.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
+                typeSymbol is INamedTypeSymbol namedTypeSymbol)
+            {
+                isNullable = true;
+                return namedTypeSymbol.TypeArguments[0];
+            }
+
+            if (typeSymbol.NullableAnnotation == NullableAnnotation.Annotated)
+            {
+                isNullable = true;
+                return typeSymbol.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
+            }
+
+            isNullable = false;
+            return typeSymbol;
         }
 
         public static string FullyQualifyTypeWithoutNullable(ITypeSymbol? typeSymbol)
@@ -447,52 +531,39 @@ namespace ManualDi.Generators
             return constructor;
         }
 
-        public static bool HasSetsRequiredMembersAttribute(IMethodSymbol method, Compilation compilation)
+        public static bool HasSetsRequiredMembersAttribute(IMethodSymbol method, WellKnownTypes types)
         {
             if (method.GetAttributes().Length == 0)
             {
                 return false;
             }
 
-            var attributeSymbol = compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute");
-            return HasAttribute(method, attributeSymbol);
+            return HasAttribute(method, types.SetsRequiredMembersAttribute);
         }
 
         public static bool TryGetRequiredMemberSymbols(
             INamedTypeSymbol classSymbol,
             Compilation compilation,
+            WellKnownTypes types,
             bool collectValidMembers,
             out List<ISymbol>? validMembers,
             out ISymbol? invalidMember)
         {
             HashSet<IPropertySymbol>? overriddenProperties = null;
-            HashSet<string>? derivedMemberNames = null;
             List<List<ISymbol>>? membersByLevel = null;
-            INamedTypeSymbol? requiredMemberAttribute = null;
-            bool lookedUpRequiredMemberAttribute = false;
 
             var current = classSymbol;
             int depth = 0;
             while (current is not null && current.SpecialType != SpecialType.System_Object && depth++ < 100)
             {
-                if (current.DeclaringSyntaxReferences.IsEmpty)
+                if (types.IsExternalType(current) && !types.ExternalHasRequiredMemberAttribute(current))
                 {
-                    if (!lookedUpRequiredMemberAttribute)
-                    {
-                        requiredMemberAttribute = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.RequiredMemberAttribute");
-                        lookedUpRequiredMemberAttribute = true;
-                    }
-
-                    if (!HasAttribute(current, requiredMemberAttribute))
-                    {
-                        current = current.BaseType;
-                        continue;
-                    }
+                    current = current.BaseType;
+                    continue;
                 }
 
-                bool hasBaseType = current.BaseType is not null && current.BaseType.SpecialType != SpecialType.System_Object;
+                bool isBaseLevel = depth > 1;
                 List<ISymbol>? levelMembers = null;
-                List<string>? currentLevelNames = null;
 
                 foreach (var member in current.GetMembers())
                 {
@@ -511,7 +582,7 @@ namespace ManualDi.Generators
 
                         if (prop.IsRequired && (overriddenProperties is null || !overriddenProperties.Contains(prop)))
                         {
-                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(prop.Name)) ||
+                            if ((isBaseLevel && IsHiddenByDerivedMember(classSymbol, current, prop.Name)) ||
                                 prop.IsIndexer ||
                                 prop.SetMethod is null ||
                                 !compilation.IsSymbolAccessibleWithin(prop, compilation.Assembly) ||
@@ -530,44 +601,23 @@ namespace ManualDi.Generators
                             }
                         }
                     }
-                    else if (member is IFieldSymbol field)
+                    else if (member is IFieldSymbol field && field.IsRequired)
                     {
-                        if (field.IsRequired)
+                        if ((isBaseLevel && IsHiddenByDerivedMember(classSymbol, current, field.Name)) ||
+                            field.IsReadOnly ||
+                            !compilation.IsSymbolAccessibleWithin(field, compilation.Assembly) ||
+                            !IsResolvableMemberType(field.Type))
                         {
-                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(field.Name)) ||
-                                field.IsReadOnly ||
-                                !compilation.IsSymbolAccessibleWithin(field, compilation.Assembly) ||
-                                !IsResolvableMemberType(field.Type))
-                            {
-                                validMembers = null;
-                                invalidMember = field;
-                                return false;
-                            }
-
-                            if (collectValidMembers)
-                            {
-                                levelMembers ??= new List<ISymbol>();
-                                levelMembers.Add(field);
-                            }
+                            validMembers = null;
+                            invalidMember = field;
+                            return false;
                         }
-                    }
 
-                    if (hasBaseType &&
-                        !member.IsImplicitlyDeclared &&
-                        member.DeclaredAccessibility != Accessibility.Private &&
-                        member is IPropertySymbol or IFieldSymbol or IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
-                    {
-                        currentLevelNames ??= new List<string>();
-                        currentLevelNames.Add(member.Name);
-                    }
-                }
-
-                if (currentLevelNames is not null)
-                {
-                    derivedMemberNames ??= new HashSet<string>(StringComparer.Ordinal);
-                    foreach (var name in currentLevelNames)
-                    {
-                        derivedMemberNames.Add(name);
+                        if (collectValidMembers)
+                        {
+                            levelMembers ??= new List<ISymbol>();
+                            levelMembers.Add(field);
+                        }
                     }
                 }
 
@@ -596,6 +646,32 @@ namespace ManualDi.Generators
             return true;
         }
 
+        private static bool IsHiddenByDerivedMember(
+            INamedTypeSymbol classSymbol,
+            INamedTypeSymbol declaringBase,
+            string memberName)
+        {
+            var derived = classSymbol;
+            int depth = 0;
+            while (derived is not null && !SymbolEqualityComparer.Default.Equals(derived, declaringBase) && depth++ < 100)
+            {
+                foreach (var member in derived.GetMembers(memberName))
+                {
+                    if (!member.IsStatic &&
+                        !member.IsImplicitlyDeclared &&
+                        member.DeclaredAccessibility != Accessibility.Private &&
+                        member is IPropertySymbol or IFieldSymbol or IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
+                    {
+                        return true;
+                    }
+                }
+
+                derived = derived.BaseType;
+            }
+
+            return false;
+        }
+
         public static bool IsContainerOrCancellationToken(ITypeSymbol typeSymbol, WellKnownTypes types)
         {
             return (types.CancellationToken is not null && SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken)) ||
@@ -622,7 +698,7 @@ namespace ManualDi.Generators
         public static IMethodSymbol? GetInjectMethod(INamedTypeSymbol classSymbol)
         {
             IMethodSymbol? injectMethod = null;
-            foreach (var member in classSymbol.GetMembers())
+            foreach (var member in classSymbol.GetMembers("Inject"))
             {
                 if (member is IMethodSymbol method &&
                     IsInjectMethodCandidate(method) &&
@@ -651,38 +727,22 @@ namespace ManualDi.Generators
                 return default;
             }
 
-            var parameters = new List<Resolution>(injectMethod.Parameters.Length);
-            foreach (var parameter in injectMethod.Parameters)
+            var injectParams = injectMethod.Parameters;
+            if (injectParams.Length == 0)
             {
-                parameters.Add(CreateResolution(parameter, types, checkCyclic));
+                return Array.Empty<Resolution>();
+            }
+
+            var parameters = new Resolution[injectParams.Length];
+            for (int i = 0; i < injectParams.Length; i++)
+            {
+                parameters[i] = CreateResolution(injectParams[i], types, checkCyclic);
             }
 
             return parameters;
         }
 
-        public static INamedTypeSymbol? FindAttributedBaseSymbol(INamedTypeSymbol classSymbol, INamedTypeSymbol? attributeSymbol)
-        {
-            if (attributeSymbol is null)
-            {
-                return null;
-            }
-
-            var currentBase = classSymbol.BaseType;
-            int depth = 0;
-            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && depth++ < 100)
-            {
-                if (HasAttribute(currentBase, attributeSymbol))
-                {
-                    return currentBase;
-                }
-
-                currentBase = currentBase.BaseType;
-            }
-
-            return null;
-        }
-
-        public static BaseTypeCall? CreateBaseTypeCall(INamedTypeSymbol? baseSymbol, string generatedClassSuffix)
+        public static BaseTypeCall? CreateBaseTypeCall(INamedTypeSymbol? baseSymbol, string generatedClassSuffix, WellKnownTypes types)
         {
             if (baseSymbol is null)
             {
@@ -695,10 +755,10 @@ namespace ManualDi.Generators
                 return null;
             }
 
-            var baseClassName = FullyQualifyTypeWithoutNullable(baseSymbol.OriginalDefinition);
+            var baseClassName = types.GetFullyQualifiedTypeWithoutNullable(baseSymbol.OriginalDefinition);
             var generatedClassName = FormatGeneratedTypeName(baseClassName, generatedClassSuffix);
             var allBaseTypeArguments = GetAllTypeArguments(baseSymbol);
-            return new BaseTypeCall(generatedClassName, FormatTypeArguments(allBaseTypeArguments));
+            return new BaseTypeCall(generatedClassName, FormatTypeArguments(allBaseTypeArguments, types));
         }
 
         public static Resolution CreateResolution(
@@ -711,11 +771,10 @@ namespace ManualDi.Generators
                 return OutResolution.Instance;
             }
 
-            var isCyclic = checkCyclic && types.HasCyclicDependencyAttribute(parameter);
-            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types, isCyclic);
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types, checkCyclic);
             if (parameter.RefKind == RefKind.Ref)
             {
-                return new RefResolution(FullyQualifyTypeWithNullable(parameter.Type), resolution);
+                return new RefResolution(types.GetFullyQualifiedTypeWithNullable(parameter.Type), resolution);
             }
 
             return resolution;
@@ -725,28 +784,46 @@ namespace ManualDi.Generators
             ITypeSymbol typeSymbol,
             ImmutableArray<AttributeData> attributes,
             WellKnownTypes types,
-            bool isCyclic = false)
+            bool checkCyclic = false)
         {
-            if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
+            if (typeSymbol.TypeKind == TypeKind.Struct &&
+                SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
             {
                 return CancellationTokenResolution.Instance;
             }
 
-            if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.DiContainer))
+            if (typeSymbol.TypeKind == TypeKind.Interface &&
+                SymbolEqualityComparer.Default.Equals(typeSymbol, types.DiContainer))
             {
                 return ContainerResolution.Instance;
             }
 
             string? keyTypeName = null;
-            foreach (var attribute in attributes)
+            bool isCyclic = false;
+            if (!attributes.IsEmpty)
             {
-                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
+                foreach (var attribute in attributes)
                 {
-                    if (attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is ITypeSymbol keyTypeSymbol)
+                    var attrClass = attribute.AttributeClass;
+                    if (keyTypeName is null && SymbolEqualityComparer.Default.Equals(attrClass, types.KeyedAttribute))
                     {
-                        keyTypeName = FullyQualifyTypeWithoutNullable(keyTypeSymbol);
+                        if (attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is ITypeSymbol keyTypeSymbol)
+                        {
+                            keyTypeName = types.GetFullyQualifiedTypeWithoutNullable(keyTypeSymbol);
+                        }
+                        if (!checkCyclic)
+                        {
+                            break;
+                        }
                     }
-                    break;
+                    else if (checkCyclic && !isCyclic && SymbolEqualityComparer.Default.Equals(attrClass, types.CyclicDependencyAttribute))
+                    {
+                        isCyclic = true;
+                        if (keyTypeName is not null)
+                        {
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -756,10 +833,10 @@ namespace ManualDi.Generators
 
             if (listGenericType is not null)
             {
-                var isListNullable = IsNullableTypeSymbol(typeSymbol);
-                var elementTypeWithNullability = FullyQualifyTypeWithNullable(listGenericType);
-                var elementTypeNoNullable = FullyQualifyTypeWithoutNullable(listGenericType);
-                var isElementNullable = IsNullableTypeSymbol(listGenericType);
+                UnwrapNullable(typeSymbol, out var isListNullable);
+                var elementTypeWithNullability = types.GetFullyQualifiedTypeWithNullable(listGenericType);
+                var elementNonNullable = UnwrapNullable(listGenericType, out var isElementNullable);
+                var elementTypeNoNullable = types.GetFullyQualifiedTypeWithNullable(elementNonNullable);
 
                 return new EnumerableResolution(
                     elementTypeNoNullable,
@@ -770,8 +847,8 @@ namespace ManualDi.Generators
             }
 
             // Standard resolution
-            var typeName = FullyQualifyTypeWithoutNullable(typeSymbol);
-            var isNullable = IsNullableTypeSymbol(typeSymbol);
+            var nonNullableType = UnwrapNullable(typeSymbol, out var isNullable);
+            var typeName = types.GetFullyQualifiedTypeWithNullable(nonNullableType);
             var method = keyTypeName is not null
                 ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
                 : (isNullable ? "ResolveNullable" : "Resolve");

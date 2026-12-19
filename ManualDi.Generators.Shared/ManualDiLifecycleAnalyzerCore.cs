@@ -15,7 +15,7 @@ namespace ManualDi.Generators
         {
             context.RegisterCompilationStartAction(compilationContext =>
             {
-                var types = new WellKnownTypes(compilationContext.Compilation, variant);
+                var types = WellKnownTypes.Get(compilationContext.Compilation, variant);
                 if (types.ManualDiAttribute is null &&
                     types.ManualDiInjectableAttribute is null &&
                     types.KeyedAttribute is null &&
@@ -104,7 +104,7 @@ namespace ManualDi.Generators
 
             AnalyzeConstructors(context, typeSymbol, hasManualDi, selectedConstructor);
             AnalyzeLifecycleMethods(context, typeSymbol, hasManualDi, selectedInjectMethod, types, variant);
-            AnalyzeRequiredMembers(context, typeSymbol, hasManualDi, selectedConstructor);
+            AnalyzeRequiredMembers(context, typeSymbol, hasManualDi, selectedConstructor, types);
         }
 
         private static void AnalyzeOperation(OperationAnalysisContext context, WellKnownTypes types)
@@ -382,7 +382,7 @@ namespace ManualDi.Generators
             else if (!isClassSkipped &&
                      typeSymbol.IsSealed &&
                      (selectedConstructor is null ||
-                      GeneratorHelpers.HasSetsRequiredMembersAttribute(selectedConstructor, context.Compilation)))
+                      GeneratorHelpers.HasSetsRequiredMembersAttribute(selectedConstructor, types)))
             {
                 reason = selectedConstructor is null
                     ? $"sealed type '{typeSymbol.Name}' has no accessible constructor for FromConstructor generation"
@@ -776,12 +776,13 @@ namespace ManualDi.Generators
             SymbolAnalysisContext context,
             INamedTypeSymbol typeSymbol,
             bool hasManualDi,
-            IMethodSymbol? selectedConstructor)
+            IMethodSymbol? selectedConstructor,
+            WellKnownTypes types)
         {
             if (!hasManualDi ||
                 typeSymbol.IsAbstract ||
                 selectedConstructor is null ||
-                GeneratorHelpers.HasSetsRequiredMembersAttribute(selectedConstructor, context.Compilation))
+                GeneratorHelpers.HasSetsRequiredMembersAttribute(selectedConstructor, types))
             {
                 return;
             }
@@ -789,6 +790,7 @@ namespace ManualDi.Generators
             if (!GeneratorHelpers.TryGetRequiredMemberSymbols(
                     typeSymbol,
                     context.Compilation,
+                    types,
                     collectValidMembers: false,
                     out _,
                     out var invalidMember) &&

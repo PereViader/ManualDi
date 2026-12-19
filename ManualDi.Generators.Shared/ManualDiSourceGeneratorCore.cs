@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -37,8 +38,8 @@ namespace ManualDi.Generators
             var hasInitializeMethod = HasInitializeMethod(symbol);
             var hasInitializeAsyncMethod = variant.SupportsInitializeAsync && HasInitializeAsyncMethod(symbol, wellKnownTypes);
             var isDisposable = wellKnownTypes.IsDisposable(symbol);
-            var baseDiSymbol = GeneratorHelpers.FindAttributedBaseSymbol(symbol, wellKnownTypes.ManualDiAttribute);
-            var baseTypeCall = GeneratorHelpers.CreateBaseTypeCall(baseDiSymbol, "_Extensions");
+            var baseDiSymbol = wellKnownTypes.FindAttributedBaseSymbol(symbol, isInjectable: false);
+            var baseTypeCall = GeneratorHelpers.CreateBaseTypeCall(baseDiSymbol, "_Extensions", wellKnownTypes);
 
             return new DiClassData(
                 FileName: header.FileName,
@@ -77,13 +78,22 @@ namespace ManualDi.Generators
                 return (default, default);
             }
 
-            var parameters = new List<Resolution>(constructor.Parameters.Length);
-            foreach (var parameter in constructor.Parameters)
+            var ctorParams = constructor.Parameters;
+            Resolution[] parameters;
+            if (ctorParams.Length == 0)
             {
-                parameters.Add(GeneratorHelpers.CreateResolution(parameter, types, checkCyclic));
+                parameters = Array.Empty<Resolution>();
+            }
+            else
+            {
+                parameters = new Resolution[ctorParams.Length];
+                for (int i = 0; i < ctorParams.Length; i++)
+                {
+                    parameters[i] = GeneratorHelpers.CreateResolution(ctorParams[i], types, checkCyclic);
+                }
             }
 
-            if (GeneratorHelpers.HasSetsRequiredMembersAttribute(constructor, compilation))
+            if (GeneratorHelpers.HasSetsRequiredMembersAttribute(constructor, types))
             {
                 return (parameters, default);
             }
@@ -105,6 +115,7 @@ namespace ManualDi.Generators
             if (!GeneratorHelpers.TryGetRequiredMemberSymbols(
                     classSymbol,
                     compilation,
+                    types,
                     collectValidMembers: true,
                     out var validMembers,
                     out _))
@@ -119,17 +130,24 @@ namespace ManualDi.Generators
                 return true;
             }
 
-            var result = new List<RequiredMember>(validMembers.Count);
-            foreach (var member in validMembers)
+            var result = new RequiredMember[validMembers.Count];
+            int count = 0;
+            for (int i = 0; i < validMembers.Count; i++)
             {
+                var member = validMembers[i];
                 if (member is IPropertySymbol prop)
                 {
-                    result.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(prop.Name), GeneratorHelpers.CreateResolution(prop.Type, prop.GetAttributes(), types)));
+                    result[count++] = new RequiredMember(GeneratorHelpers.FormatMemberName(prop.Name), GeneratorHelpers.CreateResolution(prop.Type, prop.GetAttributes(), types));
                 }
                 else if (member is IFieldSymbol field)
                 {
-                    result.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(field.Name), GeneratorHelpers.CreateResolution(field.Type, field.GetAttributes(), types)));
+                    result[count++] = new RequiredMember(GeneratorHelpers.FormatMemberName(field.Name), GeneratorHelpers.CreateResolution(field.Type, field.GetAttributes(), types));
                 }
+            }
+
+            if (count != result.Length)
+            {
+                Array.Resize(ref result, count);
             }
 
             requiredMembers = result;
@@ -138,7 +156,7 @@ namespace ManualDi.Generators
 
         private static bool HasInitializeMethod(INamedTypeSymbol classSymbol)
         {
-            foreach (var member in classSymbol.GetMembers())
+            foreach (var member in classSymbol.GetMembers("Initialize"))
             {
                 if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeMethodCandidate(method))
                 {
@@ -153,7 +171,7 @@ namespace ManualDi.Generators
 
         private static bool HasInitializeAsyncMethod(INamedTypeSymbol classSymbol, WellKnownTypes types)
         {
-            foreach (var member in classSymbol.GetMembers())
+            foreach (var member in classSymbol.GetMembers("InitializeAsync"))
             {
                 if (member is not IMethodSymbol method || !GeneratorHelpers.IsInitializeAsyncMethodCandidate(method, types))
                 {

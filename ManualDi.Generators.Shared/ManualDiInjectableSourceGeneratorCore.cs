@@ -21,17 +21,15 @@ namespace ManualDi.Generators
 
             context.RegisterSourceOutput(classData, (spc, data) => GenerateInjector(spc, data!, variant));
 
-            var assemblyFlags = context.CompilationProvider.Select(static (compilation, _) =>
+            var assemblyFlags = context.CompilationProvider.Select((compilation, _) =>
             {
-                var moduleInitializerSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ModuleInitializerAttribute");
-                var hasModuleInitializer = moduleInitializerSymbol is not null && compilation.IsSymbolAccessibleWithin(moduleInitializerSymbol, compilation.Assembly);
-
+                var types = WellKnownTypes.Get(compilation, variant);
                 return new AssemblyFlags(
-                    HasModuleInitializer: hasModuleInitializer,
-                    HasUnityPreserve: compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null,
-                    HasUnityRuntimeInitialize: compilation.GetTypeByMetadataName("UnityEngine.RuntimeInitializeOnLoadMethodAttribute") is not null,
-                    HasGeneratedCode: GeneratorHelpers.HasGeneratedCodeAttribute(compilation),
-                    HasEditorBrowsable: GeneratorHelpers.HasEditorBrowsableAttribute(compilation)
+                    HasModuleInitializer: types.HasModuleInitializer,
+                    HasUnityPreserve: types.HasUnityPreserve,
+                    HasUnityRuntimeInitialize: types.HasUnityRuntimeInitialize,
+                    HasGeneratedCode: types.HasGeneratedCode,
+                    HasEditorBrowsable: types.HasEditorBrowsable
                 );
             });
 
@@ -73,9 +71,9 @@ namespace ManualDi.Generators
             }
 
             var injectParameters = GeneratorHelpers.GetInjectMethodParameters(header.Symbol, header.WellKnownTypes, checkCyclic: false);
-            var baseSymbol = GeneratorHelpers.FindAttributedBaseSymbol(header.Symbol, header.WellKnownTypes.ManualDiInjectableAttribute);
-            var baseTypeCall = GeneratorHelpers.CreateBaseTypeCall(baseSymbol, "_Injector");
-            var hasUnityPreserve = context.SemanticModel.Compilation.GetTypeByMetadataName("UnityEngine.Scripting.PreserveAttribute") is not null;
+            var baseSymbol = header.WellKnownTypes.FindAttributedBaseSymbol(header.Symbol, isInjectable: true);
+            var baseTypeCall = GeneratorHelpers.CreateBaseTypeCall(baseSymbol, "_Injector", header.WellKnownTypes);
+            var hasUnityPreserve = header.WellKnownTypes.HasUnityPreserve;
 
             return new InjectableClassData(
                 FileName: header.FileName,

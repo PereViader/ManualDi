@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -69,10 +67,9 @@ namespace ManualDi.Sync.Generators
             context.AddSource($"{data.FileName}.g.cs", SourceText.From(stringBuilder.ToString(), Encoding.UTF8));
         }
 
-        private static void GenerateRegistration(SourceProductionContext context, AssemblyFlags flags, ImmutableArray<ClassData> classes)
+        private static void GenerateRegistration(SourceProductionContext context, AssemblyFlags flags, EquatableArray<RegistrationEntry> entries)
         {
-            var eligibleClasses = classes.Where(x => !x.IsAbstract && !x.IsOpenGeneric).ToList();
-            if (eligibleClasses.Count == 0)
+            if (entries.Count == 0)
             {
                 return;
             }
@@ -125,14 +122,13 @@ namespace ManualDi.Sync.Generators
             }
 
             stringBuilder.AppendLine("""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     public static void Register()
                     {
             """);
 
-            foreach (var data in eligibleClasses)
+            foreach (var entry in entries)
             {
-                stringBuilder.AppendLine($"            global::ManualDi.Sync.ManualDiInjector.Register(typeof({data.ClassName}), static (o, c) => global::ManualDi.Sync.{data.InjectorClassName}.Inject(({data.ClassName})o, c));");
+                stringBuilder.AppendLine($"            global::ManualDi.Sync.ManualDiInjector.Register(typeof({entry.ClassName}), static (o, c) => global::ManualDi.Sync.{entry.InjectorClassName}.Inject(({entry.ClassName})o, c));");
             }
 
             stringBuilder.AppendLine("""

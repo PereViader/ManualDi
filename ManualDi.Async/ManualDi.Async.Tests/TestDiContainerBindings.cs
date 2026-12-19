@@ -12,8 +12,23 @@ public class TestDiContainerBindings
 {
     private interface IInterface1;
     private interface IInterface2;
+    private interface IInterface3;
+    private interface IInterface4;
 
     private class Type : IInterface1, IInterface2;
+
+    private sealed class MultiInterfaceService : IInterface1, IInterface2, IInterface3, IInterface4, IAsyncDisposable
+    {
+        public int InjectCount { get; set; }
+        public int InitializeCount { get; set; }
+        public int DisposeAsyncCount { get; private set; }
+
+        public ValueTask DisposeAsync()
+        {
+            DisposeAsyncCount++;
+            return default;
+        }
+    }
     
     [Test]
     public async Task TestBindingReturnsInstanceAndCallsOnlyOnce()
@@ -36,6 +51,76 @@ public class TestDiContainerBindings
 
         Assert.That(counter, Is.EqualTo(3));
         Assert.That(instance1, Is.EqualTo(instance2));
+    }
+
+    [Test]
+    public async Task TestBindAll_AllOverloads_ResolveSameInstanceAcrossConcreteAndApparentsWithSingleLifecycle()
+    {
+        async Task VerifyBindAll(Func<DiContainerBindings, Binding<MultiInterfaceService>> bindFunc, Func<IDiContainer, object[]> resolveApparents)
+        {
+            int createCount = 0;
+            MultiInterfaceService instance;
+
+            await using (var container = await new DiContainerBindings().Install(b =>
+            {
+                bindFunc(b)
+                    .FromMethod(_ =>
+                    {
+                        createCount++;
+                        return new MultiInterfaceService();
+                    })
+                    .Inject((o, _) => ((MultiInterfaceService)o).InjectCount++)
+                    .Initialize(o => ((MultiInterfaceService)o).InitializeCount++);
+            }).Build(CancellationToken.None))
+            {
+                instance = container.Resolve<MultiInterfaceService>();
+                foreach (var apparent in resolveApparents(container))
+                {
+                    Assert.That(apparent, Is.SameAs(instance));
+                }
+
+                Assert.That(createCount, Is.EqualTo(1));
+                Assert.That(instance.InjectCount, Is.EqualTo(1));
+                Assert.That(instance.InitializeCount, Is.EqualTo(1));
+                Assert.That(instance.DisposeAsyncCount, Is.EqualTo(0));
+            }
+
+            Assert.That(instance.DisposeAsyncCount, Is.EqualTo(1));
+        }
+
+        await VerifyBindAll(
+            b => b.BindAll<IInterface1, MultiInterfaceService>(),
+            c => [c.Resolve<IInterface1>()]);
+
+        await VerifyBindAll(
+            b => b.BindAll<IInterface1, IInterface2, MultiInterfaceService>(),
+            c => [c.Resolve<IInterface1>(), c.Resolve<IInterface2>()]);
+
+        await VerifyBindAll(
+            b => b.BindAll<IInterface1, IInterface2, IInterface3, MultiInterfaceService>(),
+            c => [c.Resolve<IInterface1>(), c.Resolve<IInterface2>(), c.Resolve<IInterface3>()]);
+
+        await VerifyBindAll(
+            b => b.BindAll<IInterface1, IInterface2, IInterface3, IInterface4, MultiInterfaceService>(),
+            c => [c.Resolve<IInterface1>(), c.Resolve<IInterface2>(), c.Resolve<IInterface3>(), c.Resolve<IInterface4>()]);
+    }
+
+    [Test]
+    public async Task TestBindAll_DoesNotCrossWireWithOtherBindingsAndSupportsResolveAll()
+    {
+        var multi = new MultiInterfaceService();
+        var other = new Other();
+
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.BindAll<IInterface1, IInterface2, MultiInterfaceService>().FromInstance(multi);
+            b.Bind<IInterface2, Other>().FromInstance(other);
+        }).Build(CancellationToken.None);
+
+        Assert.That(container.Resolve<MultiInterfaceService>(), Is.SameAs(multi));
+        Assert.That(container.ResolveAll<MultiInterfaceService>(), Is.EqualTo(new[] { multi }));
+        Assert.That(container.ResolveAll<IInterface1>(), Is.EqualTo(new IInterface1[] { multi }));
+        Assert.That(container.ResolveAll<IInterface2>(), Is.EqualTo(new IInterface2[] { multi, other }));
     }
     
     [Test]
@@ -65,6 +150,42 @@ public class TestDiContainerBindings
         await container.DisposeAsync();
 
         action.Received(1).Invoke();
+    }
+
+    [Test]
+    public async Task TestQueueAsyncDispose_FuncAndIAsyncDisposableAndIDisposableOnBindings()
+    {
+        var events = new List<string>();
+        var syncDisposable = Substitute.For<IDisposable>();
+        syncDisposable.When(x => x.Dispose()).Do(_ => events.Add("sync_disposable"));
+
+        var asyncDisposable = Substitute.For<IAsyncDisposable>();
+        asyncDisposable.DisposeAsync().Returns(_ => new ValueTask(RecordAsyncDispose()));
+
+        async Task RecordAsyncDispose()
+        {
+            await Task.Yield();
+            events.Add("async_disposable");
+        }
+
+        var container = await new DiContainerBindings()
+            .Install(b =>
+            {
+                b.QueueDispose(syncDisposable);
+                b.QueueAsyncDispose(asyncDisposable);
+                b.QueueAsyncDispose(async () =>
+                {
+                    await Task.Yield();
+                    events.Add("async_func");
+                });
+            })
+            .Build(CancellationToken.None);
+
+        Assert.That(events, Is.Empty);
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[] { "async_func", "async_disposable", "sync_disposable" }));
     }
     
     [Test]
@@ -113,6 +234,70 @@ public class TestDiContainerBindings
             .Build(CancellationToken.None);
 
         startupDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
+    }
+
+    [Test]
+    public async Task TestQueueStartupAsync_DelegateAndGeneric_AwaitCompletionAndPassCancellationToken()
+    {
+        using var cts = new CancellationTokenSource();
+        var item = new NumberedItem(42);
+        var events = new List<string>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken delegateCt = default;
+        CancellationToken genericCt = default;
+        NumberedItem? resolvedInStartup = null;
+
+        var bindings = new DiContainerBindings().WithCancellationTokenSource(cts);
+        var chained = bindings
+            .Install(b =>
+            {
+                b.Bind<NumberedItem>().FromInstance(item);
+                b.QueueStartupAsync(async (c, ct) =>
+                {
+                    delegateCt = ct;
+                    events.Add("delegate_start");
+                    started.SetResult();
+                    await gate.Task;
+                    events.Add("delegate_end");
+                    Assert.That(c.Resolve<NumberedItem>(), Is.SameAs(item));
+                });
+            })
+            .QueueStartupAsync<NumberedItem>(async (resolved, ct) =>
+            {
+                resolvedInStartup = resolved;
+                genericCt = ct;
+                await Task.Yield();
+                events.Add("generic_async");
+            });
+
+        Assert.That(chained, Is.SameAs(bindings));
+
+        var buildTask = bindings.Build(CancellationToken.None).AsTask();
+        await started.Task;
+        Assert.That(buildTask.IsCompleted, Is.False);
+
+        gate.SetResult();
+        await using var container = await buildTask;
+
+        Assert.That(resolvedInStartup, Is.SameAs(item));
+        Assert.That(delegateCt, Is.EqualTo(cts.Token));
+        Assert.That(genericCt, Is.EqualTo(cts.Token));
+        Assert.That(events, Is.EqualTo(new[] { "delegate_start", "delegate_end", "generic_async" }));
+    }
+
+    [Test]
+    public void TestQueueStartupAsync_Generic_WhenUnbound_ThrowsAndRollsBack()
+    {
+        var disposed = false;
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.QueueDispose(() => disposed = true);
+            b.QueueStartupAsync<NumberedItem>((_, _) => Task.CompletedTask);
+        });
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(disposed, Is.True);
     }
     
     [Test]
@@ -306,6 +491,142 @@ public class TestDiContainerBindings
         var all2 = container2.ResolveAll<IInterface1>();
         Assert.That(all2, Has.Count.EqualTo(1));
         Assert.That(((NumberedItem)all2[0]).Id, Is.EqualTo(99));
+    }
+
+    [Test]
+    public async Task TestRebind_SingleConcrete_ReplacesExistingWithoutInvokingOldAndWorksWhenUnbound()
+    {
+        int oldCreated = 0;
+        int oldDisposed = 0;
+        var replacement = new NumberedItem(2);
+        var fresh = new Type();
+
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NumberedItem>()
+                .FromMethod(_ =>
+                {
+                    oldCreated++;
+                    return new NumberedItem(1);
+                })
+                .Dispose(_ => oldDisposed++);
+            b.Rebind<NumberedItem>().FromInstance(replacement);
+            b.Rebind<Type>().FromInstance(fresh);
+        }).Build(CancellationToken.None);
+
+        Assert.That(oldCreated, Is.EqualTo(0));
+        Assert.That(container.Resolve<NumberedItem>(), Is.SameAs(replacement));
+        Assert.That(container.ResolveAll<NumberedItem>(), Is.EqualTo(new[] { replacement }));
+        Assert.That(container.Resolve<Type>(), Is.SameAs(fresh));
+
+        await container.DisposeAsync();
+        Assert.That(oldDisposed, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task TestRebind_MultiApparentOverloads_ReplaceAllApparentTypesAndShareSingleInstance()
+    {
+        async Task VerifyRebind(
+            Func<DiContainerBindings, Action> setupInitialWithOldCounter,
+            Func<DiContainerBindings, Binding<MultiInterfaceService>> rebindFunc,
+            Func<IDiContainer, object[]> resolveApparents)
+        {
+            int newCreated = 0;
+            Action assertOldNeverCalled = null!;
+
+            await using var container = await new DiContainerBindings().Install(b =>
+            {
+                assertOldNeverCalled = setupInitialWithOldCounter(b);
+                rebindFunc(b).FromMethod(_ =>
+                {
+                    newCreated++;
+                    return new MultiInterfaceService();
+                });
+            }).Build(CancellationToken.None);
+
+            assertOldNeverCalled();
+            Assert.That(newCreated, Is.EqualTo(1));
+
+            var resolved = resolveApparents(container);
+            var expected = resolved[0];
+            foreach (var item in resolved)
+            {
+                Assert.That(item, Is.SameAs(expected));
+            }
+        }
+
+        // 2 apparent types (with chained + single prior bindings)
+        await VerifyRebind(
+            b =>
+            {
+                int oldCreated = 0;
+                b.Bind<IInterface1, Type>().FromMethod(_ => { oldCreated++; return new Type(); });
+                b.Bind<IInterface1, Type>().FromMethod(_ => { oldCreated++; return new Type(); });
+                b.Bind<IInterface2, Other>().FromMethod(_ => { oldCreated++; return new Other(); });
+                return () => Assert.That(oldCreated, Is.EqualTo(0));
+            },
+            b => b.Rebind<IInterface1, IInterface2, MultiInterfaceService>(),
+            c =>
+            {
+                Assert.That(c.ResolveAll<IInterface1>(), Has.Count.EqualTo(1));
+                Assert.That(c.ResolveAll<IInterface2>(), Has.Count.EqualTo(1));
+                return [c.Resolve<IInterface1>(), c.Resolve<IInterface2>()];
+            });
+
+        // 3 apparent types (mix of bound and previously unbound)
+        await VerifyRebind(
+            b =>
+            {
+                int oldCreated = 0;
+                b.Bind<IInterface1, MultiInterfaceService>().FromMethod(_ => { oldCreated++; return new MultiInterfaceService(); });
+                b.Bind<IInterface3, MultiInterfaceService>().FromMethod(_ => { oldCreated++; return new MultiInterfaceService(); });
+                return () => Assert.That(oldCreated, Is.EqualTo(0));
+            },
+            b => b.Rebind<IInterface1, IInterface2, IInterface3, MultiInterfaceService>(),
+            c =>
+            {
+                Assert.That(c.ResolveAll<IInterface1>(), Has.Count.EqualTo(1));
+                Assert.That(c.ResolveAll<IInterface2>(), Has.Count.EqualTo(1));
+                Assert.That(c.ResolveAll<IInterface3>(), Has.Count.EqualTo(1));
+                return [c.Resolve<IInterface1>(), c.Resolve<IInterface2>(), c.Resolve<IInterface3>()];
+            });
+
+        // 4 apparent types
+        await VerifyRebind(
+            b =>
+            {
+                int oldCreated = 0;
+                b.Bind<IInterface1, MultiInterfaceService>().FromMethod(_ => { oldCreated++; return new MultiInterfaceService(); });
+                b.Bind<IInterface2, MultiInterfaceService>().FromMethod(_ => { oldCreated++; return new MultiInterfaceService(); });
+                b.Bind<IInterface3, MultiInterfaceService>().FromMethod(_ => { oldCreated++; return new MultiInterfaceService(); });
+                b.Bind<IInterface4, MultiInterfaceService>().FromMethod(_ => { oldCreated++; return new MultiInterfaceService(); });
+                return () => Assert.That(oldCreated, Is.EqualTo(0));
+            },
+            b => b.Rebind<IInterface1, IInterface2, IInterface3, IInterface4, MultiInterfaceService>(),
+            c =>
+            {
+                Assert.That(c.ResolveAll<IInterface1>(), Has.Count.EqualTo(1));
+                Assert.That(c.ResolveAll<IInterface2>(), Has.Count.EqualTo(1));
+                Assert.That(c.ResolveAll<IInterface3>(), Has.Count.EqualTo(1));
+                Assert.That(c.ResolveAll<IInterface4>(), Has.Count.EqualTo(1));
+                return [c.Resolve<IInterface1>(), c.Resolve<IInterface2>(), c.Resolve<IInterface3>(), c.Resolve<IInterface4>()];
+            });
+    }
+
+    [Test]
+    public async Task TestRebind_PartialApparent_LeavesUnreboundApparentUntouched()
+    {
+        var original = new Type();
+        var replacement = new MultiInterfaceService();
+
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IInterface1, IInterface2, Type>().FromInstance(original);
+            b.Rebind<IInterface1, MultiInterfaceService>().FromInstance(replacement);
+        }).Build(CancellationToken.None);
+
+        Assert.That(container.Resolve<IInterface1>(), Is.SameAs(replacement));
+        Assert.That(container.Resolve<IInterface2>(), Is.SameAs(original));
     }
 
     [Test]

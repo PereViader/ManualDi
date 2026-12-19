@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -31,13 +33,39 @@ namespace ManualDi.Sync.Generators
                 );
             });
 
-            var registrationData = assemblyFlags.Combine(classData.Collect());
-            context.RegisterSourceOutput(registrationData, static (spc, tuple) => GenerateRegistration(spc, tuple.Left, tuple.Right!));
+            var registrationEntries = classData
+                .Where(static x => x is not null && !x.IsAbstract && !x.IsOpenGeneric)
+                .Select(static (x, _) => new RegistrationEntry(x!.ClassName, x.InjectorClassName))
+                .Collect()
+                .Select(static (entries, _) => CreateSortedEntries(entries));
+
+            var registrationData = assemblyFlags.Combine(registrationEntries);
+            context.RegisterSourceOutput(registrationData, static (spc, tuple) => GenerateRegistration(spc, tuple.Left, tuple.Right));
+        }
+
+        /// <summary>
+        /// Sorts collected registration entries ordinally so generated output and incremental equality are deterministic.
+        /// </summary>
+        private static EquatableArray<RegistrationEntry> CreateSortedEntries(ImmutableArray<RegistrationEntry> entries)
+        {
+            if (entries.IsDefaultOrEmpty)
+            {
+                return default;
+            }
+
+            var array = new RegistrationEntry[entries.Length];
+            entries.CopyTo(array);
+            if (array.Length > 1)
+            {
+                Array.Sort(array);
+            }
+
+            return new EquatableArray<RegistrationEntry>(array);
         }
 
         private static ClassData? GetClassData(GeneratorAttributeSyntaxContext context, CancellationToken ct)
         {
-            if (context.TargetSymbol is not INamedTypeSymbol symbol)
+            if (context.TargetSymbol is not INamedTypeSymbol symbol || symbol.IsStatic)
             {
                 return null;
             }
@@ -73,7 +101,6 @@ namespace ManualDi.Sync.Generators
                 FileName: fileName,
                 ClassName: className,
                 InjectorClassName: injectorClassName,
-                Namespace: symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
                 Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,

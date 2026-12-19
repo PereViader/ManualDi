@@ -34,7 +34,7 @@ namespace ManualDi.Sync
             this.cancellationTokenSource = cancellationTokenSource;
         }
 
-        public void Initialize()
+        internal void Initialize()
         {
             foreach (var node in allBindings.Values)
             {

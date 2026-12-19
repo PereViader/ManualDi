@@ -92,6 +92,7 @@ public class TestAccessibility
         }
     }
 
+#pragma warning disable MDI003
     internal class InternalOuterWithPrivateMiddle
     {
         private class PrivateMiddle
@@ -104,6 +105,7 @@ public class TestAccessibility
             }
         }
     }
+#pragma warning restore MDI003
 
     // --- Runtime tests ---
 

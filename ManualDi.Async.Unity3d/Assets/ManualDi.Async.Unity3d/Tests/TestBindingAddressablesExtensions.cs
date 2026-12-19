@@ -275,5 +275,216 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             operation.completed += _ => tcs.TrySetResult(true);
             return tcs.Task;
         }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsyncGetComponent_InvalidKey_ThrowsAndDisposesProperly()
+        {
+            LogAssert.Expect(LogType.Error, new Regex(".*InvalidKeyException.*"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromAddressablesLoadAssetAsyncGetComponent("NonExistentAddressablesKey");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidKeyException to be thrown");
+                }
+                catch (InvalidKeyException)
+                {
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsyncGetComponent_Cancelled_DisposesProperly()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        var binding = b.Bind<Image>()
+                            .FromAddressablesLoadAssetAsyncGetComponent(TestAssetReferences.Instance.GetComponentAssetReference);
+
+                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        binding.FromMethodAsync((c, token) =>
+                        {
+                            var task = fromDelegate(c, token);
+                            cts.Cancel();
+                            return task;
+                        });
+                    }).Build(cts.Token);
+
+                    Assert.Fail("Because it is cancelled during loading, this should never happen");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsyncGetComponentInChildren_InvalidKey_ThrowsAndDisposesProperly()
+        {
+            LogAssert.Expect(LogType.Error, new Regex(".*InvalidKeyException.*"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromAddressablesLoadAssetAsyncGetComponentInChildren("NonExistentAddressablesKey");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidKeyException to be thrown");
+                }
+                catch (InvalidKeyException)
+                {
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsyncGetComponentInChildren_Cancelled_DisposesProperly()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        var binding = b.Bind<Image>()
+                            .FromAddressablesLoadAssetAsyncGetComponentInChildren(TestAssetReferences.Instance.GetComponentInChildrenAssetReference);
+
+                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        binding.FromMethodAsync((c, token) =>
+                        {
+                            var task = fromDelegate(c, token);
+                            cts.Cancel();
+                            return task;
+                        });
+                    }).Build(cts.Token);
+
+                    Assert.Fail("Because it is cancelled during loading, this should never happen");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsyncGetComponentInChildren_ResolvesChildComponent()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAddressablesLoadAssetAsyncGetComponentInChildren(TestAssetReferences.Instance.GetComponentInChildrenAssetReference);
+                }).Build(ct);
+
+                var image = container.Resolve<Image>();
+                Assert.IsNotNull(image);
+                Assert.IsNotNull(image.transform.parent);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponentInChildren_InvalidKey_ThrowsAndDisposesProperly()
+        {
+            LogAssert.Expect(LogType.Error, new Regex(".*InvalidKeyException.*"));
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<CanvasGroup>().FromAddressablesLoadSceneAsyncGetComponentInChildren("NonExistentAddressablesSceneKey");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidKeyException to be thrown");
+                }
+                catch (InvalidKeyException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponentInChildren_AlreadyUnloadedScene_DisposesProperly()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<CanvasGroup>().FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
+                }).Build(ct))
+                {
+                    var canvasGroup = container.Resolve<CanvasGroup>();
+                    Assert.IsNotNull(canvasGroup);
+
+                    await UnloadSceneAsync(canvasGroup.gameObject.scene);
+                    Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponent_MissingComponentOnRoot_ThrowsAndUnloadsScene()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<CanvasGroup>().FromAddressablesLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneAssetReference);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException because CanvasGroup is only on a child");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponentInChildren_MissingComponentInScene_ThrowsAndUnloadsScene()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Button>().FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException because Button does not exist in scene");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
     }
 }

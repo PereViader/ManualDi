@@ -15,7 +15,7 @@ public class Benchmark
     [Benchmark]
     public Service100 ManualDi()
     {
-        var manualDiContainer = new DiContainerBindings(bindingsCapacity: 100)
+        var manualDiContainer = new DiContainerBindings()
             .InstallServices()
             .Build();
 

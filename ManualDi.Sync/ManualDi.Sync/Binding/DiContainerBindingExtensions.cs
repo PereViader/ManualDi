@@ -138,7 +138,6 @@ namespace ManualDi.Sync
             return binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static DiContainerBindings QueueStartup<T>(this DiContainerBindings diContainerBindings, Action<T> startup)
             where T : class
         {
@@ -150,7 +149,6 @@ namespace ManualDi.Sync
             return diContainerBindings;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static DiContainerBindings QueueStartupAsync<T>(this DiContainerBindings diContainerBindings, Action<T, CancellationToken> startup)
             where T : class
         {
@@ -181,7 +179,6 @@ namespace ManualDi.Sync
         /// }
         /// ]]>
         /// </code>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TConfig ResolveInstance<TConfig>(this DiContainerBindings bindings)
             where TConfig : class
         {
@@ -194,7 +191,6 @@ namespace ManualDi.Sync
         }
         
         /// <inheritdoc cref="ResolveInstance{TConfig}(DiContainerBindings)"/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryResolveInstance<TConfig>(this DiContainerBindings bindings, [NotNullWhen(true)] out TConfig? config)
             where TConfig : class
         {
@@ -220,7 +216,6 @@ namespace ManualDi.Sync
         }
         
         /// <inheritdoc cref="ResolveInstance{TConfig}(DiContainerBindings)"/>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TConfig? ResolveInstanceNullable<TConfig>(this DiContainerBindings bindings)
             where TConfig : class
         {
@@ -250,7 +245,6 @@ namespace ManualDi.Sync
             return node.Binding;
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TApparent> BindSubContainer<TApparent>(
             this DiContainerBindings bindings,
             InstallDelegate installDelegate
@@ -264,7 +258,6 @@ namespace ManualDi.Sync
                 .BindAsSubContainer(binding, withParent: true);
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TApparent> BindIsolatedSubContainer<TApparent>(
             this DiContainerBindings bindings,
             InstallDelegate installDelegate
@@ -294,7 +287,6 @@ namespace ManualDi.Sync
             return diContainerBindings;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> RebindKeyed<TConcrete, TKey>(this DiContainerBindings diContainerBindings)
             where TConcrete : class
             where TKey : struct
@@ -304,7 +296,6 @@ namespace ManualDi.Sync
                 .BindKeyed<TConcrete, TKey>();
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> RebindKeyed<TApparent, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
             where TApparent : class
             where TConcrete : class, TApparent
@@ -315,7 +306,6 @@ namespace ManualDi.Sync
                 .BindKeyed<TApparent, TConcrete, TKey>();
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> Rebind<TConcrete>(this DiContainerBindings diContainerBindings)
             where TConcrete : class
         {
@@ -324,7 +314,6 @@ namespace ManualDi.Sync
                 .Bind<TConcrete>();
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> Rebind<TApparent, TConcrete>(this DiContainerBindings diContainerBindings)
             where TApparent : class
             where TConcrete : class, TApparent
@@ -334,7 +323,6 @@ namespace ManualDi.Sync
                 .Bind<TApparent, TConcrete>();
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> Rebind<TApparent1, TApparent2, TConcrete>(this DiContainerBindings diContainerBindings)
             where TApparent1 : class
             where TApparent2 : class
@@ -346,7 +334,6 @@ namespace ManualDi.Sync
                 .Bind<TApparent1, TApparent2, TConcrete>();
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> Rebind<TApparent1, TApparent2, TApparent3, TConcrete>(this DiContainerBindings diContainerBindings)
             where TApparent1 : class
             where TApparent2 : class
@@ -360,7 +347,6 @@ namespace ManualDi.Sync
                 .Bind<TApparent1, TApparent2, TApparent3, TConcrete>();
         }
         
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> Rebind<TApparent1, TApparent2, TApparent3, TApparent4, TConcrete>(this DiContainerBindings diContainerBindings)
             where TApparent1 : class
             where TApparent2 : class

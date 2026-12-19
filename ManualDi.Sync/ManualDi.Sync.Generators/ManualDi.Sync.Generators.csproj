@@ -18,4 +18,6 @@
             <_Parameter1>ManualDi.Sync.Tests</_Parameter1>
         </AssemblyAttribute>
     </ItemGroup>
+
+    <Import Project="..\..\ManualDi.Generators.Shared\ManualDi.Generators.Shared.projitems" Label="Shared" />
 </Project>

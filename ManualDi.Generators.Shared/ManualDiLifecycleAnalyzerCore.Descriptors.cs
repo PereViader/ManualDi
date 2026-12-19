@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
-namespace ManualDi.Sync.Generators
+namespace ManualDi.Generators
 {
-    public sealed partial class ManualDiLifecycleAnalyzer
+    internal static partial class ManualDiLifecycleAnalyzerCore
     {
         private const string DiagnosticCategory = "ManualDi";
 
@@ -79,9 +79,17 @@ namespace ManualDi.Sync.Generators
             category: DiagnosticCategory,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true);
+
+        public static readonly DiagnosticDescriptor InvalidCyclicDependencyPlacement = new DiagnosticDescriptor(
+            id: "MDI010",
+            title: "Invalid [CyclicDependency] attribute placement",
+            messageFormat: "[CyclicDependency] on '{0}' will be ignored by ManualDi because {1}",
+            category: DiagnosticCategory,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 #pragma warning restore RS2008
 
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
+        public static readonly ImmutableArray<DiagnosticDescriptor> SyncSupportedDiagnostics =
             ImmutableArray.Create(
                 VirtualLifecycleMethodNotSupported,
                 StaticClassNotSupported,
@@ -92,5 +100,18 @@ namespace ManualDi.Sync.Generators
                 InvalidKeyedAttributePlacement,
                 InvalidKeyedTypeArgument,
                 FromConstructorSkippedDueToRequiredMember);
+
+        public static readonly ImmutableArray<DiagnosticDescriptor> AsyncSupportedDiagnostics =
+            ImmutableArray.Create(
+                VirtualLifecycleMethodNotSupported,
+                StaticClassNotSupported,
+                InaccessibleClassSkipped,
+                SkippedLifecycleMethod,
+                AmbiguousConstructor,
+                MultipleInjectMethods,
+                InvalidKeyedAttributePlacement,
+                InvalidKeyedTypeArgument,
+                FromConstructorSkippedDueToRequiredMember,
+                InvalidCyclicDependencyPlacement);
     }
 }

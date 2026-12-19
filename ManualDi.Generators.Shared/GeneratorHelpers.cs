@@ -1,14 +1,47 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace ManualDi.Async.Generators
+namespace ManualDi.Generators
 {
+    /// <summary>
+    /// Transient metadata extracted from an attributed target class for downstream generator pipelines.
+    /// </summary>
+    internal readonly struct TargetClassHeader(
+        INamedTypeSymbol symbol,
+        WellKnownTypes wellKnownTypes,
+        string className,
+        string fileName,
+        string accessibility,
+        string? typeParameters,
+        string? typeParameterConstraints,
+        bool isObsolete,
+        bool hasGeneratedCode,
+        bool hasEditorBrowsable,
+        bool isOpenGeneric)
+    {
+        public readonly INamedTypeSymbol Symbol = symbol;
+        public readonly WellKnownTypes WellKnownTypes = wellKnownTypes;
+        public readonly string ClassName = className;
+        public readonly string FileName = fileName;
+        public readonly string Accessibility = accessibility;
+        public readonly string? TypeParameters = typeParameters;
+        public readonly string? TypeParameterConstraints = typeParameterConstraints;
+        public readonly bool IsObsolete = isObsolete;
+        public readonly bool HasGeneratedCode = hasGeneratedCode;
+        public readonly bool HasEditorBrowsable = hasEditorBrowsable;
+        public readonly bool IsOpenGeneric = isOpenGeneric;
+    }
+
+    /// <summary>
+    /// Shared Roslyn syntax, symbol, resolution, and formatting helpers used by ManualDi generators and analyzers.
+    /// </summary>
     internal static class GeneratorHelpers
     {
         public static bool IsValidClassSyntax(SyntaxNode node, CancellationToken ct)
@@ -46,6 +79,60 @@ namespace ManualDi.Async.Generators
                 }
             }
 
+            return true;
+        }
+
+        public static bool TryGetTargetClassHeader(
+            GeneratorAttributeSyntaxContext context,
+            GeneratorVariant variant,
+            bool isInjectable,
+            string generatedClassSuffix,
+            CancellationToken ct,
+            out TargetClassHeader header)
+        {
+            if (context.TargetSymbol is not INamedTypeSymbol symbol || symbol.IsStatic)
+            {
+                header = default;
+                return false;
+            }
+
+            var compilation = context.SemanticModel.Compilation;
+            var wellKnownTypes = new WellKnownTypes(compilation, variant);
+            var targetAttribute = isInjectable ? wellKnownTypes.ManualDiInjectableAttribute : wellKnownTypes.ManualDiAttribute;
+            if (!IsFirstAttributedDeclaration(symbol, context.TargetNode, targetAttribute, ct))
+            {
+                header = default;
+                return false;
+            }
+
+            var accessibility = GetSymbolAccessibility(symbol);
+            if (accessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                header = default;
+                return false;
+            }
+
+            var className = FullyQualifyTypeWithoutNullable(symbol);
+            var fileName = FormatGeneratedTypeName(className, generatedClassSuffix);
+            var allTypeParameters = GetAllTypeParameters(symbol);
+            var typeParameters = allTypeParameters.Length > 0
+                ? string.Join(", ", allTypeParameters.Select(x => FormatMemberName(x.Name)))
+                : null;
+            var isObsolete = wellKnownTypes.IsSymbolObsolete(symbol);
+            var typeParameterConstraints = GetTypeParameterConstraints(allTypeParameters);
+
+            header = new TargetClassHeader(
+                symbol: symbol,
+                wellKnownTypes: wellKnownTypes,
+                className: className,
+                fileName: fileName,
+                accessibility: GetAccessibilityString(accessibility),
+                typeParameters: typeParameters,
+                typeParameterConstraints: typeParameterConstraints,
+                isObsolete: isObsolete,
+                hasGeneratedCode: HasGeneratedCodeAttribute(compilation),
+                hasEditorBrowsable: HasEditorBrowsableAttribute(compilation),
+                isOpenGeneric: allTypeParameters.Length > 0);
             return true;
         }
 
@@ -89,18 +176,8 @@ namespace ManualDi.Async.Generators
                 return symbol.TypeParameters;
             }
 
-            var chain = new List<INamedTypeSymbol>();
-            var current = symbol;
-            while (current is not null)
-            {
-                if (current.TypeParameters.Length > 0)
-                {
-                    chain.Add(current);
-                }
-                current = current.ContainingType;
-            }
-
-            if (chain.Count == 0)
+            var chain = GetGenericTypeChain(symbol);
+            if (chain is null)
             {
                 return ImmutableArray<ITypeParameterSymbol>.Empty;
             }
@@ -121,18 +198,8 @@ namespace ManualDi.Async.Generators
                 return symbol.TypeArguments;
             }
 
-            var chain = new List<INamedTypeSymbol>();
-            var current = symbol;
-            while (current is not null)
-            {
-                if (current.TypeArguments.Length > 0)
-                {
-                    chain.Add(current);
-                }
-                current = current.ContainingType;
-            }
-
-            if (chain.Count == 0)
+            var chain = GetGenericTypeChain(symbol);
+            if (chain is null)
             {
                 return ImmutableArray<ITypeSymbol>.Empty;
             }
@@ -144,6 +211,23 @@ namespace ManualDi.Async.Generators
             }
 
             return result.ToImmutable();
+        }
+
+        private static List<INamedTypeSymbol>? GetGenericTypeChain(INamedTypeSymbol symbol)
+        {
+            List<INamedTypeSymbol>? chain = null;
+            var current = symbol;
+            while (current is not null)
+            {
+                if (current.TypeParameters.Length > 0)
+                {
+                    chain ??= new List<INamedTypeSymbol>();
+                    chain.Add(current);
+                }
+                current = current.ContainingType;
+            }
+
+            return chain;
         }
 
         public static string? GetTypeParameterConstraints(INamedTypeSymbol symbol)
@@ -445,12 +529,6 @@ namespace ManualDi.Async.Generators
                                 levelMembers.Add(prop);
                             }
                         }
-
-                        if (hasBaseType && !prop.IsImplicitlyDeclared && prop.DeclaredAccessibility != Accessibility.Private)
-                        {
-                            currentLevelNames ??= new List<string>();
-                            currentLevelNames.Add(prop.Name);
-                        }
                     }
                     else if (member is IFieldSymbol field)
                     {
@@ -472,17 +550,12 @@ namespace ManualDi.Async.Generators
                                 levelMembers.Add(field);
                             }
                         }
-
-                        if (hasBaseType && !field.IsImplicitlyDeclared && field.DeclaredAccessibility != Accessibility.Private)
-                        {
-                            currentLevelNames ??= new List<string>();
-                            currentLevelNames.Add(field.Name);
-                        }
                     }
-                    else if (hasBaseType &&
-                             !member.IsImplicitlyDeclared &&
-                             member.DeclaredAccessibility != Accessibility.Private &&
-                             member is IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
+
+                    if (hasBaseType &&
+                        !member.IsImplicitlyDeclared &&
+                        member.DeclaredAccessibility != Accessibility.Private &&
+                        member is IPropertySymbol or IFieldSymbol or IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
                     {
                         currentLevelNames ??= new List<string>();
                         currentLevelNames.Add(member.Name);
@@ -565,6 +638,145 @@ namespace ManualDi.Async.Generators
             }
 
             return injectMethod;
+        }
+
+        public static EquatableArray<Resolution> GetInjectMethodParameters(
+            INamedTypeSymbol classSymbol,
+            WellKnownTypes types,
+            bool checkCyclic)
+        {
+            var injectMethod = GetInjectMethod(classSymbol);
+            if (injectMethod is null)
+            {
+                return default;
+            }
+
+            var parameters = new List<Resolution>(injectMethod.Parameters.Length);
+            foreach (var parameter in injectMethod.Parameters)
+            {
+                parameters.Add(CreateResolution(parameter, types, checkCyclic));
+            }
+
+            return parameters;
+        }
+
+        public static INamedTypeSymbol? FindAttributedBaseSymbol(INamedTypeSymbol classSymbol, INamedTypeSymbol? attributeSymbol)
+        {
+            if (attributeSymbol is null)
+            {
+                return null;
+            }
+
+            var currentBase = classSymbol.BaseType;
+            int depth = 0;
+            while (currentBase is not null && currentBase.SpecialType != SpecialType.System_Object && depth++ < 100)
+            {
+                if (HasAttribute(currentBase, attributeSymbol))
+                {
+                    return currentBase;
+                }
+
+                currentBase = currentBase.BaseType;
+            }
+
+            return null;
+        }
+
+        public static BaseTypeCall? CreateBaseTypeCall(INamedTypeSymbol? baseSymbol, string generatedClassSuffix)
+        {
+            if (baseSymbol is null)
+            {
+                return null;
+            }
+
+            var accessibility = GetSymbolAccessibility(baseSymbol);
+            if (accessibility is not (Accessibility.Public or Accessibility.Internal))
+            {
+                return null;
+            }
+
+            var baseClassName = FullyQualifyTypeWithoutNullable(baseSymbol.OriginalDefinition);
+            var generatedClassName = FormatGeneratedTypeName(baseClassName, generatedClassSuffix);
+            var allBaseTypeArguments = GetAllTypeArguments(baseSymbol);
+            return new BaseTypeCall(generatedClassName, FormatTypeArguments(allBaseTypeArguments));
+        }
+
+        public static Resolution CreateResolution(
+            IParameterSymbol parameter,
+            WellKnownTypes types,
+            bool checkCyclic)
+        {
+            if (parameter.RefKind == RefKind.Out)
+            {
+                return OutResolution.Instance;
+            }
+
+            var isCyclic = checkCyclic && types.HasCyclicDependencyAttribute(parameter);
+            var resolution = CreateResolution(parameter.Type, parameter.GetAttributes(), types, isCyclic);
+            if (parameter.RefKind == RefKind.Ref)
+            {
+                return new RefResolution(FullyQualifyTypeWithNullable(parameter.Type), resolution);
+            }
+
+            return resolution;
+        }
+
+        public static Resolution CreateResolution(
+            ITypeSymbol typeSymbol,
+            ImmutableArray<AttributeData> attributes,
+            WellKnownTypes types,
+            bool isCyclic = false)
+        {
+            if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.CancellationToken))
+            {
+                return CancellationTokenResolution.Instance;
+            }
+
+            if (SymbolEqualityComparer.Default.Equals(typeSymbol, types.DiContainer))
+            {
+                return ContainerResolution.Instance;
+            }
+
+            string? keyTypeName = null;
+            foreach (var attribute in attributes)
+            {
+                if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, types.KeyedAttribute))
+                {
+                    if (attribute.ConstructorArguments.Length > 0 && attribute.ConstructorArguments[0].Value is ITypeSymbol keyTypeSymbol)
+                    {
+                        keyTypeName = FullyQualifyTypeWithoutNullable(keyTypeSymbol);
+                    }
+                    break;
+                }
+            }
+
+            // Enumerable check
+            var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
+            var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
+
+            if (listGenericType is not null)
+            {
+                var isListNullable = IsNullableTypeSymbol(typeSymbol);
+                var elementTypeWithNullability = FullyQualifyTypeWithNullable(listGenericType);
+                var elementTypeNoNullable = FullyQualifyTypeWithoutNullable(listGenericType);
+                var isElementNullable = IsNullableTypeSymbol(listGenericType);
+
+                return new EnumerableResolution(
+                    elementTypeNoNullable,
+                    new EnumerableInfo(isListNullable, isElementNullable, elementTypeWithNullability, arraySymbol is not null),
+                    isCyclic,
+                    keyTypeName
+                );
+            }
+
+            // Standard resolution
+            var typeName = FullyQualifyTypeWithoutNullable(typeSymbol);
+            var isNullable = IsNullableTypeSymbol(typeSymbol);
+            var method = keyTypeName is not null
+                ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
+                : (isNullable ? "ResolveNullable" : "Resolve");
+
+            return new ServiceResolution(typeName, method, isCyclic, keyTypeName);
         }
 
         public static Accessibility GetSymbolAccessibility(ISymbol symbol)
@@ -693,17 +905,6 @@ namespace ManualDi.Async.Generators
               && types.IsTask(method.ReturnType);
         }
 
-        public const string ToolName = "ManualDi.Async.Generators";
-
-        public static readonly string ToolVersion =
-            typeof(GeneratorHelpers).Assembly.GetName().Version?.ToString() ?? "1.0.0.0";
-
-        public static readonly string GeneratedCodeAttribute =
-            $"[global::System.CodeDom.Compiler.GeneratedCode(\"{ToolName}\", \"{ToolVersion}\")]";
-
-        public const string EditorBrowsableNeverAttribute =
-            "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]";
-
         /// <summary>
         /// Returns whether the metadata type named <paramref name="fullyQualifiedMetadataName"/> exists and is accessible from <paramref name="compilation"/>.
         /// </summary>
@@ -728,57 +929,6 @@ namespace ManualDi.Async.Generators
         {
             return HasAccessibleType(compilation, "System.ComponentModel.EditorBrowsableAttribute") &&
                    HasAccessibleType(compilation, "System.ComponentModel.EditorBrowsableState");
-        }
-
-        /// <summary>
-        /// Appends <c>[GeneratedCode]</c> and <c>[EditorBrowsable(EditorBrowsableState.Never)]</c> attributes when available in the target compilation.
-        /// </summary>
-        public static void AppendGeneratedCodeAttributes(
-            StringBuilder sb,
-            string indent,
-            bool hasGeneratedCode,
-            bool hasEditorBrowsable)
-        {
-            if (hasGeneratedCode)
-            {
-                sb.Append(indent);
-                sb.AppendLine(GeneratedCodeAttribute);
-            }
-
-            if (hasEditorBrowsable)
-            {
-                sb.Append(indent);
-                sb.AppendLine(EditorBrowsableNeverAttribute);
-            }
-        }
-
-        /// <summary>
-        /// Appends optional method attributes (<c>[MethodImpl(AggressiveInlining)]</c>, <c>[EditorBrowsable(Never)]</c>, and <c>[Obsolete]</c>) using <paramref name="indent"/>.
-        /// </summary>
-        public static void AppendMethodAttributes(
-            StringBuilder sb,
-            string indent,
-            bool hasEditorBrowsable,
-            bool isObsolete,
-            bool aggressiveInlining = false)
-        {
-            if (aggressiveInlining)
-            {
-                sb.Append(indent);
-                sb.AppendLine("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
-            }
-
-            if (hasEditorBrowsable)
-            {
-                sb.Append(indent);
-                sb.AppendLine(EditorBrowsableNeverAttribute);
-            }
-
-            if (isObsolete)
-            {
-                sb.Append(indent);
-                sb.AppendLine("[global::System.Obsolete]");
-            }
         }
     }
 }

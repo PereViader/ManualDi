@@ -10,6 +10,7 @@ using Microsoft.CodeAnalysis.Text;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using ManualDi.Generators;
 using ManualDi.Sync.Generators;
 using VerifyNUnit;
 
@@ -25,7 +26,7 @@ public class TestsSourceGenerator
         var generated = GeneratorTestHelper.Generate(code);
         Assert.That(generated.diagnostics, Is.Empty);
         return Verifier.Verify(generated.code)
-            .ScrubLinesWithReplace(line => line.Replace($"\"{GeneratorHelpers.ToolVersion}\"", "\"{Version}\""));
+            .ScrubLinesWithReplace(line => line.Replace($"\"{GeneratorVariant.ToolVersion}\"", "\"{Version}\""));
     }
 
     [Test]
@@ -816,14 +817,14 @@ public class TestsSourceGenerator
         var diNs = diComp.GlobalNamespace.GetNamespaceMembers().Single(n => n.Name == "ManualDi").GetNamespaceMembers().Single(n => n.Name == "Sync");
 
         var nonSealedExt = diNs.GetTypeMembers("ManualDi_TestNs_NonSealedService_Extensions").Single();
-        Assert.That(HasGeneratedCode(nonSealedExt, GeneratorHelpers.ToolName, GeneratorHelpers.ToolVersion), Is.True);
+        Assert.That(HasGeneratedCode(nonSealedExt, GeneratorVariant.Sync.ToolName, GeneratorVariant.ToolVersion), Is.True);
         Assert.That(HasEditorBrowsableNever(nonSealedExt), Is.True);
         Assert.That(HasEditorBrowsableNever(nonSealedExt.GetMembers("FromConstructor").Single()), Is.False);
         Assert.That(HasEditorBrowsableNever(nonSealedExt.GetMembers("Default").Single()), Is.False);
         Assert.That(HasEditorBrowsableNever(nonSealedExt.GetMembers("DefaultImpl").Single()), Is.True);
 
         var sealedExt = diNs.GetTypeMembers("ManualDi_TestNs_SealedService_Extensions").Single();
-        Assert.That(HasGeneratedCode(sealedExt, GeneratorHelpers.ToolName, GeneratorHelpers.ToolVersion), Is.True);
+        Assert.That(HasGeneratedCode(sealedExt, GeneratorVariant.Sync.ToolName, GeneratorVariant.ToolVersion), Is.True);
         Assert.That(HasEditorBrowsableNever(sealedExt), Is.True);
         Assert.That(HasEditorBrowsableNever(sealedExt.GetMembers("FromConstructor").Single()), Is.False);
         Assert.That(HasEditorBrowsableNever(sealedExt.GetMembers("Default").Single()), Is.False);
@@ -835,12 +836,12 @@ public class TestsSourceGenerator
         var injNs = injComp.GlobalNamespace.GetNamespaceMembers().Single(n => n.Name == "ManualDi").GetNamespaceMembers().Single(n => n.Name == "Sync");
 
         var nonSealedInj = injNs.GetTypeMembers("ManualDi_TestNs_NonSealedService_Injector").Single();
-        Assert.That(HasGeneratedCode(nonSealedInj, GeneratorHelpers.ToolName, GeneratorHelpers.ToolVersion), Is.True);
+        Assert.That(HasGeneratedCode(nonSealedInj, GeneratorVariant.Sync.ToolName, GeneratorVariant.ToolVersion), Is.True);
         Assert.That(HasEditorBrowsableNever(nonSealedInj), Is.True);
         Assert.That(HasEditorBrowsableNever(nonSealedInj.GetMembers("Inject").Single()), Is.True);
 
         var registration = injNs.GetTypeMembers("ManualDi_Injection_Registration").Single();
-        Assert.That(HasGeneratedCode(registration, GeneratorHelpers.ToolName, GeneratorHelpers.ToolVersion), Is.True);
+        Assert.That(HasGeneratedCode(registration, GeneratorVariant.Sync.ToolName, GeneratorVariant.ToolVersion), Is.True);
         Assert.That(HasEditorBrowsableNever(registration), Is.True);
         Assert.That(HasEditorBrowsableNever(registration.GetMembers("Register").Single()), Is.True);
     }
@@ -935,7 +936,7 @@ public class TestsSourceGenerator
 
         var registrationTree = outputCompilation.SyntaxTrees.Single(t => t.FilePath.Contains("ManualDi_Injection_Registration"));
         var text = registrationTree.ToString().Replace("\r\n", "\n");
-        Assert.That(text, Does.Contain($"    {GeneratorHelpers.GeneratedCodeAttribute}\n    {GeneratorHelpers.EditorBrowsableNeverAttribute}\n    internal sealed class ModuleInitializerAttribute : global::System.Attribute"));
+        Assert.That(text, Does.Contain($"    {GeneratorVariant.Sync.GeneratedCodeAttribute}\n    {EmitterHelpers.EditorBrowsableNeverAttribute}\n    internal sealed class ModuleInitializerAttribute : global::System.Attribute"));
     }
 
     [Test]

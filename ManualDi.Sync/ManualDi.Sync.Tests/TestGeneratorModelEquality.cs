@@ -1,6 +1,6 @@
 using System;
+using ManualDi.Generators;
 using NUnit.Framework;
-using ManualDi.Sync.Generators;
 
 namespace ManualDi.Sync.Tests;
 
@@ -22,7 +22,6 @@ public class TestGeneratorModelEquality
     {
         var baseClassData = CreateDefaultClassData();
 
-        // Let's verify each field modification changes equality and hash code
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { FileName = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ClassName = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
@@ -32,31 +31,28 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeMethod = !baseClassData.HasInitializeMethod }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeAsyncMethod = !baseClassData.HasInitializeAsyncMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsDisposable = !baseClassData.IsDisposable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsSealed = !baseClassData.IsSealed }));
-        
-        // BaseTypeCall modification
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = new ManualDiSourceGenerator.BaseTypeCall("Base2", "T") }));
+
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = new BaseTypeCall("Base2", "T") }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = null }));
-        
-        // ConstructorParameters modification
-        var diffConstructorParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[]
+
+        var diffConstructorParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve")
+            new ServiceResolution("Int32", "Resolve")
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ConstructorParameters = diffConstructorParams }));
 
-        // InjectMethodParameters modification
-        var diffInjectParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[]
+        var diffInjectParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve")
+            new ServiceResolution("Int32", "Resolve")
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
 
-        // RequiredMembers modification
-        var diffRequiredMembers = new EquatableArray<ManualDiSourceGenerator.RequiredMember>(new ManualDiSourceGenerator.RequiredMember[]
+        var diffRequiredMembers = new EquatableArray<RequiredMember>(new RequiredMember[]
         {
-            new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve"))
+            new RequiredMember("Prop", new ServiceResolution("Int32", "Resolve"))
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { RequiredMembers = diffRequiredMembers }));
     }
@@ -64,10 +60,10 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_RequiredMember_Equality()
     {
-        var member1 = new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve"));
-        var member2 = new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve"));
-        var member3 = new ManualDiSourceGenerator.RequiredMember("Other", new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve"));
-        var member4 = new ManualDiSourceGenerator.RequiredMember("Prop", new ManualDiSourceGenerator.ServiceResolution("String", "Resolve"));
+        var member1 = new RequiredMember("Prop", new ServiceResolution("Int32", "Resolve"));
+        var member2 = new RequiredMember("Prop", new ServiceResolution("Int32", "Resolve"));
+        var member3 = new RequiredMember("Other", new ServiceResolution("Int32", "Resolve"));
+        var member4 = new RequiredMember("Prop", new ServiceResolution("String", "Resolve"));
 
         Assert.That(member1, Is.EqualTo(member2));
         Assert.That(member1.GetHashCode(), Is.EqualTo(member2.GetHashCode()));
@@ -78,10 +74,10 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_BaseTypeCall_Equality()
     {
-        var call1 = new ManualDiSourceGenerator.BaseTypeCall("Base", "T");
-        var call2 = new ManualDiSourceGenerator.BaseTypeCall("Base", "T");
-        var call3 = new ManualDiSourceGenerator.BaseTypeCall("Base2", "T");
-        var call4 = new ManualDiSourceGenerator.BaseTypeCall("Base", "U");
+        var call1 = new BaseTypeCall("Base", "T");
+        var call2 = new BaseTypeCall("Base", "T");
+        var call3 = new BaseTypeCall("Base2", "T");
+        var call4 = new BaseTypeCall("Base", "U");
 
         Assert.That(call1, Is.EqualTo(call2));
         Assert.That(call1.GetHashCode(), Is.EqualTo(call2.GetHashCode()));
@@ -92,19 +88,21 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Resolution_ServiceResolution_Equality()
     {
-        var res1 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var res2 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var res3 = new ManualDiSourceGenerator.ServiceResolution("String", "Resolve");
-        var res4 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveNullable");
-        var res5 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", "KeyA");
-        var res6 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", "KeyA");
-        var res7 = new ManualDiSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", "KeyB");
+        var res1 = new ServiceResolution("Int32", "Resolve");
+        var res2 = new ServiceResolution("Int32", "Resolve");
+        var res3 = new ServiceResolution("String", "Resolve");
+        var res4 = new ServiceResolution("Int32", "ResolveNullable");
+        var res5 = new ServiceResolution("Int32", "ResolveKeyed", KeyTypeName: "KeyA");
+        var res6 = new ServiceResolution("Int32", "ResolveKeyed", KeyTypeName: "KeyA");
+        var res7 = new ServiceResolution("Int32", "ResolveKeyed", KeyTypeName: "KeyB");
+        var res8 = new ServiceResolution("Int32", "Resolve", IsCyclic: true);
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
         Assert.That(res1, Is.Not.EqualTo(res3));
         Assert.That(res1, Is.Not.EqualTo(res4));
         Assert.That(res1, Is.Not.EqualTo(res5));
+        Assert.That(res1, Is.Not.EqualTo(res8));
         Assert.That(res5, Is.EqualTo(res6));
         Assert.That(res5.GetHashCode(), Is.EqualTo(res6.GetHashCode()));
         Assert.That(res5, Is.Not.EqualTo(res7));
@@ -113,26 +111,28 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Resolution_EnumerableResolution_Equality()
     {
-        var info1 = new ManualDiSourceGenerator.EnumerableInfo(true, false, "Int32?", false);
-        var info2 = new ManualDiSourceGenerator.EnumerableInfo(true, false, "Int32?", false);
+        var info1 = new EnumerableInfo(true, false, "Int32?", false);
+        var info2 = new EnumerableInfo(true, false, "Int32?", false);
         var infoDiffListNullable = info1 with { IsListNullable = false };
         var infoDiffElementNullable = info1 with { IsElementNullable = true };
         var infoDiffElementType = info1 with { ElementTypeWithNullability = "String?" };
         var infoDiffIsArray = info1 with { IsArray = true };
 
-        var res1 = new ManualDiSourceGenerator.EnumerableResolution("List", info1);
-        var res2 = new ManualDiSourceGenerator.EnumerableResolution("List", info2);
-        var resKeyA1 = new ManualDiSourceGenerator.EnumerableResolution("List", info1, "KeyA");
-        var resKeyA2 = new ManualDiSourceGenerator.EnumerableResolution("List", info2, "KeyA");
-        var resKeyB = new ManualDiSourceGenerator.EnumerableResolution("List", info1, "KeyB");
+        var res1 = new EnumerableResolution("List", info1);
+        var res2 = new EnumerableResolution("List", info2);
+        var resCyclic = new EnumerableResolution("List", info1, IsCyclic: true);
+        var resKeyA1 = new EnumerableResolution("List", info1, KeyTypeName: "KeyA");
+        var resKeyA2 = new EnumerableResolution("List", info2, KeyTypeName: "KeyA");
+        var resKeyB = new EnumerableResolution("List", info1, KeyTypeName: "KeyB");
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
         Assert.That(res1, Is.Not.EqualTo(res1 with { TypeName = "Other" }));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffListNullable)));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffElementNullable)));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffElementType)));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffIsArray)));
+        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffListNullable)));
+        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffElementNullable)));
+        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffElementType)));
+        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffIsArray)));
+        Assert.That(res1, Is.Not.EqualTo(resCyclic));
         Assert.That(res1, Is.Not.EqualTo(resKeyA1));
         Assert.That(resKeyA1, Is.EqualTo(resKeyA2));
         Assert.That(resKeyA1.GetHashCode(), Is.EqualTo(resKeyA2.GetHashCode()));
@@ -142,13 +142,13 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Resolution_RefResolution_Equality()
     {
-        var inner1 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var inner2 = new ManualDiSourceGenerator.ServiceResolution("String", "Resolve");
+        var inner1 = new ServiceResolution("Int32", "Resolve");
+        var inner2 = new ServiceResolution("String", "Resolve");
 
-        var res1 = new ManualDiSourceGenerator.RefResolution("int", inner1);
-        var res2 = new ManualDiSourceGenerator.RefResolution("int", inner1);
-        var res3 = new ManualDiSourceGenerator.RefResolution("string", inner1);
-        var res4 = new ManualDiSourceGenerator.RefResolution("int", inner2);
+        var res1 = new RefResolution("int", inner1);
+        var res2 = new RefResolution("int", inner1);
+        var res3 = new RefResolution("string", inner1);
+        var res4 = new RefResolution("int", inner2);
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
@@ -159,24 +159,24 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Singleton_Resolutions_Equality()
     {
-        Assert.That(ManualDiSourceGenerator.OutResolution.Instance, Is.EqualTo(new ManualDiSourceGenerator.OutResolution()));
-        Assert.That(ManualDiSourceGenerator.CancellationTokenResolution.Instance, Is.EqualTo(new ManualDiSourceGenerator.CancellationTokenResolution()));
-        Assert.That(ManualDiSourceGenerator.ContainerResolution.Instance, Is.EqualTo(new ManualDiSourceGenerator.ContainerResolution()));
+        Assert.That(OutResolution.Instance, Is.EqualTo(new OutResolution()));
+        Assert.That(CancellationTokenResolution.Instance, Is.EqualTo(new CancellationTokenResolution()));
+        Assert.That(ContainerResolution.Instance, Is.EqualTo(new ContainerResolution()));
 
-        Assert.That(ManualDiSourceGenerator.OutResolution.Instance, Is.Not.EqualTo(ManualDiSourceGenerator.CancellationTokenResolution.Instance));
-        Assert.That(ManualDiSourceGenerator.CancellationTokenResolution.Instance, Is.Not.EqualTo(ManualDiSourceGenerator.ContainerResolution.Instance));
+        Assert.That(OutResolution.Instance, Is.Not.EqualTo(CancellationTokenResolution.Instance));
+        Assert.That(CancellationTokenResolution.Instance, Is.Not.EqualTo(ContainerResolution.Instance));
     }
 
     [Test]
     public void Test_EquatableArray_Equality()
     {
-        var res1 = new ManualDiSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var res2 = new ManualDiSourceGenerator.ServiceResolution("String", "Resolve");
+        var res1 = new ServiceResolution("Int32", "Resolve");
+        var res2 = new ServiceResolution("String", "Resolve");
 
-        var arr1 = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[] { res1, res2 });
-        var arr2 = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[] { res1, res2 });
-        var arrDifferentOrder = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[] { res2, res1 });
-        var arrDifferentElement = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[] { res1 });
+        var arr1 = new EquatableArray<Resolution>(new Resolution[] { res1, res2 });
+        var arr2 = new EquatableArray<Resolution>(new Resolution[] { res1, res2 });
+        var arrDifferentOrder = new EquatableArray<Resolution>(new Resolution[] { res2, res1 });
+        var arrDifferentElement = new EquatableArray<Resolution>(new Resolution[] { res1 });
 
         Assert.That(arr1, Is.EqualTo(arr2));
         Assert.That(arr1.GetHashCode(), Is.EqualTo(arr2.GetHashCode()));
@@ -187,10 +187,10 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_EquatableArray_DefaultVsEmpty_EqualityAndHashCode()
     {
-        AssertEquatableArrayDefaultVsEmpty<ManualDiSourceGenerator.Resolution>();
-        AssertEquatableArrayDefaultVsEmpty<ManualDiSourceGenerator.RequiredMember>();
+        AssertEquatableArrayDefaultVsEmpty<Resolution>();
+        AssertEquatableArrayDefaultVsEmpty<RequiredMember>();
         AssertEquatableArrayDefaultVsEmpty<string>();
-        AssertEquatableArrayDefaultVsEmpty<ManualDiInjectableSourceGenerator.Resolution>();
+        AssertEquatableArrayDefaultVsEmpty<RegistrationEntry>();
     }
 
     private static void AssertEquatableArrayDefaultVsEmpty<T>() where T : IEquatable<T>
@@ -241,8 +241,8 @@ public class TestGeneratorModelEquality
             InjectMethodParameters = default
         };
 
-        var emptyParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(Array.Empty<ManualDiSourceGenerator.Resolution>());
-        var emptyRequired = new EquatableArray<ManualDiSourceGenerator.RequiredMember>(Array.Empty<ManualDiSourceGenerator.RequiredMember>());
+        var emptyParams = new EquatableArray<Resolution>(Array.Empty<Resolution>());
+        var emptyRequired = new EquatableArray<RequiredMember>(Array.Empty<RequiredMember>());
 
         var withEmptyConstructor = baseClassData with { ConstructorParameters = emptyParams };
         Assert.That(baseClassData, Is.Not.EqualTo(withEmptyConstructor));
@@ -260,8 +260,8 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Injectable_AssemblyFlags_Equality()
     {
-        var flags1 = new ManualDiInjectableSourceGenerator.AssemblyFlags(true, false, true, true, true);
-        var flags2 = new ManualDiInjectableSourceGenerator.AssemblyFlags(true, false, true, true, true);
+        var flags1 = new AssemblyFlags(true, false, true, true, true);
+        var flags2 = new AssemblyFlags(true, false, true, true, true);
 
         Assert.That(flags1, Is.EqualTo(flags2));
         Assert.That(flags1.GetHashCode(), Is.EqualTo(flags2.GetHashCode()));
@@ -305,12 +305,12 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
 
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = new ManualDiInjectableSourceGenerator.BaseTypeCall("Base2Injector", "T") }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = new BaseTypeCall("Base2Injector", "T") }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = null }));
 
-        var diffInjectParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[]
+        var diffInjectParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve")
+            new ServiceResolution("Int32", "Resolve")
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
     }
@@ -323,7 +323,7 @@ public class TestGeneratorModelEquality
             InjectMethodParameters = default
         };
 
-        var emptyParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(Array.Empty<ManualDiInjectableSourceGenerator.Resolution>());
+        var emptyParams = new EquatableArray<Resolution>(Array.Empty<Resolution>());
         var withEmptyInject = baseClassData with { InjectMethodParameters = emptyParams };
 
         Assert.That(baseClassData, Is.Not.EqualTo(withEmptyInject));
@@ -331,114 +331,12 @@ public class TestGeneratorModelEquality
     }
 
     [Test]
-    public void Test_Injectable_BaseTypeCall_Equality()
-    {
-        var call1 = new ManualDiInjectableSourceGenerator.BaseTypeCall("BaseInjector", "T");
-        var call2 = new ManualDiInjectableSourceGenerator.BaseTypeCall("BaseInjector", "T");
-        var call3 = new ManualDiInjectableSourceGenerator.BaseTypeCall("Base2Injector", "T");
-        var call4 = new ManualDiInjectableSourceGenerator.BaseTypeCall("BaseInjector", "U");
-
-        Assert.That(call1, Is.EqualTo(call2));
-        Assert.That(call1.GetHashCode(), Is.EqualTo(call2.GetHashCode()));
-        Assert.That(call1, Is.Not.EqualTo(call3));
-        Assert.That(call1, Is.Not.EqualTo(call4));
-    }
-
-    [Test]
-    public void Test_Injectable_Resolution_ServiceResolution_Equality()
-    {
-        var res1 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var res2 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var res3 = new ManualDiInjectableSourceGenerator.ServiceResolution("String", "Resolve");
-        var res4 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "ResolveNullable");
-        var res5 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", "KeyA");
-        var res6 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", "KeyA");
-        var res7 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "ResolveKeyed", "KeyB");
-
-        Assert.That(res1, Is.EqualTo(res2));
-        Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
-        Assert.That(res1, Is.Not.EqualTo(res3));
-        Assert.That(res1, Is.Not.EqualTo(res4));
-        Assert.That(res1, Is.Not.EqualTo(res5));
-        Assert.That(res5, Is.EqualTo(res6));
-        Assert.That(res5.GetHashCode(), Is.EqualTo(res6.GetHashCode()));
-        Assert.That(res5, Is.Not.EqualTo(res7));
-    }
-
-    [Test]
-    public void Test_Injectable_Resolution_EnumerableResolution_Equality()
-    {
-        var info1 = new ManualDiInjectableSourceGenerator.EnumerableInfo(true, false, "Int32?", false);
-        var info2 = new ManualDiInjectableSourceGenerator.EnumerableInfo(true, false, "Int32?", false);
-        var infoDiffListNullable = info1 with { IsListNullable = false };
-        var infoDiffElementNullable = info1 with { IsElementNullable = true };
-        var infoDiffElementType = info1 with { ElementTypeWithNullability = "String?" };
-        var infoDiffIsArray = info1 with { IsArray = true };
-
-        var res1 = new ManualDiInjectableSourceGenerator.EnumerableResolution("List", info1);
-        var res2 = new ManualDiInjectableSourceGenerator.EnumerableResolution("List", info2);
-
-        Assert.That(res1, Is.EqualTo(res2));
-        Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
-        Assert.That(res1, Is.Not.EqualTo(res1 with { TypeName = "Other" }));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiInjectableSourceGenerator.EnumerableResolution("List", infoDiffListNullable)));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiInjectableSourceGenerator.EnumerableResolution("List", infoDiffElementNullable)));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiInjectableSourceGenerator.EnumerableResolution("List", infoDiffElementType)));
-        Assert.That(res1, Is.Not.EqualTo(new ManualDiInjectableSourceGenerator.EnumerableResolution("List", infoDiffIsArray)));
-    }
-
-    [Test]
-    public void Test_Injectable_Resolution_RefResolution_Equality()
-    {
-        var inner1 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var inner2 = new ManualDiInjectableSourceGenerator.ServiceResolution("String", "Resolve");
-
-        var res1 = new ManualDiInjectableSourceGenerator.RefResolution("int", inner1);
-        var res2 = new ManualDiInjectableSourceGenerator.RefResolution("int", inner1);
-        var res3 = new ManualDiInjectableSourceGenerator.RefResolution("string", inner1);
-        var res4 = new ManualDiInjectableSourceGenerator.RefResolution("int", inner2);
-
-        Assert.That(res1, Is.EqualTo(res2));
-        Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
-        Assert.That(res1, Is.Not.EqualTo(res3));
-        Assert.That(res1, Is.Not.EqualTo(res4));
-    }
-
-    [Test]
-    public void Test_Injectable_Singleton_Resolutions_Equality()
-    {
-        Assert.That(ManualDiInjectableSourceGenerator.OutResolution.Instance, Is.EqualTo(new ManualDiInjectableSourceGenerator.OutResolution()));
-        Assert.That(ManualDiInjectableSourceGenerator.CancellationTokenResolution.Instance, Is.EqualTo(new ManualDiInjectableSourceGenerator.CancellationTokenResolution()));
-        Assert.That(ManualDiInjectableSourceGenerator.ContainerResolution.Instance, Is.EqualTo(new ManualDiInjectableSourceGenerator.ContainerResolution()));
-
-        Assert.That(ManualDiInjectableSourceGenerator.OutResolution.Instance, Is.Not.EqualTo(ManualDiInjectableSourceGenerator.CancellationTokenResolution.Instance));
-        Assert.That(ManualDiInjectableSourceGenerator.CancellationTokenResolution.Instance, Is.Not.EqualTo(ManualDiInjectableSourceGenerator.ContainerResolution.Instance));
-    }
-
-    [Test]
-    public void Test_Injectable_EquatableArray_Equality()
-    {
-        var res1 = new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve");
-        var res2 = new ManualDiInjectableSourceGenerator.ServiceResolution("String", "Resolve");
-
-        var arr1 = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[] { res1, res2 });
-        var arr2 = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[] { res1, res2 });
-        var arrDifferentOrder = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[] { res2, res1 });
-        var arrDifferentElement = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[] { res1 });
-
-        Assert.That(arr1, Is.EqualTo(arr2));
-        Assert.That(arr1.GetHashCode(), Is.EqualTo(arr2.GetHashCode()));
-        Assert.That(arr1, Is.Not.EqualTo(arrDifferentOrder));
-        Assert.That(arr1, Is.Not.EqualTo(arrDifferentElement));
-    }
-
-    [Test]
     public void Test_Injectable_RegistrationEntry_Equality_And_Comparison()
     {
-        var entry1 = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_A_Injector");
-        var entry2 = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_A_Injector");
-        var entryDiffClass = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.B", "ManualDi_TestNs_A_Injector");
-        var entryDiffInjector = new ManualDiInjectableSourceGenerator.RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_B_Injector");
+        var entry1 = new RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_A_Injector");
+        var entry2 = new RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_A_Injector");
+        var entryDiffClass = new RegistrationEntry("global::TestNs.B", "ManualDi_TestNs_A_Injector");
+        var entryDiffInjector = new RegistrationEntry("global::TestNs.A", "ManualDi_TestNs_B_Injector");
 
         Assert.That(entry1, Is.EqualTo(entry2));
         Assert.That(entry1 == entry2, Is.True);
@@ -452,29 +350,29 @@ public class TestGeneratorModelEquality
         Assert.That(entry1.CompareTo(entryDiffInjector), Is.LessThan(0));
         Assert.That(entryDiffInjector.CompareTo(entry1), Is.GreaterThan(0));
 
-        var arr1 = new EquatableArray<ManualDiInjectableSourceGenerator.RegistrationEntry>(new[] { entry1, entryDiffClass });
-        var arr2 = new EquatableArray<ManualDiInjectableSourceGenerator.RegistrationEntry>(new[] { entry2, entryDiffClass });
-        var arrReordered = new EquatableArray<ManualDiInjectableSourceGenerator.RegistrationEntry>(new[] { entryDiffClass, entry1 });
+        var arr1 = new EquatableArray<RegistrationEntry>(new[] { entry1, entryDiffClass });
+        var arr2 = new EquatableArray<RegistrationEntry>(new[] { entry2, entryDiffClass });
+        var arrReordered = new EquatableArray<RegistrationEntry>(new[] { entryDiffClass, entry1 });
 
         Assert.That(arr1, Is.EqualTo(arr2));
         Assert.That(arr1.GetHashCode(), Is.EqualTo(arr2.GetHashCode()));
         Assert.That(arr1, Is.Not.EqualTo(arrReordered));
     }
 
-    private ManualDiSourceGenerator.ClassData CreateDefaultClassData()
+    private static DiClassData CreateDefaultClassData()
     {
-        var constructorParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[]
+        var constructorParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ManualDiSourceGenerator.ServiceResolution("String", "Resolve"),
-            ManualDiSourceGenerator.ContainerResolution.Instance
+            new ServiceResolution("String", "Resolve"),
+            ContainerResolution.Instance
         });
 
-        var injectParams = new EquatableArray<ManualDiSourceGenerator.Resolution>(new ManualDiSourceGenerator.Resolution[]
+        var injectParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            ManualDiSourceGenerator.CancellationTokenResolution.Instance
+            CancellationTokenResolution.Instance
         });
 
-        return new ManualDiSourceGenerator.ClassData(
+        return new DiClassData(
             FileName: "TestFile",
             ClassName: "TestClass",
             Accessibility: "public",
@@ -487,60 +385,21 @@ public class TestGeneratorModelEquality
             RequiredMembers: default,
             InjectMethodParameters: injectParams,
             HasInitializeMethod: true,
+            HasInitializeAsyncMethod: false,
             IsDisposable: false,
-            BaseTypeCall: new ManualDiSourceGenerator.BaseTypeCall("BaseExtensions", "T"),
+            BaseTypeCall: new BaseTypeCall("BaseExtensions", "T"),
             IsSealed: true
         );
     }
 
-    [Test]
-    public void Test_InjectableClassData_Equality()
+    private static InjectableClassData CreateDefaultInjectableClassData()
     {
-        var classData1 = CreateDefaultInjectableClassData();
-        var classData2 = CreateDefaultInjectableClassData();
-
-        Assert.That(classData1, Is.EqualTo(classData2));
-        Assert.That(classData1.GetHashCode(), Is.EqualTo(classData2.GetHashCode()));
-        Assert.That(classData1 == classData2, Is.True);
-    }
-
-    [Test]
-    public void Test_InjectableClassData_Inequality_DifferentFields()
-    {
-        var baseClassData = CreateDefaultInjectableClassData();
-
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { FileName = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ClassName = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectorClassName = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsObsolete = !baseClassData.IsObsolete }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsAbstract = !baseClassData.IsAbstract }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsOpenGeneric = !baseClassData.IsOpenGeneric }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasUnityPreserve = !baseClassData.HasUnityPreserve }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with
+        var injectParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            BaseTypeCall = new ManualDiInjectableSourceGenerator.BaseTypeCall("Base2_Injector", "T")
-        }));
-
-        var diffInjectParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[]
-        {
-            new ManualDiInjectableSourceGenerator.ServiceResolution("Int32", "Resolve")
-        });
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
-    }
-
-    private ManualDiInjectableSourceGenerator.ClassData CreateDefaultInjectableClassData()
-    {
-        var injectParams = new EquatableArray<ManualDiInjectableSourceGenerator.Resolution>(new ManualDiInjectableSourceGenerator.Resolution[]
-        {
-            ManualDiInjectableSourceGenerator.CancellationTokenResolution.Instance
+            CancellationTokenResolution.Instance
         });
 
-        return new ManualDiInjectableSourceGenerator.ClassData(
+        return new InjectableClassData(
             FileName: "TestInjector",
             ClassName: "TestClass",
             InjectorClassName: "TestInjector",
@@ -549,7 +408,7 @@ public class TestGeneratorModelEquality
             TypeParameterConstraints: "where T : class",
             IsObsolete: false,
             InjectMethodParameters: injectParams,
-            BaseTypeCall: new ManualDiInjectableSourceGenerator.BaseTypeCall("Base_Injector", "T"),
+            BaseTypeCall: new BaseTypeCall("Base_Injector", "T"),
             IsAbstract: false,
             IsOpenGeneric: true,
             HasUnityPreserve: false,

@@ -24,7 +24,7 @@ namespace ManualDi.Async.Generators
 
         private static ClassData? GetClassData(GeneratorAttributeSyntaxContext context, CancellationToken ct)
         {
-            if (context.TargetSymbol is not INamedTypeSymbol symbol)
+            if (context.TargetSymbol is not INamedTypeSymbol symbol || symbol.IsStatic)
             {
                 return null;
             }
@@ -59,42 +59,9 @@ namespace ManualDi.Async.Generators
             var baseTypeCall = GetBaseTypeCall(baseDiSymbol);
             var typeParameterConstraints = GeneratorHelpers.GetTypeParameterConstraints(allTypeParameters);
 
-            var baseTypesAndInterfaces = new List<string>();
-            baseTypesAndInterfaces.Add(symbol.ToDisplayString());
-            foreach (var i in symbol.AllInterfaces)
-            {
-                baseTypesAndInterfaces.Add(i.ToDisplayString());
-            }
-            var tempBase = symbol.BaseType;
-            int tempBaseDepth = 0;
-            while (tempBase != null && tempBaseDepth++ < 100)
-            {
-                baseTypesAndInterfaces.Add(tempBase.ToDisplayString());
-                tempBase = tempBase.BaseType;
-            }
-
-            var baseDiTypesAndInterfaces = new List<string>();
-            bool hasBaseDi = baseDiSymbol != null;
-            if (baseDiSymbol != null)
-            {
-                baseDiTypesAndInterfaces.Add(baseDiSymbol.ToDisplayString());
-                foreach (var i in baseDiSymbol.AllInterfaces)
-                {
-                    baseDiTypesAndInterfaces.Add(i.ToDisplayString());
-                }
-                var tempBaseDi = baseDiSymbol.BaseType;
-                int tempBaseDiDepth = 0;
-                while (tempBaseDi != null && tempBaseDiDepth++ < 100)
-                {
-                    baseDiTypesAndInterfaces.Add(tempBaseDi.ToDisplayString());
-                    tempBaseDi = tempBaseDi.BaseType;
-                }
-            }
-
             return new ClassData(
                 FileName: fileName,
                 ClassName: className,
-                Namespace: symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
                 Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,
@@ -106,10 +73,7 @@ namespace ManualDi.Async.Generators
                 HasInitializeAsyncMethod: hasInitializeAsyncMethod,
                 IsDisposable: isDisposable,
                 BaseTypeCall: baseTypeCall,
-                IsSealed: symbol.IsSealed,
-                BaseTypesAndInterfaces: baseTypesAndInterfaces,
-                BaseDiTypesAndInterfaces: baseDiTypesAndInterfaces,
-                HasBaseDi: hasBaseDi
+                IsSealed: symbol.IsSealed
             );
         }
 
@@ -123,21 +87,7 @@ namespace ManualDi.Async.Generators
                 return (default, default);
             }
 
-            IMethodSymbol? constructor = null;
-            foreach (var c in classSymbol.Constructors)
-            {
-                if (c.DeclaredAccessibility is Accessibility.Public)
-                {
-                    constructor = c;
-                    break;
-                }
-                if (GeneratorHelpers.IsInternallyAccessible(c.DeclaredAccessibility) &&
-                    (constructor is null || c.DeclaredAccessibility > constructor.DeclaredAccessibility))
-                {
-                    constructor = c;
-                }
-            }
-
+            var constructor = GeneratorHelpers.GetBestConstructor(classSymbol);
             if (constructor is null)
             {
                 return (default, default);
@@ -149,7 +99,7 @@ namespace ManualDi.Async.Generators
                 parameters.Add(CreateResolution(parameter, types));
             }
 
-            if (constructor.GetAttributes().Length > 0 && HasSetsRequiredMembersAttribute(constructor, compilation))
+            if (GeneratorHelpers.HasSetsRequiredMembersAttribute(constructor, compilation))
             {
                 return (parameters, default);
             }
@@ -168,144 +118,38 @@ namespace ManualDi.Async.Generators
             Compilation compilation,
             out EquatableArray<RequiredMember> requiredMembers)
         {
-            HashSet<IPropertySymbol>? overriddenProperties = null;
-            HashSet<string>? derivedMemberNames = null;
-            List<List<RequiredMember>>? membersByLevel = null;
-            INamedTypeSymbol? requiredMemberAttribute = null;
-            bool lookedUpRequiredMemberAttribute = false;
-
-            var current = classSymbol;
-            int depth = 0;
-            while (current is not null && current.SpecialType != SpecialType.System_Object && depth++ < 100)
+            if (!GeneratorHelpers.TryGetRequiredMemberSymbols(
+                    classSymbol,
+                    compilation,
+                    collectValidMembers: true,
+                    out var validMembers,
+                    out _))
             {
-                if (current.DeclaringSyntaxReferences.IsEmpty)
-                {
-                    if (!lookedUpRequiredMemberAttribute)
-                    {
-                        requiredMemberAttribute = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.RequiredMemberAttribute");
-                        lookedUpRequiredMemberAttribute = true;
-                    }
-
-                    if (!GeneratorHelpers.HasAttribute(current, requiredMemberAttribute))
-                    {
-                        current = current.BaseType;
-                        continue;
-                    }
-                }
-
-                bool hasBaseType = current.BaseType is not null && current.BaseType.SpecialType != SpecialType.System_Object;
-                List<RequiredMember>? levelMembers = null;
-                List<string>? currentLevelNames = null;
-
-                foreach (var member in current.GetMembers())
-                {
-                    if (member.IsStatic)
-                    {
-                        continue;
-                    }
-
-                    if (member is IPropertySymbol prop)
-                    {
-                        if (prop.OverriddenProperty is not null)
-                        {
-                            overriddenProperties ??= new HashSet<IPropertySymbol>(SymbolEqualityComparer.Default);
-                            overriddenProperties.Add(prop.OverriddenProperty);
-                        }
-
-                        if (prop.IsRequired && (overriddenProperties is null || !overriddenProperties.Contains(prop)))
-                        {
-                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(prop.Name)) ||
-                                prop.IsIndexer ||
-                                prop.SetMethod is null ||
-                                !compilation.IsSymbolAccessibleWithin(prop, compilation.Assembly) ||
-                                !compilation.IsSymbolAccessibleWithin(prop.SetMethod, compilation.Assembly) ||
-                                !GeneratorHelpers.IsResolvableMemberType(prop.Type))
-                            {
-                                requiredMembers = default;
-                                return false;
-                            }
-
-                            levelMembers ??= new List<RequiredMember>();
-                            levelMembers.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(prop.Name), CreateResolution(prop.Type, prop.GetAttributes(), types)));
-                        }
-
-                        if (hasBaseType && !prop.IsImplicitlyDeclared && prop.DeclaredAccessibility != Accessibility.Private)
-                        {
-                            currentLevelNames ??= new List<string>();
-                            currentLevelNames.Add(prop.Name);
-                        }
-                    }
-                    else if (member is IFieldSymbol field)
-                    {
-                        if (field.IsRequired)
-                        {
-                            if ((derivedMemberNames is not null && derivedMemberNames.Contains(field.Name)) ||
-                                field.IsReadOnly ||
-                                !compilation.IsSymbolAccessibleWithin(field, compilation.Assembly) ||
-                                !GeneratorHelpers.IsResolvableMemberType(field.Type))
-                            {
-                                requiredMembers = default;
-                                return false;
-                            }
-
-                            levelMembers ??= new List<RequiredMember>();
-                            levelMembers.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(field.Name), CreateResolution(field.Type, field.GetAttributes(), types)));
-                        }
-
-                        if (hasBaseType && !field.IsImplicitlyDeclared && field.DeclaredAccessibility != Accessibility.Private)
-                        {
-                            currentLevelNames ??= new List<string>();
-                            currentLevelNames.Add(field.Name);
-                        }
-                    }
-                    else if (hasBaseType &&
-                             !member.IsImplicitlyDeclared &&
-                             member.DeclaredAccessibility != Accessibility.Private &&
-                             member is IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary })
-                    {
-                        currentLevelNames ??= new List<string>();
-                        currentLevelNames.Add(member.Name);
-                    }
-                }
-
-                if (currentLevelNames is not null)
-                {
-                    derivedMemberNames ??= new HashSet<string>(StringComparer.Ordinal);
-                    foreach (var name in currentLevelNames)
-                    {
-                        derivedMemberNames.Add(name);
-                    }
-                }
-
-                if (levelMembers is not null)
-                {
-                    membersByLevel ??= new List<List<RequiredMember>>();
-                    membersByLevel.Add(levelMembers);
-                }
-
-                current = current.BaseType;
+                requiredMembers = default;
+                return false;
             }
 
-            if (membersByLevel is null)
+            if (validMembers is null)
             {
                 requiredMembers = default;
                 return true;
             }
 
-            var result = new List<RequiredMember>();
-            for (int i = membersByLevel.Count - 1; i >= 0; i--)
+            var result = new List<RequiredMember>(validMembers.Count);
+            foreach (var member in validMembers)
             {
-                result.AddRange(membersByLevel[i]);
+                if (member is IPropertySymbol prop)
+                {
+                    result.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(prop.Name), CreateResolution(prop.Type, prop.GetAttributes(), types)));
+                }
+                else if (member is IFieldSymbol field)
+                {
+                    result.Add(new RequiredMember(GeneratorHelpers.FormatMemberName(field.Name), CreateResolution(field.Type, field.GetAttributes(), types)));
+                }
             }
 
             requiredMembers = result;
             return true;
-        }
-
-        private static bool HasSetsRequiredMembersAttribute(IMethodSymbol method, Compilation compilation)
-        {
-            var attributeSymbol = compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute");
-            return GeneratorHelpers.HasAttribute(method, attributeSymbol);
         }
 
         private static EquatableArray<Resolution> GetInjectMethodParameters(
@@ -451,7 +295,8 @@ namespace ManualDi.Async.Generators
                 return new EnumerableResolution(
                     elementTypeNoNullable,
                     new EnumerableInfo(isListNullable, isElementNullable, elementTypeWithNullability, arraySymbol is not null),
-                    isCyclic
+                    isCyclic,
+                    keyTypeName
                 );
             }
 

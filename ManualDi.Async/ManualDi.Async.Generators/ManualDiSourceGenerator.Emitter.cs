@@ -29,7 +29,6 @@ namespace ManualDi.Async.Generators
                 var hasRefParams = HasRefParameters(data.ConstructorParameters);
 
                 stringBuilder.Append($$"""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Async.Binding<{{data.ClassName}}> FromConstructor{{closedTypeParameters}}(this global::ManualDi.Async.Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
                     {
                         return binding
@@ -81,7 +80,6 @@ namespace ManualDi.Async.Generators
 
             // Default
             stringBuilder.Append($$"""
-                    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                     {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Async.Binding<{{data.ClassName}}> Default{{closedTypeParameters}}(this global::ManualDi.Async.Binding<{{data.ClassName}}> binding){{data.TypeParameterConstraints}}
                     {
             
@@ -105,7 +103,6 @@ namespace ManualDi.Async.Generators
                             return DefaultImpl{{(data.TypeParameters is not null ? $"<{data.ClassName}, {data.TypeParameters}>" : "")}}(binding);
                         }
                         
-                        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
                         {{data.ObsoleteText}}{{data.Accessibility}} static global::ManualDi.Async.Binding<{{defaultImplTypeParam}}> DefaultImpl{{defaultImplTypeParameters}}(global::ManualDi.Async.Binding<{{defaultImplTypeParam}}> binding) where {{defaultImplTypeParam}} : {{data.ClassName}}{{data.TypeParameterConstraints}}
                         {
 
@@ -286,14 +283,13 @@ namespace ManualDi.Async.Generators
                     var info = enumRes.EnumerableInfo;
                     if (info.IsListNullable)
                     {
-                        sb.Append("c.WouldResolve<");
-                        sb.Append(enumRes.TypeName);
-                        sb.Append(">() ? ");
+                        var wouldResolveMethod = enumRes.KeyTypeName is not null ? "WouldResolveKeyed" : "WouldResolve";
+                        AppendContainerCall(sb, "c", wouldResolveMethod, enumRes.TypeName, enumRes.KeyTypeName);
+                        sb.Append(" ? ");
                     }
 
-                    sb.Append("c.ResolveAll<");
-                    sb.Append(enumRes.TypeName);
-                    sb.Append(">()");
+                    var resolveAllMethod = enumRes.KeyTypeName is not null ? "ResolveAllKeyed" : "ResolveAll";
+                    AppendContainerCall(sb, "c", resolveAllMethod, enumRes.TypeName, enumRes.KeyTypeName);
 
                     if (info.IsElementNullable)
                     {
@@ -313,18 +309,24 @@ namespace ManualDi.Async.Generators
                     }
                     return;
                 case ServiceResolution serviceRes:
-                    sb.Append("c.");
-                    sb.Append(serviceRes.ResolutionMethod);
-                    sb.Append("<");
-                    sb.Append(serviceRes.TypeName);
-                    if (serviceRes.KeyTypeName is not null)
-                    {
-                        sb.Append(", ");
-                        sb.Append(serviceRes.KeyTypeName);
-                    }
-                    sb.Append(">()");
+                    AppendContainerCall(sb, "c", serviceRes.ResolutionMethod, serviceRes.TypeName, serviceRes.KeyTypeName);
                     return;
             }
+        }
+
+        private static void AppendContainerCall(StringBuilder sb, string containerVar, string methodName, string typeName, string? keyTypeName)
+        {
+            sb.Append(containerVar);
+            sb.Append('.');
+            sb.Append(methodName);
+            sb.Append('<');
+            sb.Append(typeName);
+            if (keyTypeName is not null)
+            {
+                sb.Append(", ");
+                sb.Append(keyTypeName);
+            }
+            sb.Append(">()");
         }
 
         private static void AppendMethodDependencies(
@@ -376,7 +378,7 @@ namespace ManualDi.Async.Generators
                     sb.Append(tabs);
                     var method = !enumRes.IsCyclic ? "AllConstructorDependency" : "NullableInjectionDependency";
                     sb.Append($"    d.{method}<");
-                    sb.Append(enumRes.TypeName);
+                    AppendDependencyTypeArgument(sb, enumRes.TypeName, enumRes.KeyTypeName);
                     sb.AppendLine(">();");
                     break;
 
@@ -385,20 +387,25 @@ namespace ManualDi.Async.Generators
                     bool isNullable = svcRes.ResolutionMethod.Contains("Nullable");
                     var methodSvc = DetermineDependencyMethod(svcRes.IsCyclic, isNullable);
                     sb.Append($"    d.{methodSvc}<");
-                    if (svcRes.KeyTypeName is not null)
-                    {
-                        sb.Append("global::ManualDi.Async.Keyed<");
-                        sb.Append(svcRes.TypeName);
-                        sb.Append(", ");
-                        sb.Append(svcRes.KeyTypeName);
-                        sb.Append('>');
-                    }
-                    else
-                    {
-                        sb.Append(svcRes.TypeName);
-                    }
+                    AppendDependencyTypeArgument(sb, svcRes.TypeName, svcRes.KeyTypeName);
                     sb.AppendLine(">();");
                     break;
+            }
+        }
+
+        private static void AppendDependencyTypeArgument(StringBuilder sb, string typeName, string? keyTypeName)
+        {
+            if (keyTypeName is not null)
+            {
+                sb.Append("global::ManualDi.Async.Keyed<");
+                sb.Append(typeName);
+                sb.Append(", ");
+                sb.Append(keyTypeName);
+                sb.Append('>');
+            }
+            else
+            {
+                sb.Append(typeName);
             }
         }
 

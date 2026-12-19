@@ -603,6 +603,7 @@ public class TestSubContainer
         var middleFoo = new ChildFoo();
         bool isolatedSawGrandParent = true;
         bool isolatedSawMiddle = true;
+        bool directIsolatedSawGrandParent = true;
 
         using var grandParent = new DiContainerBindings().Install(b =>
         {
@@ -613,6 +614,11 @@ public class TestSubContainer
             .WithParentContainer(grandParent)
             .Install(b =>
             {
+                b.BindIsolatedSubContainer<int[]>(directIsolated =>
+                {
+                    directIsolated.Bind<int[]>().FromInstance([1]);
+                    directIsolated.QueueInitialize(c => directIsolatedSawGrandParent = c.WouldResolve<IParentService>());
+                });
                 b.BindSubContainer<ParentConsumer>(middle =>
                 {
                     middle.Bind<IFoo>().FromInstance(middleFoo);
@@ -635,5 +641,6 @@ public class TestSubContainer
         Assert.That(parent.Resolve<ParentConsumer>().Child.ParentService, Is.SameAs(grandParentService));
         Assert.That(isolatedSawGrandParent, Is.False);
         Assert.That(isolatedSawMiddle, Is.False);
+        Assert.That(directIsolatedSawGrandParent, Is.False);
     }
 }

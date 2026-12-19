@@ -121,6 +121,7 @@ namespace ManualDi.Async.Tests
             }
         }
 
+#pragma warning disable MDI004
         [ManualDi]
         public class GenericAndRefInitIgnoredService
         {
@@ -315,6 +316,7 @@ namespace ManualDi.Async.Tests
                 InternalVoidInjectedValue = value;
             }
         }
+#pragma warning restore MDI004
 
         [ManualDiInjectable]
         public class InjectableEdgeCaseTarget

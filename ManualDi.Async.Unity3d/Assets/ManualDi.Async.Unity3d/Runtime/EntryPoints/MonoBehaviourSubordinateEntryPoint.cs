@@ -44,7 +44,7 @@ namespace ManualDi.Async.Unity3d
         /// <summary>
         /// Override this method to add behaviour that should happen before and after the container is setup
         /// </summary>
-        protected virtual ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+        protected virtual ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
         {
             return task;
         }
@@ -120,7 +120,7 @@ namespace ManualDi.Async.Unity3d
         /// <summary>
         /// Override this method to add behaviour that should happen before and after the container is setup
         /// </summary>
-        protected virtual ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+        protected virtual ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
         {
             return task;
         }

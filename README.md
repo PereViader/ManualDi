@@ -99,7 +99,7 @@ In the section below we will add two examples to see an example of the lifecycle
 ## ManualDi.Sync sample
 
 ```csharp
-using DiContainer diContainer = new DiContainerBindings()
+using IDiContainer diContainer = new DiContainerBindings()
     .Install(b => {
         // Setup the instances involved in the object graph
         // The order of instantiation, injection and subsequent initialization is the reverse of the dependency graph
@@ -161,7 +161,7 @@ OtherClass.Dispose
 ## ManualDi.Async sample
 
 ```csharp
-await using DiContainer diContainer = await new DiContainerBindings()
+await using IDiContainer diContainer = await new DiContainerBindings()
     .Install(b => {
         // Setup the instances involved in the object graph
         // The order of instantiation, injection and subsequent initialization is the reverse of the dependency graph
@@ -855,8 +855,8 @@ catch (Exception e)
 The report will return the order of creation, injection and initialization. The example above returns 
 
 ```csharp
-Apparent: System.String, Concrete: System.String
-Apparent: System.Object, Concrete: System.Object
+Concrete: System.String
+Concrete: System.Object
 ```
 
 Note: If you think there is some other piece of data that should be added open a discussion with the suggestion.

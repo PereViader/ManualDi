@@ -51,14 +51,14 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         private sealed class TestMonoBehaviourRootEntryPoint : MonoBehaviourRootEntryPoint
         {
             public InstallDelegate? OnInstall;
-            public Func<ValueTask<DiContainer>, ValueTask<DiContainer>>? OnInitiateWrapper;
+            public Func<ValueTask<IDiContainer>, ValueTask<IDiContainer>>? OnInitiateWrapper;
 
             public override void Install(DiContainerBindings b)
             {
                 OnInstall?.Invoke(b);
             }
 
-            protected override ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+            protected override ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
             {
                 return OnInitiateWrapper is not null ? OnInitiateWrapper(task) : base.InitiateWrapper(task);
             }
@@ -67,14 +67,14 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         private sealed class TestMonoBehaviourSubordinateEntryPoint : MonoBehaviourSubordinateEntryPoint<TestInstallerData>
         {
             public InstallDelegate? OnInstall;
-            public Func<ValueTask<DiContainer>, ValueTask<DiContainer>>? OnInitiateWrapper;
+            public Func<ValueTask<IDiContainer>, ValueTask<IDiContainer>>? OnInitiateWrapper;
 
             public override void Install(DiContainerBindings b)
             {
                 OnInstall?.Invoke(b);
             }
 
-            protected override ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+            protected override ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
             {
                 return OnInitiateWrapper is not null ? OnInitiateWrapper(task) : base.InitiateWrapper(task);
             }
@@ -103,14 +103,14 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         private sealed class TestMonoBehaviourSubordinateInstallerContextEntryPoint : MonoBehaviourSubordinateEntryPoint<TestInstallerData, TestContext>
         {
             public InstallDelegate? OnInstall;
-            public Func<ValueTask<DiContainer>, ValueTask<DiContainer>>? OnInitiateWrapper;
+            public Func<ValueTask<IDiContainer>, ValueTask<IDiContainer>>? OnInitiateWrapper;
 
             public override void Install(DiContainerBindings b)
             {
                 OnInstall?.Invoke(b);
             }
 
-            protected override ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+            protected override ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
             {
                 return OnInitiateWrapper is not null ? OnInitiateWrapper(task) : base.InitiateWrapper(task);
             }
@@ -119,14 +119,14 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         private sealed class TestScriptableObjectRootEntryPoint : ScriptableObjectRootEntryPoint
         {
             public InstallDelegate? OnInstall;
-            public Func<ValueTask<DiContainer>, ValueTask<DiContainer>>? OnInitiateWrapper;
+            public Func<ValueTask<IDiContainer>, ValueTask<IDiContainer>>? OnInitiateWrapper;
 
             public override void Install(DiContainerBindings b)
             {
                 OnInstall?.Invoke(b);
             }
 
-            protected override ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+            protected override ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
             {
                 return OnInitiateWrapper is not null ? OnInitiateWrapper(task) : base.InitiateWrapper(task);
             }
@@ -145,14 +145,14 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         private sealed class TestScriptableObjectSubordinateInstallerEntryPoint : ScriptableObjectSubordinateEntryPoint<TestInstallerData>
         {
             public InstallDelegate? OnInstall;
-            public Func<ValueTask<DiContainer>, ValueTask<DiContainer>>? OnInitiateWrapper;
+            public Func<ValueTask<IDiContainer>, ValueTask<IDiContainer>>? OnInitiateWrapper;
 
             public override void Install(DiContainerBindings b)
             {
                 OnInstall?.Invoke(b);
             }
 
-            protected override ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+            protected override ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
             {
                 return OnInitiateWrapper is not null ? OnInitiateWrapper(task) : base.InitiateWrapper(task);
             }
@@ -171,14 +171,14 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         private sealed class TestScriptableObjectSubordinateInstallerContextEntryPoint : ScriptableObjectSubordinateEntryPoint<TestInstallerData, TestContext>
         {
             public InstallDelegate? OnInstall;
-            public Func<ValueTask<DiContainer>, ValueTask<DiContainer>>? OnInitiateWrapper;
+            public Func<ValueTask<IDiContainer>, ValueTask<IDiContainer>>? OnInitiateWrapper;
 
             public override void Install(DiContainerBindings b)
             {
                 OnInstall?.Invoke(b);
             }
 
-            protected override ValueTask<DiContainer> InitiateWrapper(ValueTask<DiContainer> task)
+            protected override ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
             {
                 return OnInitiateWrapper is not null ? OnInitiateWrapper(task) : base.InitiateWrapper(task);
             }

@@ -148,24 +148,40 @@ public class TestDiContainerBindings
     }
     
     [Test]
+    public void TestQueueDisposeDisposable()
+    {
+        var disposable = Substitute.For<IDisposable>();
+
+        var container = new DiContainerBindings()
+            .Install(b => b.QueueDispose(disposable))
+            .Build();
+
+        disposable.DidNotReceive().Dispose();
+
+        container.Dispose();
+
+        disposable.Received(1).Dispose();
+    }
+
+    [Test]
     public void TestQueueInject()
     {
         var injectionDelegate = Substitute.For<ContainerDelegate>();
 
         var container = new DiContainerBindings()
-            .Install(b => b.QueueInjection(injectionDelegate))
+            .Install(b => b.QueueInject(injectionDelegate))
             .Build();
 
         injectionDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
     }
 
     [Test]
-    public void TestQueueInitialization()
+    public void TestQueueInitialize()
     {
         var initializationDelegate = Substitute.For<ContainerDelegate>();
 
         var container = new DiContainerBindings()
-            .Install(b => b.QueueInitialization(initializationDelegate))
+            .Install(b => b.QueueInitialize(initializationDelegate))
             .Build();
 
         initializationDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
@@ -184,64 +200,10 @@ public class TestDiContainerBindings
     }
 
     [Test]
-    public void TestQueueStartupAsync_ResolvesServicePassesCancellationTokenAndRunsInStartupOrder()
+    public void TestBuildReturnTypeIsIDiContainer()
     {
-        using var cts = new CancellationTokenSource();
-        var service = new NumberedItem(7);
-        var events = new List<string>();
-        NumberedItem? receivedService = null;
-        CancellationToken receivedToken = default;
-
-        var bindings = new DiContainerBindings().WithCancellationTokenSource(cts);
-        var returnedBindings = bindings
-            .Install(b =>
-            {
-                b.Bind<NumberedItem>()
-                    .FromInstance(service)
-                    .Inject((_, _) => events.Add("inject"))
-                    .Initialize((_, _) => events.Add("initialize"));
-                b.QueueInjection(_ => events.Add("queue_inject"));
-                b.QueueInitialization(_ => events.Add("queue_init"));
-                b.QueueStartup(_ => events.Add("startup_1"));
-            })
-            .QueueStartupAsync<NumberedItem>((item, ct) =>
-            {
-                receivedService = item;
-                receivedToken = ct;
-                events.Add("startup_async");
-            });
-
-        Assert.That(returnedBindings, Is.SameAs(bindings));
-        returnedBindings.QueueStartup(_ => events.Add("startup_2"));
-
-        using var container = bindings.Build();
-
-        Assert.That(receivedService, Is.SameAs(service));
-        Assert.That(receivedToken, Is.EqualTo(cts.Token));
-        Assert.That(events, Is.EqualTo(new[]
-        {
-            "inject",
-            "initialize",
-            "queue_inject",
-            "queue_init",
-            "startup_1",
-            "startup_async",
-            "startup_2",
-        }));
-    }
-
-    [Test]
-    public void TestQueueStartupAsync_WhenServiceUnbound_ThrowsAndRollsBackContainer()
-    {
-        var disposed = false;
-        var bindings = new DiContainerBindings().Install(b =>
-        {
-            b.QueueDispose(() => disposed = true);
-            b.QueueStartupAsync<NumberedItem>((_, _) => { });
-        });
-
-        Assert.Throws<InvalidOperationException>(() => bindings.Build());
-        Assert.That(disposed, Is.True);
+        var returnType = typeof(DiContainerBindings).GetMethod(nameof(DiContainerBindings.Build))!.ReturnType;
+        Assert.That(returnType, Is.EqualTo(typeof(IDiContainer)));
     }
     
     [Test]
@@ -255,8 +217,8 @@ public class TestDiContainerBindings
         var container = new DiContainerBindings()
             .Install(b =>
             {
-                b.QueueInjection(injectionDelegate);
-                b.QueueInitialization(initializationDelegate);
+                b.QueueInject(injectionDelegate);
+                b.QueueInitialize(initializationDelegate);
                 b.QueueStartup(startupDelegate);
                 b.QueueDispose(disposeDelegate);
             })

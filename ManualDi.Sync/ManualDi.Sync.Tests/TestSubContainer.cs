@@ -106,7 +106,7 @@ public class TestSubContainer
             {
                 sub.Bind<IFoo>().FromInstance(childFoo);
                 sub.Bind<object>().FromInstance(new object());
-                sub.QueueInitialization(c =>
+                sub.QueueInitialize(c =>
                 {
                     resolvedSubFoo = c.Resolve<IFoo>();
                     allFoos = c.ResolveAll<IFoo>();
@@ -238,7 +238,7 @@ public class TestSubContainer
             {
                 sub.QueueDispose(subQueueDispose);
                 sub.Bind<IDisposable>().FromInstance(subDisposable);
-                sub.QueueInitialization(c => subCt = c.CancellationToken);
+                sub.QueueInitialize(c => subCt = c.CancellationToken);
                 // Intentionally omit ChildDependingOnParent registration so subContainer.Resolve<TApparent>() throws
             });
         });
@@ -339,7 +339,7 @@ public class TestSubContainer
                 Assert.Throws<InvalidOperationException>(() => sub.ResolveInstance<SubConfig>());
 
                 sub.Bind<IFoo>().FromInstance(childFoo);
-                sub.QueueInitialization(c =>
+                sub.QueueInitialize(c =>
                 {
                     isolatedAllFoos = c.ResolveAll<IFoo>();
                     isolatedWouldResolve = c.WouldResolve<ParentService>();
@@ -399,7 +399,7 @@ public class TestSubContainer
             {
                 sub.QueueDispose(queueDispose);
                 sub.Bind<IDisposable>().FromInstance(leakedDisposable);
-                sub.QueueInitialization(c => subCt = c.CancellationToken);
+                sub.QueueInitialize(c => subCt = c.CancellationToken);
             });
         });
 
@@ -410,7 +410,7 @@ public class TestSubContainer
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (DiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildWithSubContainer()
+    private static (IDiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildWithSubContainer()
     {
         var bindings = new DiContainerBindings().Install(b =>
         {
@@ -488,7 +488,7 @@ public class TestSubContainer
             b.Bind<IParentService>().FromInstance(new ParentService());
             b.Bind<DisposableResource>().FromIsolatedSubContainerResolve(sub =>
             {
-                sub.QueueInitialization(c => Assert.That(c.WouldResolve<IParentService>(), Is.False));
+                sub.QueueInitialize(c => Assert.That(c.WouldResolve<IParentService>(), Is.False));
                 sub.Bind<DisposableResource>().FromInstance(subRoot);
             });
         }).Build())
@@ -617,7 +617,7 @@ public class TestSubContainer
                 b.BindIsolatedSubContainer<int[]>(directIsolated =>
                 {
                     directIsolated.Bind<int[]>().FromInstance([1]);
-                    directIsolated.QueueInitialization(c => directIsolatedSawGrandParent = c.WouldResolve<IParentService>());
+                    directIsolated.QueueInitialize(c => directIsolatedSawGrandParent = c.WouldResolve<IParentService>());
                 });
                 b.BindSubContainer<ParentConsumer>(middle =>
                 {
@@ -625,7 +625,7 @@ public class TestSubContainer
                     middle.BindIsolatedSubContainer<string>(isolated =>
                     {
                         isolated.Bind<string>().FromInstance("7");
-                        isolated.QueueInitialization(c =>
+                        isolated.QueueInitialize(c =>
                         {
                             isolatedSawGrandParent = c.WouldResolve<IParentService>();
                             isolatedSawMiddle = c.WouldResolve<IFoo>();

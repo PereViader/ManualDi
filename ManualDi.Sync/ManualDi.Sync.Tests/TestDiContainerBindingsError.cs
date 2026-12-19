@@ -30,7 +30,7 @@ public class TestDiContainerBindingsError
         var bindings = new DiContainerBindings()
             .Install(b =>
             {
-                b.QueueInitialization(_ => throw buildException);
+                b.QueueInitialize(_ => throw buildException);
                 b.QueueDispose(() => throw disposeException);
             });
 
@@ -51,7 +51,7 @@ public class TestDiContainerBindingsError
         var bindings = new DiContainerBindings()
             .Install(b =>
             {
-                b.QueueInitialization(_ => throw buildException);
+                b.QueueInitialize(_ => throw buildException);
                 b.QueueDispose(() => throw disposeException1);
                 b.QueueDispose(() => disposed = true);
                 b.QueueDispose(() => throw disposeException2);
@@ -78,7 +78,7 @@ public class TestDiContainerBindingsError
         var bindings = new DiContainerBindings()
             .Install(b =>
             {
-                b.QueueInitialization(_ => throw buildException);
+                b.QueueInitialize(_ => throw buildException);
                 b.QueueDispose(disposeAction);
             });
 
@@ -170,7 +170,7 @@ public class TestDiContainerBindingsError
                 }
                 else if (failPhase == "queue_injection")
                 {
-                    b.QueueInjection(_ => throw buildException);
+                    b.QueueInject(_ => throw buildException);
                 }
                 else
                 {

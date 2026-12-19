@@ -1512,7 +1512,7 @@ namespace ManualDi.Async.Tests
             }
         }
 
-        private static List<Binding> GetContainerBindings(DiContainer container)
+        private static List<Binding> GetContainerBindings(IDiContainer container)
         {
             var field = typeof(DiContainer).GetField("bindings", BindingFlags.Instance | BindingFlags.NonPublic)!;
             return (List<Binding>)field.GetValue(container)!;

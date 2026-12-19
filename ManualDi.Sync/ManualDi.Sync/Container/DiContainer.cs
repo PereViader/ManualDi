@@ -171,6 +171,11 @@ namespace ManualDi.Sync
             diContainerDisposer.QueueDispose(disposableAction);
         }
 
+        internal void QueueDisposeObject(object disposable)
+        {
+            diContainerDisposer.QueueDisposeObject(disposable);
+        }
+
         public void Dispose()
         {
             diContainerDisposer.Dispose(cancellationTokenSource);

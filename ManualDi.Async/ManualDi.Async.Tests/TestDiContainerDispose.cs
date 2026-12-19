@@ -572,4 +572,28 @@ public class TestDiContainerDispose
         var thrown = Assert.ThrowsAsync<CustomDisposeException>(async () => await container.DisposeAsync());
         Assert.That(thrown, Is.SameAs(expected));
     }
+
+    [Test]
+    public async Task TestBindingsQueueDisposeDisposableOrder()
+    {
+        var action = Substitute.For<Action>();
+        var queuedDisposable = Substitute.For<IA>();
+        var boundDisposable = Substitute.For<IB>();
+
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.QueueDispose(action);
+            b.QueueDispose(queuedDisposable);
+            b.Bind<IB>().FromInstance(boundDisposable);
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Received.InOrder(() =>
+        {
+            boundDisposable.Dispose();
+            queuedDisposable.Dispose();
+            action.Invoke();
+        });
+    }
 }

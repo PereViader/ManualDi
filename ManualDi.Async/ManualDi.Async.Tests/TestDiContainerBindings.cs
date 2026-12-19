@@ -189,6 +189,22 @@ public class TestDiContainerBindings
     }
     
     [Test]
+    public async Task TestQueueDisposeDisposable()
+    {
+        var disposable = Substitute.For<IDisposable>();
+
+        var container = await new DiContainerBindings()
+            .Install(b => b.QueueDispose(disposable))
+            .Build(CancellationToken.None);
+
+        disposable.DidNotReceive().Dispose();
+
+        await container.DisposeAsync();
+
+        disposable.Received(1).Dispose();
+    }
+
+    [Test]
     public async Task TestQueueInject()
     {
         var injectionDelegate = Substitute.For<ContainerDelegate>();
@@ -234,6 +250,20 @@ public class TestDiContainerBindings
             .Build(CancellationToken.None);
 
         startupDelegate.Received(1).Invoke(Arg.Is<IDiContainer>(container));
+    }
+
+    [Test]
+    public async Task TestBuildReturnTypeIsValueTaskOfIDiContainer()
+    {
+        var returnType = typeof(DiContainerBindings).GetMethod(nameof(DiContainerBindings.Build))!.ReturnType;
+        Assert.That(returnType, Is.EqualTo(typeof(ValueTask<IDiContainer>)));
+
+        IDiContainer container = await new DiContainerBindings()
+            .Install(b => b.Bind<string>().FromInstance("ok"))
+            .Build(CancellationToken.None);
+
+        Assert.That(container.Resolve<string>(), Is.EqualTo("ok"));
+        await container.DisposeAsync();
     }
 
     [Test]
@@ -351,7 +381,7 @@ public class TestDiContainerBindings
         Assert.That(resolutions2[1], Is.TypeOf<Other>());
     }
 
-    private static List<Binding> GetContainerBindings(DiContainer container)
+    private static List<Binding> GetContainerBindings(IDiContainer container)
     {
         var field = typeof(DiContainer).GetField("bindings", BindingFlags.Instance | BindingFlags.NonPublic)!;
         return (List<Binding>)field.GetValue(container)!;

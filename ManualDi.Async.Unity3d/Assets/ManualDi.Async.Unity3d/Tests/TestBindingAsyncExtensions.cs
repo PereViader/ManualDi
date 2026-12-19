@@ -410,7 +410,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         [UnityTest]
         public IEnumerator FromAsyncInstantiateOperation_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
         {
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -431,7 +431,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         [UnityTest]
         public IEnumerator FromAsyncInstantiateOperationGetComponent_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
         {
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {

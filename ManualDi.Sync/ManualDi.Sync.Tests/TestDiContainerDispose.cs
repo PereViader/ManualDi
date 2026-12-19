@@ -170,7 +170,7 @@ public class TestDiContainerDispose
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (DiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildContainerWithDisposeAction(Action disposeAction)
+    private static (IDiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildContainerWithDisposeAction(Action disposeAction)
     {
         var bindings = new DiContainerBindings();
         bindings.QueueDispose(disposeAction);
@@ -501,7 +501,7 @@ public class TestDiContainerDispose
         var bindings = new DiContainerBindings().Install(b =>
         {
             b.QueueDispose(action);
-            b.QueueInitialization(_ => throw new InvalidOperationException("build failure"));
+            b.QueueInitialize(_ => throw new InvalidOperationException("build failure"));
         });
 
         Assert.Throws<InvalidOperationException>(() => bindings.Build());
@@ -518,7 +518,7 @@ public class TestDiContainerDispose
         {
             b.QueueDispose(action1);
             b.QueueDispose(action2);
-            b.QueueInitialization(_ => throw new InvalidOperationException("build failure"));
+            b.QueueInitialize(_ => throw new InvalidOperationException("build failure"));
         });
 
         Assert.Throws<InvalidOperationException>(() => bindings.Build());
@@ -530,7 +530,7 @@ public class TestDiContainerDispose
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (DiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildContainerWithMultipleDisposeActions(
+    private static (IDiContainer Container, WeakReference<DiContainerBindings> BindingsRef) BuildContainerWithMultipleDisposeActions(
         Action disposeAction1,
         Action disposeAction2)
     {
@@ -621,5 +621,54 @@ public class TestDiContainerDispose
         long after = GC.GetAllocatedBytesForCurrentThread();
 
         Assert.That(after - before, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TestBindingsQueueDisposeDisposableOrder()
+    {
+        var action = Substitute.For<Action>();
+        var queuedDisposable = Substitute.For<IA>();
+        var boundDisposable = Substitute.For<IB>();
+
+        using IDiContainer container = new DiContainerBindings().Install(b =>
+        {
+            b.QueueDispose(action);
+            b.QueueDispose(queuedDisposable);
+            b.Bind<IB>().FromInstance(boundDisposable);
+        }).Build();
+
+        container.Dispose();
+
+        Received.InOrder(() =>
+        {
+            boundDisposable.Dispose();
+            queuedDisposable.Dispose();
+            action.Invoke();
+        });
+    }
+
+    [Test]
+    public void TestBindingsQueueDisposeDisposableInvokedOnBuildFailure()
+    {
+        var queuedDisposable = Substitute.For<IA>();
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.QueueDispose(queuedDisposable);
+            b.QueueInitialize(_ => throw new InvalidOperationException("build failure"));
+        });
+
+        Assert.Throws<InvalidOperationException>(() => bindings.Build());
+        queuedDisposable.Received(1).Dispose();
+    }
+
+    [Test]
+    public void TestBindingsQueueDisposeNullThrowsSwitchExpressionException()
+    {
+        var bindingsWithNullDisposable = new DiContainerBindings()
+            .Install(b => b.QueueDispose((IDisposable)null!));
+        var container = bindingsWithNullDisposable.Build();
+
+        Assert.Throws<SwitchExpressionException>(() => container.Dispose());
     }
 }

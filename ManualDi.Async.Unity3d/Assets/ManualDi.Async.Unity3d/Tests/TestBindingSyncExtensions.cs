@@ -111,7 +111,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         public IEnumerator FromInstantiateComponent_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
         {
             var prefab = new GameObject().AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -135,7 +135,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         public IEnumerator FromInstantiateComponent_WhenComponentAlreadyDestroyed_DestroysGameObjectAndDoesNotThrowOnDispose()
         {
             var prefab = new GameObject().AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -170,7 +170,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var child = new GameObject();
             child.transform.SetParent(parent.transform);
             var image = child.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -217,7 +217,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var child = new GameObject();
             child.transform.SetParent(parent.transform);
             var image = child.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -298,7 +298,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         public IEnumerator LinkButtonOnClick_WhenButtonAlreadyDestroyed_DoesNotThrowOnDispose()
         {
             var button = new GameObject().AddComponent<Button>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -348,7 +348,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         public IEnumerator LinkToggleOnValueChanged_WhenToggleAlreadyDestroyed_DoesNotThrowOnDispose()
         {
             var toggle = new GameObject().AddComponent<Toggle>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -398,7 +398,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         public IEnumerator LinkSliderOnValueChanged_WhenSliderAlreadyDestroyed_DoesNotThrowOnDispose()
         {
             var slider = new GameObject().AddComponent<Slider>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -420,7 +420,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
             var go = new GameObject();
             var button = go.AddComponent<Button>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -467,7 +467,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
             var go = new GameObject("DontDestroyChild");
             var image = go.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -488,7 +488,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
             var go = new GameObject("DontDestroyRoot");
             var image = go.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -515,7 +515,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var child = new GameObject("Child");
             child.transform.SetParent(parent.transform);
             var image = child.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             LogAssert.Expect(LogType.Warning, new Regex("DontDestroyOnLoad only works for root GameObjects"));
 
@@ -544,7 +544,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var child = new GameObject("Child");
             child.transform.SetParent(parent.transform);
             var image = child.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -573,7 +573,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var child = new GameObject("Child");
             child.transform.SetParent(parent.transform);
             var image = child.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -602,7 +602,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
             var child = new GameObject("Child");
             child.transform.SetParent(parent.transform);
             var image = child.AddComponent<Image>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -691,7 +691,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
             var go = new GameObject();
             var toggle = go.AddComponent<Toggle>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {
@@ -770,7 +770,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
             var go = new GameObject();
             var slider = go.AddComponent<Slider>();
-            DiContainer container = null!;
+            IDiContainer container = null!;
 
             yield return TestExtensions.Async(async ct =>
             {

@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using System.Threading;
 
 namespace ManualDi.Sync
 {
@@ -145,17 +144,6 @@ namespace ManualDi.Sync
             {
                 var resolved = c.Resolve<T>();
                 startup.Invoke(resolved);
-            });
-            return diContainerBindings;
-        }
-        
-        public static DiContainerBindings QueueStartupAsync<T>(this DiContainerBindings diContainerBindings, Action<T, CancellationToken> startup)
-            where T : class
-        {
-            diContainerBindings.QueueStartup(c =>
-            {
-                var resolved = c.Resolve<T>();
-                startup.Invoke(resolved, c.CancellationToken);
             });
             return diContainerBindings;
         }

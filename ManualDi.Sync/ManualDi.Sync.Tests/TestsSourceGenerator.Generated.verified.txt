@@ -5,6 +5,8 @@
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_Public_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Public> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Public> binding)
@@ -17,6 +19,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Public
         {
             return binding;
@@ -31,7 +34,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Internal_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Internal_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Internal> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Internal> binding)
         {
@@ -43,6 +48,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Internal
         {
             return binding;
@@ -57,13 +63,16 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_InternalPrivateConstructor_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_InternalPrivateConstructor_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InternalPrivateConstructor> Default(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InternalPrivateConstructor> binding)
         {
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalPrivateConstructor
         {
             return binding;
@@ -78,6 +87,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_PublicAndPrivateConstructor_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor> binding)
@@ -91,6 +102,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicAndPrivateConstructor
         {
             return binding;
@@ -105,7 +117,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Internal2_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Internal2_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Internal2> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Internal2> binding)
         {
@@ -117,6 +131,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Internal2
         {
             return binding;
@@ -131,7 +146,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Generic_T_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Generic_T_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Generic<T>> FromConstructor<T>(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Generic<T>> binding)
         {
@@ -144,6 +161,7 @@ namespace ManualDi.Sync
             return DefaultImpl<global::SomeNamespace.Subnamespace.Generic<T>, T>(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl, T>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Generic<T>
         {
             return binding
@@ -164,7 +182,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_SealedGeneric_T_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_SealedGeneric_T_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> FromConstructor<T>(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SealedGeneric<T>> binding)
         {
@@ -185,7 +205,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Base_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Base_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Base> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Base> binding)
         {
@@ -197,6 +219,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Base
         {
             return binding;
@@ -211,7 +234,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_SelaledChildGeneric_T_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> FromConstructor<T>(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SelaledChildGeneric<T>> binding)
         {
@@ -233,7 +258,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_SealedChildGeneric_T_Y_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_SealedChildGeneric_T_Y_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SealedChildGeneric<T, Y>> FromConstructor<T, Y>(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SealedChildGeneric<T, Y>> binding)
         {
@@ -255,7 +282,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_GenericWithRequirement_T_Y_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_GenericWithRequirement_T_Y_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.GenericWithRequirement<T, Y>> FromConstructor<T, Y>(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.GenericWithRequirement<T, Y>> binding) where T : global::SomeNamespace.Subnamespace.IPotato where Y : global::SomeNamespace.Subnamespace.IBanana
         {
@@ -267,6 +296,7 @@ namespace ManualDi.Sync
             return DefaultImpl<global::SomeNamespace.Subnamespace.GenericWithRequirement<T, Y>, T, Y>(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl, T, Y>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.GenericWithRequirement<T, Y> where T : global::SomeNamespace.Subnamespace.IPotato where Y : global::SomeNamespace.Subnamespace.IBanana
         {
             return binding;
@@ -281,7 +311,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_ParentGeneric_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_ParentGeneric_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ParentGeneric> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ParentGeneric> binding)
         {
@@ -294,6 +326,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ParentGeneric
         {
             global::ManualDi.Sync.ManualDi_SomeNamespace_Subnamespace_Generic_T_Extensions.DefaultImpl<TDefaultImpl, string>(binding);
@@ -309,6 +342,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_InternalInitialize_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InternalInitialize> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InternalInitialize> binding)
@@ -321,6 +356,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInitialize
         {
             return binding
@@ -336,6 +372,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_TaskInitialize_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.TaskInitialize> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.TaskInitialize> binding)
@@ -348,6 +386,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.TaskInitialize
         {
             return binding;
@@ -362,6 +401,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_Abstract_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Abstract> Default(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Abstract> binding)
@@ -369,6 +410,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Abstract
         {
             return binding;
@@ -383,6 +425,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_SomeDisposable_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SomeDisposable> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SomeDisposable> binding)
@@ -395,6 +439,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.SomeDisposable
         {
             return binding;
@@ -409,6 +454,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_PublicInitialize_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.PublicInitialize> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.PublicInitialize> binding)
@@ -421,6 +468,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicInitialize
         {
             return binding
@@ -440,7 +488,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_StaticInitialize_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_StaticInitialize_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.StaticInitialize> binding)
         {
@@ -452,6 +502,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.StaticInitialize
         {
             return binding;
@@ -466,7 +517,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_InternalInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_InternalInject_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InternalInject> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InternalInject> binding)
         {
@@ -478,6 +531,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInject
         {
             return binding
@@ -497,7 +551,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_PublicInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_PublicInject_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.PublicInject> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.PublicInject> binding)
         {
@@ -509,6 +565,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.PublicInject
         {
             return binding
@@ -528,7 +585,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_StaticInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_StaticInject_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.StaticInject> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.StaticInject> binding)
         {
@@ -540,6 +599,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.StaticInject
         {
             return binding;
@@ -554,7 +614,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_ConstructorWithGenericArgument_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_ConstructorWithGenericArgument_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument> binding)
         {
@@ -567,6 +629,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ConstructorWithGenericArgument
         {
             return binding;
@@ -581,6 +644,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_InjectReferencePropertyClass_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InjectReferencePropertyClass> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.InjectReferencePropertyClass> binding)
@@ -594,6 +659,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InjectReferencePropertyClass
         {
             return binding;
@@ -608,22 +674,25 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Obsolete_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Obsolete_Extensions
     {
         [global::System.Obsolete]
-internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
+        internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
         {
             return binding.FromMethod(static c => new global::SomeNamespace.Subnamespace.Obsolete()).SkipDisposable();
         }
 
         [global::System.Obsolete]
-internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> Default(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
+        internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> Default(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Obsolete> binding)
         {
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         [global::System.Obsolete]
-internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Obsolete
+        internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Obsolete
         {
             return binding
                 .Initialize(static (o, c) => ((global::SomeNamespace.Subnamespace.Obsolete)o).Initialize())
@@ -643,6 +712,8 @@ internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefault
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_NullableDependency_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.NullableDependency> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.NullableDependency> binding)
@@ -657,6 +728,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.NullableDependency
         {
             return binding
@@ -679,6 +751,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_ArrayOfNullablesDependency_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> binding)
@@ -693,6 +767,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency
         {
             return binding
@@ -715,7 +790,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Static_PublicNested_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Static_PublicNested_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Static.PublicNested> binding)
         {
@@ -727,6 +804,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Static.PublicNested
         {
             return binding;
@@ -741,7 +819,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_Static_InternalNested_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_Static_InternalNested_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.Static.InternalNested> binding)
         {
@@ -753,6 +833,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Static.InternalNested
         {
             return binding;
@@ -767,7 +848,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_SomeNamespace_Subnamespace_ListInject_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_SomeNamespace_Subnamespace_ListInject_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ListInject> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ListInject> binding)
         {
@@ -795,6 +878,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ListInject
         {
             return binding
@@ -816,6 +900,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_SomeNamespace_Subnamespace_SealedClass_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SealedClass> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.SealedClass> binding)
@@ -842,7 +928,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_MultipleOfEach_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_MultipleOfEach_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::MultipleOfEach> FromConstructor(this global::ManualDi.Sync.Binding<global::MultipleOfEach> binding)
         {
@@ -856,6 +944,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MultipleOfEach
         {
             return binding
@@ -877,7 +966,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_InjectContainer_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_InjectContainer_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::InjectContainer> FromConstructor(this global::ManualDi.Sync.Binding<global::InjectContainer> binding)
         {
@@ -891,6 +982,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InjectContainer
         {
             return binding;
@@ -905,7 +997,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_InjectKeyedAttribute_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_InjectKeyedAttribute_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::InjectKeyedAttribute> FromConstructor(this global::ManualDi.Sync.Binding<global::InjectKeyedAttribute> binding)
         {
@@ -917,6 +1011,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InjectKeyedAttribute
         {
             return binding
@@ -939,7 +1034,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_Partial_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_Partial_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::Partial> FromConstructor(this global::ManualDi.Sync.Binding<global::Partial> binding)
         {
@@ -952,6 +1049,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Partial
         {
             return binding
@@ -967,7 +1065,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_PartialAttributeOnSecond_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_PartialAttributeOnSecond_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::PartialAttributeOnSecond> FromConstructor(this global::ManualDi.Sync.Binding<global::PartialAttributeOnSecond> binding)
         {
@@ -980,6 +1080,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::PartialAttributeOnSecond
         {
             return binding
@@ -995,7 +1096,9 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
-    public static class ManualDi_InitializeAsyncCheck_Extensions
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    internal static class ManualDi_InitializeAsyncCheck_Extensions
     {
         internal static global::ManualDi.Sync.Binding<global::InitializeAsyncCheck> FromConstructor(this global::ManualDi.Sync.Binding<global::InitializeAsyncCheck> binding)
         {
@@ -1007,6 +1110,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InitializeAsyncCheck
         {
             return binding;
@@ -1021,6 +1125,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_UnityEngine_Object_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::UnityEngine.Object> FromConstructor(this global::ManualDi.Sync.Binding<global::UnityEngine.Object> binding)
@@ -1033,6 +1139,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.Object
         {
             return binding;
@@ -1047,6 +1154,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_UnityEngine_MonoBeheviour_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::UnityEngine.MonoBeheviour> FromConstructor(this global::ManualDi.Sync.Binding<global::UnityEngine.MonoBeheviour> binding)
@@ -1059,6 +1168,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.MonoBeheviour
         {
             global::ManualDi.Sync.ManualDi_UnityEngine_Object_Extensions.DefaultImpl<TDefaultImpl>(binding);
@@ -1074,6 +1184,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_UnityEngine_SomeMonoBehaviour_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::UnityEngine.SomeMonoBehaviour> FromConstructor(this global::ManualDi.Sync.Binding<global::UnityEngine.SomeMonoBehaviour> binding)
@@ -1086,6 +1198,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::UnityEngine.SomeMonoBehaviour
         {
             global::ManualDi.Sync.ManualDi_UnityEngine_MonoBeheviour_Extensions.DefaultImpl<TDefaultImpl>(binding);
@@ -1108,6 +1221,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_MapNavMesh_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::MapNavMesh> FromConstructor(this global::ManualDi.Sync.Binding<global::MapNavMesh> binding)
@@ -1120,6 +1235,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMesh
         {
             return binding;
@@ -1134,6 +1250,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_MapNavMesh_BakeData_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::MapNavMesh.BakeData> FromConstructor(this global::ManualDi.Sync.Binding<global::MapNavMesh.BakeData> binding)
@@ -1146,6 +1264,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMesh.BakeData
         {
             return binding;
@@ -1160,22 +1279,25 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_MapNavMeshBakeData_Extensions
     {
         [global::System.Obsolete]
-public static global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> FromConstructor(this global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> binding)
+        public static global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> FromConstructor(this global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> binding)
         {
             return binding.FromMethod(static c => new global::MapNavMeshBakeData()).SkipDisposable();
         }
 
         [global::System.Obsolete]
-public static global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> Default(this global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> binding)
+        public static global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> Default(this global::ManualDi.Sync.Binding<global::MapNavMeshBakeData> binding)
         {
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         [global::System.Obsolete]
-public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMeshBakeData
+        public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MapNavMeshBakeData
         {
             global::ManualDi.Sync.ManualDi_MapNavMesh_BakeData_Extensions.DefaultImpl<TDefaultImpl>(binding);
             return binding;
@@ -1190,6 +1312,8 @@ public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultIm
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_TestOutParam_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::TestOutParam> FromConstructor(this global::ManualDi.Sync.Binding<global::TestOutParam> binding)
@@ -1203,6 +1327,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::TestOutParam
         {
             return binding
@@ -1223,6 +1348,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_DependsOnSystemClass_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::DependsOnSystemClass> FromConstructor(this global::ManualDi.Sync.Binding<global::DependsOnSystemClass> binding)
@@ -1235,6 +1362,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::DependsOnSystemClass
         {
             return binding;
@@ -1249,6 +1377,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_Base_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::Base> Default(this global::ManualDi.Sync.Binding<global::Base> binding)
@@ -1256,6 +1386,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Base
         {
             return binding;
@@ -1270,6 +1401,8 @@ namespace ManualDi.Sync
 
 namespace ManualDi.Sync
 {
+    [global::System.CodeDom.Compiler.GeneratedCode("ManualDi.Sync.Generators", "{Version}")]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static class ManualDi_Child_Extensions
     {
         public static global::ManualDi.Sync.Binding<global::Child> FromConstructor(this global::ManualDi.Sync.Binding<global::Child> binding)
@@ -1282,6 +1415,7 @@ namespace ManualDi.Sync
             return DefaultImpl(binding);
         }
 
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Child
         {
             global::ManualDi.Sync.ManualDi_Base_Extensions.DefaultImpl<TDefaultImpl>(binding);

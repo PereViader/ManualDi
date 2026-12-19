@@ -7,7 +7,9 @@ namespace ManualDi.Async.Generators
         internal record AssemblyFlags(
             bool HasModuleInitializer,
             bool HasUnityPreserve,
-            bool HasUnityRuntimeInitialize
+            bool HasUnityRuntimeInitialize,
+            bool HasGeneratedCode,
+            bool HasEditorBrowsable
         );
 
         /// <summary>
@@ -33,12 +35,14 @@ namespace ManualDi.Async.Generators
             string Accessibility,
             string? TypeParameters,
             string? TypeParameterConstraints,
-            string ObsoleteText,
+            bool IsObsolete,
             EquatableArray<Resolution> InjectMethodParameters,
             BaseTypeCall? BaseTypeCall,
             bool IsAbstract,
             bool IsOpenGeneric,
-            bool HasUnityPreserve
+            bool HasUnityPreserve,
+            bool HasGeneratedCode,
+            bool HasEditorBrowsable
         );
 
         internal record BaseTypeCall(string BaseInjectorClassName, string TypeArguments);

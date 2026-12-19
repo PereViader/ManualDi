@@ -49,8 +49,11 @@ namespace ManualDi.Sync.Generators
                 ? string.Join(", ", allTypeParameters.Select(x => GeneratorHelpers.FormatMemberName(x.Name)))
                 : null;
 
-            var obsoleteText = wellKnownTypes.IsSymbolObsolete(symbol) ? "[global::System.Obsolete]\r\n" : "";
-            var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, context.SemanticModel.Compilation);
+            var isObsolete = wellKnownTypes.IsSymbolObsolete(symbol);
+            var compilation = context.SemanticModel.Compilation;
+            var hasGeneratedCode = GeneratorHelpers.HasGeneratedCodeAttribute(compilation);
+            var hasEditorBrowsable = GeneratorHelpers.HasEditorBrowsableAttribute(compilation);
+            var (constructorParameters, requiredMembers) = GetConstructorData(symbol, wellKnownTypes, compilation);
             var injectParameters = GetInjectMethodParameters(symbol, wellKnownTypes);
             var hasInitializeMethod = HasInitializeMethod(symbol);
             var isDisposable = wellKnownTypes.IsIDisposable(symbol);
@@ -64,7 +67,9 @@ namespace ManualDi.Sync.Generators
                 Accessibility: GeneratorHelpers.GetAccessibilityString(accessibility),
                 TypeParameters: typeParameters,
                 TypeParameterConstraints: typeParameterConstraints,
-                ObsoleteText: obsoleteText,
+                IsObsolete: isObsolete,
+                HasGeneratedCode: hasGeneratedCode,
+                HasEditorBrowsable: hasEditorBrowsable,
                 ConstructorParameters: constructorParameters,
                 RequiredMembers: requiredMembers,
                 InjectMethodParameters: injectParameters,

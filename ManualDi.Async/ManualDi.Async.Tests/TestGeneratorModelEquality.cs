@@ -28,7 +28,9 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ObsoleteText = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsObsolete = !baseClassData.IsObsolete }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeMethod = !baseClassData.HasInitializeMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasInitializeAsyncMethod = !baseClassData.HasInitializeAsyncMethod }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsDisposable = !baseClassData.IsDisposable }));
@@ -263,8 +265,8 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Injectable_AssemblyFlags_Equality()
     {
-        var flags1 = new ManualDiInjectableSourceGenerator.AssemblyFlags(true, false, true);
-        var flags2 = new ManualDiInjectableSourceGenerator.AssemblyFlags(true, false, true);
+        var flags1 = new ManualDiInjectableSourceGenerator.AssemblyFlags(true, false, true, true, true);
+        var flags2 = new ManualDiInjectableSourceGenerator.AssemblyFlags(true, false, true, true, true);
 
         Assert.That(flags1, Is.EqualTo(flags2));
         Assert.That(flags1.GetHashCode(), Is.EqualTo(flags2.GetHashCode()));
@@ -273,6 +275,8 @@ public class TestGeneratorModelEquality
         Assert.That(flags1, Is.Not.EqualTo(flags1 with { HasModuleInitializer = false }));
         Assert.That(flags1, Is.Not.EqualTo(flags1 with { HasUnityPreserve = true }));
         Assert.That(flags1, Is.Not.EqualTo(flags1 with { HasUnityRuntimeInitialize = false }));
+        Assert.That(flags1, Is.Not.EqualTo(flags1 with { HasGeneratedCode = false }));
+        Assert.That(flags1, Is.Not.EqualTo(flags1 with { HasEditorBrowsable = false }));
     }
 
     [Test]
@@ -299,10 +303,12 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = null }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "where T : struct" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = null }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ObsoleteText = "[global::System.Obsolete]\r\n" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsObsolete = !baseClassData.IsObsolete }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsAbstract = !baseClassData.IsAbstract }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsOpenGeneric = !baseClassData.IsOpenGeneric }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasUnityPreserve = !baseClassData.HasUnityPreserve }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
 
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = new ManualDiInjectableSourceGenerator.BaseTypeCall("Base2Injector", "T") }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { BaseTypeCall = null }));
@@ -479,7 +485,9 @@ public class TestGeneratorModelEquality
             Accessibility: "public",
             TypeParameters: "T",
             TypeParameterConstraints: "where T : class",
-            ObsoleteText: "",
+            IsObsolete: false,
+            HasGeneratedCode: true,
+            HasEditorBrowsable: true,
             ConstructorParameters: constructorParams,
             RequiredMembers: default,
             InjectMethodParameters: injectParams,
@@ -513,10 +521,12 @@ public class TestGeneratorModelEquality
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { Accessibility = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameters = "Diff" }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { TypeParameterConstraints = "Diff" }));
-        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ObsoleteText = "Diff" }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsObsolete = !baseClassData.IsObsolete }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsAbstract = !baseClassData.IsAbstract }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { IsOpenGeneric = !baseClassData.IsOpenGeneric }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasUnityPreserve = !baseClassData.HasUnityPreserve }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasGeneratedCode = !baseClassData.HasGeneratedCode }));
+        Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { HasEditorBrowsable = !baseClassData.HasEditorBrowsable }));
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with
         {
             BaseTypeCall = new ManualDiInjectableSourceGenerator.BaseTypeCall("Base2_Injector", "T")
@@ -543,12 +553,14 @@ public class TestGeneratorModelEquality
             Accessibility: "public",
             TypeParameters: "T",
             TypeParameterConstraints: "where T : class",
-            ObsoleteText: "",
+            IsObsolete: false,
             InjectMethodParameters: injectParams,
             BaseTypeCall: new ManualDiInjectableSourceGenerator.BaseTypeCall("Base_Injector", "T"),
             IsAbstract: false,
             IsOpenGeneric: true,
-            HasUnityPreserve: false
+            HasUnityPreserve: false,
+            HasGeneratedCode: true,
+            HasEditorBrowsable: true
         );
     }
 }

@@ -267,14 +267,13 @@ namespace ManualDi.Sync.Generators
                     var info = enumRes.EnumerableInfo;
                     if (info.IsListNullable)
                     {
-                        sb.Append("c.WouldResolve<");
-                        sb.Append(enumRes.TypeName);
-                        sb.Append(">() ? ");
+                        var wouldResolveMethod = enumRes.KeyTypeName is not null ? "WouldResolveKeyed" : "WouldResolve";
+                        AppendContainerCall(sb, "c", wouldResolveMethod, enumRes.TypeName, enumRes.KeyTypeName);
+                        sb.Append(" ? ");
                     }
 
-                    sb.Append("c.ResolveAll<");
-                    sb.Append(enumRes.TypeName);
-                    sb.Append(">()");
+                    var resolveAllMethod = enumRes.KeyTypeName is not null ? "ResolveAllKeyed" : "ResolveAll";
+                    AppendContainerCall(sb, "c", resolveAllMethod, enumRes.TypeName, enumRes.KeyTypeName);
 
                     if (info.IsElementNullable)
                     {
@@ -294,18 +293,24 @@ namespace ManualDi.Sync.Generators
                     }
                     return;
                 case ServiceResolution serviceRes:
-                    sb.Append("c.");
-                    sb.Append(serviceRes.ResolutionMethod);
-                    sb.Append("<");
-                    sb.Append(serviceRes.TypeName);
-                    if (serviceRes.KeyTypeName is not null)
-                    {
-                        sb.Append(", ");
-                        sb.Append(serviceRes.KeyTypeName);
-                    }
-                    sb.Append(">()");
+                    AppendContainerCall(sb, "c", serviceRes.ResolutionMethod, serviceRes.TypeName, serviceRes.KeyTypeName);
                     return;
             }
+        }
+
+        private static void AppendContainerCall(StringBuilder sb, string containerVar, string methodName, string typeName, string? keyTypeName)
+        {
+            sb.Append(containerVar);
+            sb.Append('.');
+            sb.Append(methodName);
+            sb.Append('<');
+            sb.Append(typeName);
+            if (keyTypeName is not null)
+            {
+                sb.Append(", ");
+                sb.Append(keyTypeName);
+            }
+            sb.Append(">()");
         }
     }
 }

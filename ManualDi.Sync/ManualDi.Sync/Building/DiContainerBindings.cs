@@ -73,6 +73,106 @@ namespace ManualDi.Sync
             var typeIntPtr = type.TypeHandle.Value;
             return bindingsByType.Remove(typeIntPtr);
         }
+
+        internal void RemoveKeyedBindings(Type keyedType, Type apparentType)
+        {
+            var keyedTypeIntPtr = keyedType.TypeHandle.Value;
+            if (!bindingsByType.TryGetValue(keyedTypeIntPtr, out var keyedNode))
+            {
+                return;
+            }
+
+            bindingsByType.Remove(keyedTypeIntPtr);
+
+            RemoveBindingFromApparentAndConcrete(apparentType, keyedNode.Binding);
+
+            BindingChainNode? current = keyedNode.Next;
+            while (current is not null)
+            {
+                RemoveBindingFromApparentAndConcrete(apparentType, current.Binding);
+                current = current.Next;
+            }
+        }
+
+        private void RemoveBindingFromApparentAndConcrete(Type apparentType, Binding binding)
+        {
+            RemoveBindingInstance(apparentType, binding);
+            if (binding.ConcreteType != apparentType)
+            {
+                RemoveBindingInstance(binding.ConcreteType, binding);
+            }
+        }
+
+        private void RemoveBindingInstance(Type type, Binding bindingToRemove)
+        {
+            var typeIntPtr = type.TypeHandle.Value;
+            if (!bindingsByType.TryGetValue(typeIntPtr, out var node))
+            {
+                return;
+            }
+
+            if (ReferenceEquals(node.Binding, bindingToRemove))
+            {
+                if (node.Next is null)
+                {
+                    bindingsByType.Remove(typeIntPtr);
+                    return;
+                }
+
+                bindingsByType[typeIntPtr] = PromoteHead(node.Next);
+                return;
+            }
+
+            if (node.Next is null)
+            {
+                return;
+            }
+
+            var head = node.Next;
+            if (ReferenceEquals(head.Binding, bindingToRemove))
+            {
+                bindingsByType[typeIntPtr] = head.Next is null
+                    ? new BindingNode(node.Binding)
+                    : new BindingNode(node.Binding, CreateChainHead(head.Next, head.Tail));
+                return;
+            }
+
+            BindingChainNode previous = head;
+            BindingChainNode? current = head.Next;
+            while (current is not null)
+            {
+                if (ReferenceEquals(current.Binding, bindingToRemove))
+                {
+                    previous.Next = current.Next;
+                    if (ReferenceEquals(current, head.Tail))
+                    {
+                        head.Tail = previous;
+                    }
+                    return;
+                }
+
+                previous = current;
+                current = current.Next;
+            }
+        }
+
+        private static BindingNode PromoteHead(BindingChainHead head)
+        {
+            return head.Next is null
+                ? new BindingNode(head.Binding)
+                : new BindingNode(head.Binding, CreateChainHead(head.Next, head.Tail));
+        }
+
+        private static BindingChainHead CreateChainHead(BindingChainNode first, BindingChainNode existingTail)
+        {
+            var newHead = new BindingChainHead(first.Binding);
+            if (first.Next is not null)
+            {
+                newHead.Next = first.Next;
+                newHead.Tail = existingTail;
+            }
+            return newHead;
+        }
         
         public void QueueInjection(ContainerDelegate containerDelegate)
         {

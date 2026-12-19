@@ -27,7 +27,7 @@ namespace ManualDi.Async.Generators
 
         internal sealed record ServiceResolution(string TypeName, string ResolutionMethod, bool IsCyclic, string? KeyTypeName = null) : Resolution;
 
-        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic) : Resolution;
+        internal sealed record EnumerableResolution(string TypeName, EnumerableInfo EnumerableInfo, bool IsCyclic, string? KeyTypeName = null) : Resolution;
 
         internal sealed record RefResolution(string TypeName, Resolution Inner) : Resolution;
 

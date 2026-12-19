@@ -463,7 +463,7 @@ b.Bind<PluginRunner>()
 
 Note: Non-cyclic `Inject(...)` parameters (without `[CyclicDependency]`) also use `ConstructorDependency<T>()`, `NullableConstructorDependency<T>()`, and `AllConstructorDependency<T>()` so that dependencies are injected and initialized before the consumer. A separate `AllInjectionDependency<T>()` is not needed for `[CyclicDependency]` collection parameters because all instances are already constructed before `Inject` runs, zero bindings is valid, and cyclic dependencies opt out of ordering.
 
-Note: For keyed dependencies resolved via `ResolveKeyed<T, TKey>()` or `ResolveKeyedNullable<T, TKey>()`, pass `Keyed<T, TKey>` as the type argument to the dependency resolver methods (e.g., `d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>()`). The source generator emits this automatically for `[Keyed(typeof(TKey))]` parameters and `required` members.
+Note: For keyed dependencies resolved via `ResolveKeyed<T, TKey>()`, `ResolveKeyedNullable<T, TKey>()`, or `ResolveAllKeyed<T, TKey>()`, pass `Keyed<T, TKey>` as the type argument to the dependency resolver methods (e.g., `d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>()` or `d.AllConstructorDependency<Keyed<IStorage, PrimaryKey>>()`). The source generator emits this automatically for `[Keyed(typeof(TKey))]` parameters, collection parameters, and `required` members.
 
 ## Inject
 
@@ -627,17 +627,22 @@ public struct SecondaryKey { }
 
 b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
 b.BindKeyed<IStorage, CloudStorage, SecondaryKey>().Default().FromConstructor();
+
+// Remove or replace keyed bindings during installation
+b.UnbindKeyed<IStorage, SecondaryKey>();
+b.RebindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
 ```
 
 ### Source generator
 
-You can inject keyed dependencies into constructor or method parameters using the `[Keyed]` attribute:
+You can inject keyed dependencies (including collections) into constructor or method parameters using the `[Keyed]` attribute:
 
 ```csharp
 [ManualDi]
 public class StorageConsumer(
     [Keyed(typeof(PrimaryKey))] IStorage primaryStorage,
-    [Keyed(typeof(SecondaryKey))] IStorage? secondaryStorage)
+    [Keyed(typeof(SecondaryKey))] IStorage? secondaryStorage,
+    [Keyed(typeof(PrimaryKey))] IReadOnlyList<IStorage> primaryStorages)
 {
 }
 ```
@@ -965,6 +970,32 @@ Resolve a keyed reference type instance from the container bound with `BindKeyed
 ```csharp
 IStorage? secondaryStorage = container.ResolveKeyedNullable<IStorage, SecondaryKey>();
 ```
+
+## TryResolveKeyed
+
+Resolve a keyed instance from the container bound with `BindKeyed`. Returns true if found and false if not.
+
+```csharp
+bool found = container.TryResolveKeyed<IStorage, PrimaryKey>(out IStorage? primaryStorage);
+```
+
+## WouldResolveKeyed
+
+Checks whether a keyed binding for the given apparent type and key is registered on the container or any parent container without resolving it.
+
+```csharp
+bool isBound = container.WouldResolveKeyed<IStorage, PrimaryKey>();
+```
+
+## ResolveAllKeyed
+
+Resolve all registered keyed instances for the given apparent type and key from the container (including parent containers). If no instances are available the list is empty.
+
+```csharp
+List<IStorage> primaryStorages = container.ResolveAllKeyed<IStorage, PrimaryKey>();
+```
+
+When calling `ResolveAllKeyed<T, TKey>()` inside a manual `FromMethod`/`FromMethodAsync` binding in `ManualDi.Async`, pair it with `.DependsOn(d => d.AllConstructorDependency<Keyed<T, TKey>>())` so all matching keyed bindings are created before the consumer.
 
 # On-Demand Injection (ManualDiInjector)
 

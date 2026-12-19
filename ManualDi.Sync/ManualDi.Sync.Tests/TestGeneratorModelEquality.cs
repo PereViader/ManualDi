@@ -120,6 +120,9 @@ public class TestGeneratorModelEquality
 
         var res1 = new ManualDiSourceGenerator.EnumerableResolution("List", info1);
         var res2 = new ManualDiSourceGenerator.EnumerableResolution("List", info2);
+        var resKeyA1 = new ManualDiSourceGenerator.EnumerableResolution("List", info1, "KeyA");
+        var resKeyA2 = new ManualDiSourceGenerator.EnumerableResolution("List", info2, "KeyA");
+        var resKeyB = new ManualDiSourceGenerator.EnumerableResolution("List", info1, "KeyB");
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
@@ -128,6 +131,10 @@ public class TestGeneratorModelEquality
         Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffElementNullable)));
         Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffElementType)));
         Assert.That(res1, Is.Not.EqualTo(new ManualDiSourceGenerator.EnumerableResolution("List", infoDiffIsArray)));
+        Assert.That(res1, Is.Not.EqualTo(resKeyA1));
+        Assert.That(resKeyA1, Is.EqualTo(resKeyA2));
+        Assert.That(resKeyA1.GetHashCode(), Is.EqualTo(resKeyA2.GetHashCode()));
+        Assert.That(resKeyA1, Is.Not.EqualTo(resKeyB));
     }
 
     [Test]

@@ -367,10 +367,9 @@ namespace ManualDi.Async.Generators
             {
                 reason = "the member type cannot be resolved as a generic type argument";
             }
-            else if (GeneratorHelpers.IsContainerOrCancellationToken(memberType, types) ||
-                     GeneratorHelpers.IsEnumerableType(memberType, types))
+            else if (GeneratorHelpers.IsContainerOrCancellationToken(memberType, types))
             {
-                reason = "IDiContainer, CancellationToken, and collection types cannot be keyed";
+                reason = "IDiContainer and CancellationToken types cannot be keyed";
             }
             else if (!hasManualDi)
             {
@@ -432,10 +431,9 @@ namespace ManualDi.Async.Generators
                             reason = $"'{typeSymbol.Name}' is abstract and FromConstructor is not generated";
                         }
                         else if (parameter.RefKind == RefKind.Out ||
-                                 GeneratorHelpers.IsContainerOrCancellationToken(parameter.Type, types) ||
-                                 GeneratorHelpers.IsEnumerableType(parameter.Type, types))
+                                 GeneratorHelpers.IsContainerOrCancellationToken(parameter.Type, types))
                         {
-                            reason = "out, IDiContainer, CancellationToken, and collection parameters cannot be keyed";
+                            reason = "out, IDiContainer, and CancellationToken parameters cannot be keyed";
                         }
                         else if (!isSelectedConstructor)
                         {
@@ -493,10 +491,9 @@ namespace ManualDi.Async.Generators
                             else if (method.Name == "Inject")
                             {
                                 if (parameter.RefKind == RefKind.Out ||
-                                    GeneratorHelpers.IsContainerOrCancellationToken(parameter.Type, types) ||
-                                    GeneratorHelpers.IsEnumerableType(parameter.Type, types))
+                                    GeneratorHelpers.IsContainerOrCancellationToken(parameter.Type, types))
                                 {
-                                    reason = "out, IDiContainer, CancellationToken, and collection parameters cannot be keyed";
+                                    reason = "out, IDiContainer, and CancellationToken parameters cannot be keyed";
                                 }
                                 else if (!isSelectedInjectMethod &&
                                          !(GeneratorHelpers.IsInjectMethodCandidate(method) && GeneratorHelpers.IsVirtualOrOverride(method)))

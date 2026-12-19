@@ -272,6 +272,34 @@ namespace ManualDi.Async
             diContainerBindings.RemoveBinding(typeof(TApparent));
             return diContainerBindings;
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static DiContainerBindings UnbindKeyed<TApparent, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent : class
+            where TKey : struct
+        {
+            diContainerBindings.RemoveKeyedBindings(typeof(Keyed<TApparent, TKey>), typeof(TApparent));
+            return diContainerBindings;
+        }
+
+        public static Binding<TConcrete> RebindKeyed<TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TConcrete : class
+            where TKey : struct
+        {
+            return diContainerBindings
+                .UnbindKeyed<TConcrete, TKey>()
+                .BindKeyed<TConcrete, TKey>();
+        }
+
+        public static Binding<TConcrete> RebindKeyed<TApparent, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent : class
+            where TConcrete : class, TApparent
+            where TKey : struct
+        {
+            return diContainerBindings
+                .UnbindKeyed<TApparent, TKey>()
+                .BindKeyed<TApparent, TConcrete, TKey>();
+        }
         
         
         public static Binding<TConcrete> Rebind<TConcrete>(this DiContainerBindings diContainerBindings)

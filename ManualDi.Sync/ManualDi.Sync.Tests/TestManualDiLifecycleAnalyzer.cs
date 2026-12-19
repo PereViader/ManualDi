@@ -697,9 +697,6 @@ public class TestManualDiLifecycleAnalyzer
                     public required int* PointerProp { get; init; }
 
                     [Keyed(typeof(KeyA))]
-                    public required List<Dep> ListProp { get; init; }
-
-                    [Keyed(typeof(KeyA))]
                     public required IDiContainer ContainerProp { get; init; }
 
                     [Keyed(typeof(KeyA))]
@@ -711,7 +708,6 @@ public class TestManualDiLifecycleAnalyzer
                         PrivateSetterProp = new Dep();
                         ReadonlyRequiredField = new Dep();
                         PointerProp = null;
-                        ListProp = new List<Dep>();
                         ContainerProp = null!;
                         CtProp = default;
                     }
@@ -759,9 +755,7 @@ public class TestManualDiLifecycleAnalyzer
                     public InvalidParamKeyed(
                         [Keyed(typeof(KeyA))] out Dep outDep,
                         [Keyed(typeof(KeyA))] IDiContainer container,
-                        [Keyed(typeof(KeyA))] CancellationToken ct,
-                        [Keyed(typeof(KeyA))] Dep[] arr,
-                        [Keyed(typeof(KeyA))] IReadOnlyList<Dep> list)
+                        [Keyed(typeof(KeyA))] CancellationToken ct)
                     {
                         outDep = new Dep();
                     }
@@ -769,8 +763,7 @@ public class TestManualDiLifecycleAnalyzer
                     public void Inject(
                         [Keyed(typeof(KeyA))] out Dep outDep,
                         [Keyed(typeof(KeyA))] IDiContainer container,
-                        [Keyed(typeof(KeyA))] CancellationToken ct,
-                        [Keyed(typeof(KeyA))] IEnumerable<Dep> items)
+                        [Keyed(typeof(KeyA))] CancellationToken ct)
                     {
                         outDep = new Dep();
                     }
@@ -816,7 +809,7 @@ public class TestManualDiLifecycleAnalyzer
         var mdi007 = diagnostics.Where(d => d.Id == "MDI007").ToList();
         var mdi008 = diagnostics.Where(d => d.Id == "MDI008").ToList();
 
-        Assert.That(mdi007, Has.Count.EqualTo(24));
+        Assert.That(mdi007, Has.Count.EqualTo(20));
         Assert.That(mdi007, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Error));
 
         Assert.That(mdi008, Has.Count.EqualTo(9));
@@ -828,6 +821,7 @@ public class TestManualDiLifecycleAnalyzer
     {
         const string code = """
             using System;
+            using System.Collections.Generic;
             using ManualDi.Sync;
 
             namespace TestNs
@@ -848,17 +842,24 @@ public class TestManualDiLifecycleAnalyzer
                     [Keyed(typeof(KeyA))]
                     public required Dep DerivedField;
 
+                    [Keyed(typeof(KeyA))]
+                    public required List<Dep> KeyedListProp { get; init; }
+
                     public ValidService(
                         [Keyed(typeof(KeyA))] Dep a,
                         [Keyed(typeof(KeyA))] ref Dep b,
-                        [Keyed(typeof(KeyA))] int[,] matrix)
+                        [Keyed(typeof(KeyA))] int[,] matrix,
+                        [Keyed(typeof(KeyA))] Dep[] arr,
+                        [Keyed(typeof(KeyA))] IReadOnlyList<Dep> list)
                     {
                     }
 
                     public void Inject(
                         [Keyed(typeof(KeyA))] Dep? a,
                         [Keyed(typeof(KeyA))] ref Dep b,
-                        [Keyed(typeof(KeyA))] int[,]? matrix)
+                        [Keyed(typeof(KeyA))] int[,]? matrix,
+                        [Keyed(typeof(KeyA))] IEnumerable<Dep> items,
+                        [Keyed(typeof(KeyA))] Dep[]? optArr)
                     {
                     }
 

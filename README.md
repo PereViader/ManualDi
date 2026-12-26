@@ -775,7 +775,6 @@ The available resolution methods available on `DiContainerBindings` are:
 - ResolveInstance
 - TryResolveInstance
 - ResolveInstanceNullable
-- ResolveInstanceNullableValue
 
 Bindings that are created using `FromInstance` can be resolved from `DiContainerBindings` after they have been bound. Keep in mind that instances are provided 'as is,' without any initialization or callbacks performed, because at the time of installation nothing will have been triggered yet.
 

@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 
 namespace ManualDi.Async
 {
@@ -12,23 +11,11 @@ namespace ManualDi.Async
         {
             return diContainer.WouldResolveContainer(typeof(T));
         }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool WouldResolveAsync<T>(this IDiContainer diContainer)
-            where T : class
-        {
-            return diContainer.WouldResolveContainer(typeof(Task<T>));
-        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool WouldResolve(this IDiContainer diContainer, Type type)
         {
             return diContainer.WouldResolveContainer(type);
-        }
-        
-        public static bool WouldResolveAsync(this IDiContainer diContainer, Type type)
-        {
-            return diContainer.WouldResolveContainer(typeof(Task<>).MakeGenericType(type));
         }
     }
 }

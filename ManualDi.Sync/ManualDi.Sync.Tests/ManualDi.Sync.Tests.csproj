@@ -25,7 +25,7 @@
   <ItemGroup>
     <Compile Update="TestSourceGenerator.Source.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <DependentUpon>TestsSourceGenerator.cs</DependentUpon>
+      <DependentUpon>TestSourceGenerator.cs</DependentUpon>
     </Compile>
   </ItemGroup>
   

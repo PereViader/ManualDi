@@ -29,6 +29,7 @@ namespace ManualDi.Async.Unity3d
             }
             bindings.Install(this);
             Container = await InitiateWrapper(bindings.Build(ct));
+            OnInitiated(Container);
         }
 
         /// <summary>
@@ -54,70 +55,41 @@ namespace ManualDi.Async.Unity3d
             {
                 Container = null;
                 Data = default;
+                OnDisposed();
                 _isDisposing = false;
             }
+        }
+
+        private protected virtual void OnInitiated(IDiContainer container)
+        {
+        }
+
+        private protected virtual void OnDisposed()
+        {
         }
 
         public abstract void Install(DiContainerBindings b);
     }
 
-    public abstract class ScriptableObjectSubordinateEntryPoint<TData, TContext> : ScriptableObject, IInstaller, IAsyncDisposable
+    public abstract class ScriptableObjectSubordinateEntryPoint<TData, TContext> : ScriptableObjectSubordinateEntryPoint<TData>
         where TContext : class
     {
-        public bool IsInitialized => Container is not null;
-        public IDiContainer? Container { get; private set; }
         public TContext? Context { get; private set; }
-        public TData? Data { get; private set; }
 
-        private bool _isDisposing;
-
-        public async ValueTask<TContext> Initiate(TData data, CancellationToken ct)
+        public new async ValueTask<TContext> Initiate(TData data, CancellationToken ct)
         {
-            if (IsInitialized)
-            {
-                throw new InvalidOperationException("Context is already initialized");
-            }
-
-            Data = data;
-
-            var bindings = new DiContainerBindings();
-            if (Data is IInstaller dataInstaller)
-            {
-                bindings.Install(dataInstaller);
-            }
-            bindings.Install(this);
-            Container = await InitiateWrapper(bindings.Build(ct));
-
-            Context = Container.Resolve<TContext>();
-
-            return Context;
+            await base.Initiate(data, ct);
+            return Context!;
         }
 
-        protected virtual ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)
+        private protected override void OnInitiated(IDiContainer container)
         {
-            return task;
+            Context = container.Resolve<TContext>();
         }
 
-        public async ValueTask DisposeAsync()
+        private protected override void OnDisposed()
         {
-            if (_isDisposing || Container is null)
-            {
-                return;
-            }
-            _isDisposing = true;
-            try
-            {
-                await Container.DisposeAsync();
-            }
-            finally
-            {
-                Container = null;
-                Data = default;
-                Context = default;
-                _isDisposing = false;
-            }
+            Context = default;
         }
-
-        public abstract void Install(DiContainerBindings b);
     }
 }

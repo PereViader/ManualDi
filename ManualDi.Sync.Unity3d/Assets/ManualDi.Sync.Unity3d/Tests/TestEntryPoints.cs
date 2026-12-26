@@ -432,6 +432,38 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
         }
 
         [Test]
+        public void MonoBehaviourSubordinateEntryPoint_TDataTContext_ViaBaseReference_SetsAndClearsContext()
+        {
+            var go = new GameObject("SubordinateDataContextBase");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataContextEntryPoint>();
+                entryPoint.OnInstall = (data, b) =>
+                {
+                    b.Bind<TestContext>().FromInstance(new TestContext(data!.Value));
+                };
+
+                MonoBehaviourSubordinateEntryPoint<TestData> asBase = entryPoint;
+                asBase.Initiate(new TestData("via_base"));
+
+                Assert.That(entryPoint.IsInitialized, Is.True);
+                Assert.That(entryPoint.Context, Is.Not.Null);
+                Assert.That(entryPoint.Context!.Value, Is.EqualTo("via_base"));
+
+                asBase.Dispose();
+
+                Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void ScriptableObjectRootEntryPoint_InitiateAndDispose_ManagesLifecycleAndReInitiate()
         {
             var so = ScriptableObject.CreateInstance<TestScriptableObjectRootEntryPoint>();
@@ -591,6 +623,37 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
             finally
             {
                 Object.DestroyImmediate(soInstaller);
+                Object.DestroyImmediate(soData);
+            }
+        }
+
+        [Test]
+        public void ScriptableObjectSubordinateEntryPoint_TDataTContext_ViaBaseReference_SetsAndClearsContext()
+        {
+            var soData = ScriptableObject.CreateInstance<TestScriptableObjectSubordinateDataContextEntryPoint>();
+            try
+            {
+                soData.OnInstall = (data, b) =>
+                {
+                    b.Bind<TestContext>().FromInstance(new TestContext(data!.Value));
+                };
+
+                ScriptableObjectSubordinateEntryPoint<TestData> asBase = soData;
+                asBase.Initiate(new TestData("so_via_base"));
+
+                Assert.That(soData.IsInitialized, Is.True);
+                Assert.That(soData.Context, Is.Not.Null);
+                Assert.That(soData.Context!.Value, Is.EqualTo("so_via_base"));
+
+                asBase.Dispose();
+
+                Assert.That(soData.Context, Is.Null);
+                Assert.That(soData.Data, Is.Null);
+                Assert.That(soData.Container, Is.Null);
+                Assert.That(soData.IsInitialized, Is.False);
+            }
+            finally
+            {
                 Object.DestroyImmediate(soData);
             }
         }

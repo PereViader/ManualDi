@@ -65,20 +65,44 @@ namespace ManualDi.Async
         public void ResolveDependencies(IDependencyResolver resolver)
         {
             parentResolver = resolver;
-            
-            foreach (var node in bindingsByType.Values)
+            HashSet<Binding>? visited = null;
+            try
             {
-                injectedBinding = node.Binding;
-                injectedBinding.Dependencies?.Invoke(this);
-
-                BindingChainNode? current = node.Next;
-                while (current is not null)
+                foreach (var node in bindingsByType.Values)
                 {
-                    injectedBinding = current.Binding;
-                    injectedBinding.Dependencies?.Invoke(this);
-                    current = current.Next;
+                    InvokeDependencies(node.Binding, ref visited);
+
+                    BindingChainNode? current = node.Next;
+                    while (current is not null)
+                    {
+                        InvokeDependencies(current.Binding, ref visited);
+                        current = current.Next;
+                    }
                 }
             }
+            finally
+            {
+                parentResolver = null;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void InvokeDependencies(Binding binding, ref HashSet<Binding>? visited)
+        {
+            var dependencies = binding.Dependencies;
+            if (dependencies is null)
+            {
+                return;
+            }
+
+            visited ??= new HashSet<Binding>();
+            if (!visited.Add(binding))
+            {
+                return;
+            }
+
+            injectedBinding = binding;
+            dependencies.Invoke(this);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

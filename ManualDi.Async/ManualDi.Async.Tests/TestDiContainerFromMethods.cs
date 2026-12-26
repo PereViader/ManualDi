@@ -128,7 +128,7 @@ public class TestDiContainerFromMethods
     }
 
     [Test]
-    public void TestFromSubContainerResolveDependencies()
+    public void TestBindSubContainerDependencies()
     {
         var dependencies = new DiContainerBindings()
             .Install(InstallSubContainerDependencies)
@@ -150,7 +150,7 @@ public class TestDiContainerFromMethods
     }
 
     [Test]
-    public async Task TestFromSubContainerResolve()
+    public async Task TestBindSubContainer()
     {
         await using var container = await new DiContainerBindings().Install(b =>
         {
@@ -277,29 +277,26 @@ public class TestDiContainerFromMethods
     }
 
     [Test]
-    public async Task TestFromSubContainerResolve_WithPriorSyncInject_ExecutesSyncInjectThenSubContainerInject()
+    public async Task TestBindSubContainer_WithOuterSyncInject_ExecutesSubContainerInjectThenOuterSyncInject()
     {
         var events = new List<string>();
 
-#pragma warning disable CS0618 // Type or member is obsolete
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<object>()
-                .Inject((_, _) => events.Add("prior_sync_inject"))
-                .FromSubContainerResolve(sub =>
+            b.BindSubContainer<object>(sub =>
                 {
                     sub.Bind<object>()
                         .FromInstance(new object())
                         .Inject((_, _) => events.Add("sub_sync_inject"));
                 })
+                .Inject((_, _) => events.Add("outer_sync_inject"))
                 .Initialize(_ => events.Add("parent_initialize"));
         }).Build(CancellationToken.None);
-#pragma warning restore CS0618
 
         Assert.That(events, Is.EqualTo(new[]
         {
-            "prior_sync_inject",
             "sub_sync_inject",
+            "outer_sync_inject",
             "parent_initialize",
         }));
     }

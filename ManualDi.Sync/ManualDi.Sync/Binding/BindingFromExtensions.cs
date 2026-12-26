@@ -1,4 +1,3 @@
-using System;
 using System.Runtime.CompilerServices;
 
 namespace ManualDi.Sync
@@ -13,30 +12,6 @@ namespace ManualDi.Sync
             FromDelegate fromDelegate = static c => c.Resolve<TConcrete>();
             binding.FromDelegate = fromDelegate;
             return binding;
-        }
-        
-        [Obsolete("Use b.BindSubContainer<TApparent>(...) instead, when using this this method, it will not have access to b.ResolveInstance<TConfig> present on the parent DiContainerBindings")]
-        public static Binding<TConcrete> FromSubContainerResolve<TConcrete>(
-            this Binding<TConcrete> binding,
-            InstallDelegate installDelegate
-        )
-            where TConcrete : class
-        {
-            return new DiContainerBindings()
-                .Install(installDelegate)
-                .BindAsSubContainer(binding, withParent: true);
-        }
-        
-        [Obsolete("Use b.BindSubContainer<TApparent>(...) instead, when using this this method, it will not have access to b.ResolveInstance<TConfig> present on the parent DiContainerBindings")]
-        public static Binding<TConcrete> FromIsolatedSubContainerResolve<TConcrete>(
-            this Binding<TConcrete> binding,
-            InstallDelegate installDelegate
-        )
-            where TConcrete : class
-        {
-            return new DiContainerBindings()
-                .Install(installDelegate)
-                .BindAsSubContainer(binding, withParent: false);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

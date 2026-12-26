@@ -74,33 +74,5 @@ namespace ManualDi.Async
                 .FromMethod(static c => c.Resolve<TConcrete>())
                 .DependsOn(static d => d.ConstructorDependency<TConcrete>());
         }
-        
-        [Obsolete("Use b.BindSubContainer<TApparent>(...) instead, when using this this method, it will not have access to b.ResolveInstance<TConfig> present on the parent DiContainerBindings")]
-        public static Binding<TConcrete> FromSubContainerResolve<TConcrete>(
-            this Binding<TConcrete> binding,
-            InstallDelegate installDelegate
-        )
-            where TConcrete : class
-        {
-            return new DiContainerBindings()
-                .Install(installDelegate)
-                .BindAsSubContainer(binding, withParent: true);
-        }
-        
-        /// <summary>
-        /// Creates a subcontainer and resolves the apparent type from it
-        /// The object graph must be self sufficient and not depend on the parent container 
-        /// </summary>
-        [Obsolete("Use b.BindSubContainer<TApparent>(...) instead, when using this this method, it will not have access to b.ResolveInstance<TConfig> present on the parent DiContainerBindings")]
-        public static Binding<TConcrete> FromIsolatedSubContainerResolve<TConcrete>(
-            this Binding<TConcrete> binding,
-            InstallDelegate installDelegate
-        )
-            where TConcrete : class
-        {
-            return new DiContainerBindings()
-                .Install(installDelegate)
-                .BindAsSubContainer(binding, withParent: false);
-        }
     }
 }

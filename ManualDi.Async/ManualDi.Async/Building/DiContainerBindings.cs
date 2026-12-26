@@ -177,12 +177,6 @@ namespace ManualDi.Async
         {
             injectDelegates.Add(containerDelegate);
         }
-        
-        [Obsolete("Use QueueInject instead")]
-        public void QueueInjection(ContainerDelegate containerDelegate)
-        {
-            QueueInject(containerDelegate);
-        }
 
         public void QueueInitialize(ContainerDelegate containerDelegate)
         {

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -117,5 +118,167 @@ public class TestContainerLifecycle
             child1.Dispose();
             child1Child.DisposeAsync();
         });
+    }
+
+    private sealed class CaptureTarget
+    {
+        public int Hits;
+    }
+
+    private sealed class SubRoot
+    {
+    }
+
+    private sealed class AsyncCreated
+    {
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<(
+        IDiContainer Container,
+        WeakReference DependsRef,
+        WeakReference FromRef,
+        WeakReference FromAsyncRef,
+        WeakReference InjectRef,
+        WeakReference InitRef,
+        WeakReference InitAsyncRef,
+        WeakReference SubBindingsRef,
+        WeakReference SubDependsRef,
+        WeakReference SubFromAsyncRef,
+        WeakReference SubInjectRef,
+        WeakReference SubInitAsyncRef)> BuildContainerWithCapturedReferencesAsync()
+    {
+        var dependsCapture = new CaptureTarget();
+        var fromCapture = new CaptureTarget();
+        var fromAsyncCapture = new CaptureTarget();
+        var injectCapture = new CaptureTarget();
+        var initCapture = new CaptureTarget();
+        var initAsyncCapture = new CaptureTarget();
+        var subDependsCapture = new CaptureTarget();
+        var subFromAsyncCapture = new CaptureTarget();
+        var subInjectCapture = new CaptureTarget();
+        var subInitAsyncCapture = new CaptureTarget();
+        WeakReference? subBindingsRef = null;
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<string>().FromInstance("from-instance");
+            b.Bind<object>()
+                .DependsOn(d =>
+                {
+                    dependsCapture.Hits++;
+                    d.ConstructorDependency<string>();
+                })
+                .FromMethod(_ =>
+                {
+                    fromCapture.Hits++;
+                    return new object();
+                })
+                .Inject((_, _) => injectCapture.Hits++)
+                .Initialize(_ => initCapture.Hits++);
+
+            b.Bind<AsyncCreated>()
+                .FromMethodAsync(async (_, _) =>
+                {
+                    await Task.Yield();
+                    fromAsyncCapture.Hits++;
+                    return new AsyncCreated();
+                })
+                .InitializeAsync(async (_, _) =>
+                {
+                    await Task.Yield();
+                    initAsyncCapture.Hits++;
+                });
+
+            b.Bind<object>()
+                .FromInstance("multi-second");
+
+            b.BindSubContainer<SubRoot>(sub =>
+            {
+                subBindingsRef = new WeakReference(sub);
+                sub.Bind<SubRoot>()
+                    .DependsOn(d =>
+                    {
+                        subDependsCapture.Hits++;
+                        d.ConstructorDependency<string>();
+                    })
+                    .FromMethodAsync(async (_, _) =>
+                    {
+                        await Task.Yield();
+                        subFromAsyncCapture.Hits++;
+                        return new SubRoot();
+                    })
+                    .Inject((_, _) => subInjectCapture.Hits++)
+                    .InitializeAsync(async (_, _) =>
+                    {
+                        await Task.Yield();
+                        subInitAsyncCapture.Hits++;
+                    });
+            });
+        }).Build(CancellationToken.None);
+
+        return (
+            container,
+            new WeakReference(dependsCapture),
+            new WeakReference(fromCapture),
+            new WeakReference(fromAsyncCapture),
+            new WeakReference(injectCapture),
+            new WeakReference(initCapture),
+            new WeakReference(initAsyncCapture),
+            subBindingsRef!,
+            new WeakReference(subDependsCapture),
+            new WeakReference(subFromAsyncCapture),
+            new WeakReference(subInjectCapture),
+            new WeakReference(subInitAsyncCapture));
+    }
+
+    [Test]
+    public async Task TestBuildReleasesBuildTimeReferences()
+    {
+        var (
+            container,
+            dependsRef,
+            fromRef,
+            fromAsyncRef,
+            injectRef,
+            initRef,
+            initAsyncRef,
+            subBindingsRef,
+            subDependsRef,
+            subFromAsyncRef,
+            subInjectRef,
+            subInitAsyncRef) = await BuildContainerWithCapturedReferencesAsync();
+
+        // Yield so any synchronous continuation chain from Task.Yield() inside Build() unwinds
+        // its completed AsyncStateMachineBox frames off the thread pool stack before collecting.
+        await Task.Yield();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(dependsRef.IsAlive, Is.False, "dependsRef");
+            Assert.That(fromRef.IsAlive, Is.False, "fromRef");
+            Assert.That(fromAsyncRef.IsAlive, Is.False, "fromAsyncRef");
+            Assert.That(injectRef.IsAlive, Is.False, "injectRef");
+            Assert.That(initRef.IsAlive, Is.False, "initRef");
+            Assert.That(initAsyncRef.IsAlive, Is.False, "initAsyncRef");
+            Assert.That(subBindingsRef.IsAlive, Is.False, "subBindingsRef");
+            Assert.That(subDependsRef.IsAlive, Is.False, "subDependsRef");
+            Assert.That(subFromAsyncRef.IsAlive, Is.False, "subFromAsyncRef");
+            Assert.That(subInjectRef.IsAlive, Is.False, "subInjectRef");
+            Assert.That(subInitAsyncRef.IsAlive, Is.False, "subInitAsyncRef");
+        });
+
+        Assert.That(container.Resolve<string>(), Is.EqualTo("from-instance"));
+        Assert.That(container.ResolveAll<object>().Count, Is.EqualTo(2));
+        Assert.That(container.Resolve<AsyncCreated>(), Is.Not.Null);
+        Assert.That(container.Resolve<SubRoot>(), Is.Not.Null);
+        Assert.That(((DiContainer)container).GetFailureDebugReport(), Is.Empty);
+
+        GC.KeepAlive(container);
+        await container.DisposeAsync();
     }
 }

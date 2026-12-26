@@ -120,20 +120,35 @@ namespace ManualDi.Generators
 
         public ITypeSymbol? TryGetEnumerableType(ITypeSymbol typeSymbol)
         {
+            return TryGetEnumerableType(typeSymbol, out _);
+        }
+
+        public ITypeSymbol? TryGetEnumerableType(ITypeSymbol typeSymbol, out bool isInvariant)
+        {
             if (typeSymbol is INamedTypeSymbol namedTypeSymbol && namedTypeSymbol.IsGenericType)
             {
                 var origDef = namedTypeSymbol.OriginalDefinition;
-                if (origDef.SpecialType is
-                        SpecialType.System_Collections_Generic_IEnumerable_T or
-                        SpecialType.System_Collections_Generic_IList_T or
-                        SpecialType.System_Collections_Generic_ICollection_T or
-                        SpecialType.System_Collections_Generic_IReadOnlyList_T or
-                        SpecialType.System_Collections_Generic_IReadOnlyCollection_T ||
-                    SymbolEqualityComparer.Default.Equals(origDef, _list))
+                switch (origDef.SpecialType)
                 {
+                    case SpecialType.System_Collections_Generic_IEnumerable_T:
+                    case SpecialType.System_Collections_Generic_IReadOnlyList_T:
+                    case SpecialType.System_Collections_Generic_IReadOnlyCollection_T:
+                        isInvariant = false;
+                        return namedTypeSymbol.TypeArguments[0];
+                    case SpecialType.System_Collections_Generic_IList_T:
+                    case SpecialType.System_Collections_Generic_ICollection_T:
+                        isInvariant = true;
+                        return namedTypeSymbol.TypeArguments[0];
+                }
+
+                if (SymbolEqualityComparer.Default.Equals(origDef, _list))
+                {
+                    isInvariant = true;
                     return namedTypeSymbol.TypeArguments[0];
                 }
             }
+
+            isInvariant = false;
             return null;
         }
 

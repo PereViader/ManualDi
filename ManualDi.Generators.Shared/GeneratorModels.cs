@@ -101,7 +101,7 @@ namespace ManualDi.Generators
 
     internal sealed record EnumerableInfo(
         bool IsListNullable,
-        bool IsElementNullable,
+        bool RequiresElementConversion,
         string ElementTypeWithNullability,
         bool IsArray
     );

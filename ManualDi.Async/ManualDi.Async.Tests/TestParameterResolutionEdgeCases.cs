@@ -764,16 +764,32 @@ namespace ManualDi.Async.Tests
                     public class ValueTypeDep
                     {
                         public required int RequiredValue { get; init; }
-                        public ValueTypeDep(int a, int? b, [Keyed(typeof(MyKey))] int? c, List<int> d) { }
-                        public void Inject(int a, int? b, [Keyed(typeof(MyKey))] int? c, List<int> d) { }
+                        public ValueTypeDep(
+                            int a,
+                            int? b,
+                            [Keyed(typeof(MyKey))] int? c,
+                            List<int> d,
+                            IEnumerable<int?> e,
+                            IReadOnlyList<int?> f,
+                            IReadOnlyCollection<int?> g,
+                            int?[] h) { }
+                        public void Inject(
+                            int a,
+                            int? b,
+                            [Keyed(typeof(MyKey))] int? c,
+                            List<int> d,
+                            IEnumerable<int?> e,
+                            IReadOnlyList<int?> f,
+                            IReadOnlyCollection<int?> g,
+                            int?[] h) { }
                     }
 
                     [ManualDi]
                     [ManualDiInjectable]
                     public class UnconstrainedGenericDep<T>
                     {
-                        public UnconstrainedGenericDep(T a, T? b) { }
-                        public void Inject(T a, T? b) { }
+                        public UnconstrainedGenericDep(T a, T? b, IEnumerable<T?> c, T?[] d) { }
+                        public void Inject(T a, T? b, IEnumerable<T?> c, T?[] d) { }
                     }
                 }
                 """;
@@ -785,6 +801,248 @@ namespace ManualDi.Async.Tests
             var (_, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, LanguageVersion.Preview);
             Assert.That(injDiagnostics, Is.Not.Empty);
             Assert.That(injDiagnostics.All(d => d.Id == "CS0452"), Is.True, string.Join("\n", injDiagnostics));
+        }
+
+        [ManualDi]
+        public class NullableElementCollectionsConsumer
+        {
+            public IEnumerable<IntBox?> CtorEnumerable { get; }
+            public IReadOnlyList<IntBox?> CtorReadOnlyList { get; }
+            public IReadOnlyCollection<IntBox?> CtorReadOnlyCollection { get; }
+            public IntBox?[] CtorArray { get; }
+            public List<IntBox?> CtorList { get; }
+            public IList<IntBox?> CtorIList { get; }
+            public ICollection<IntBox?> CtorICollection { get; }
+            public IReadOnlyList<LongBox?>? MissingReadOnlyList { get; }
+            public List<LongBox?>? MissingList { get; }
+            public required IReadOnlyList<IntBox?> RequiredReadOnlyList { get; init; }
+            public required List<IntBox?> RequiredList { get; init; }
+
+            public NullableElementCollectionsConsumer(
+                IEnumerable<IntBox?> ctorEnumerable,
+                IReadOnlyList<IntBox?> ctorReadOnlyList,
+                IReadOnlyCollection<IntBox?> ctorReadOnlyCollection,
+                IntBox?[] ctorArray,
+                List<IntBox?> ctorList,
+                IList<IntBox?> ctorIList,
+                ICollection<IntBox?> ctorICollection,
+                IReadOnlyList<LongBox?>? missingReadOnlyList,
+                List<LongBox?>? missingList)
+            {
+                CtorEnumerable = ctorEnumerable;
+                CtorReadOnlyList = ctorReadOnlyList;
+                CtorReadOnlyCollection = ctorReadOnlyCollection;
+                CtorArray = ctorArray;
+                CtorList = ctorList;
+                CtorIList = ctorIList;
+                CtorICollection = ctorICollection;
+                MissingReadOnlyList = missingReadOnlyList;
+                MissingList = missingList;
+            }
+        }
+
+        [Test]
+        public async Task Runtime_NullableElementCollections_ResolveCovariantAndInvariantTypes()
+        {
+            await using var container = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IntBox>().FromInstance(new IntBox(1));
+                b.Bind<IntBox>().FromInstance(new IntBox(2));
+                b.Bind<NullableElementCollectionsConsumer>().Default().FromConstructor();
+            }).Build(CancellationToken.None);
+
+            var consumer = container.Resolve<NullableElementCollectionsConsumer>();
+            var expected = new IntBox?[] { new IntBox(1), new IntBox(2) };
+
+            Assert.That(consumer.CtorEnumerable, Is.EqualTo(expected));
+            Assert.That(consumer.CtorReadOnlyList, Is.EqualTo(expected));
+            Assert.That(consumer.CtorReadOnlyCollection, Is.EqualTo(expected));
+            Assert.That(consumer.CtorArray, Is.EqualTo(expected));
+            Assert.That(consumer.CtorList, Is.EqualTo(expected));
+            Assert.That(consumer.CtorIList, Is.EqualTo(expected));
+            Assert.That(consumer.CtorICollection, Is.EqualTo(expected));
+            Assert.That(consumer.RequiredReadOnlyList, Is.EqualTo(expected));
+            Assert.That(consumer.RequiredList, Is.EqualTo(expected));
+            Assert.That(consumer.MissingReadOnlyList, Is.Null);
+            Assert.That(consumer.MissingList, Is.Null);
+        }
+
+        [TestCase(LanguageVersion.CSharp9)]
+        [TestCase(LanguageVersion.Preview)]
+        public void Generator_NullableElementCollections_AvoidConvertAllForCovariant_AndCompileWithZeroWarnings(LanguageVersion languageVersion)
+        {
+            var requiredCovariantMembers = languageVersion == LanguageVersion.Preview
+                ? """
+                        public required IEnumerable<Foo?> ReqEnum { get; init; }
+                        public required IReadOnlyList<Foo?> ReqReadOnlyList { get; init; }
+                        public required IReadOnlyCollection<Foo?> ReqReadOnlyCollection { get; init; }
+                        public required Foo?[] ReqArray { get; init; }
+                """
+                : "";
+            var requiredInvariantMembers = languageVersion == LanguageVersion.Preview
+                ? """
+                        public required List<Foo?> ReqList { get; init; }
+                        public required IList<Foo?> ReqIList { get; init; }
+                        public required ICollection<Foo?> ReqICollection { get; init; }
+                """
+                : "";
+
+            var code = $$"""
+                using System.Collections.Generic;
+                using ManualDi.Async;
+
+                namespace TestNamespace
+                {
+                    public struct KeyA { }
+                    public class Foo { }
+
+                    [ManualDi]
+                    public class CovariantOnly
+                    {
+                {{requiredCovariantMembers}}
+                        public CovariantOnly(
+                            IEnumerable<Foo?> a,
+                            IReadOnlyList<Foo?> b,
+                            IReadOnlyCollection<Foo?> c,
+                            Foo?[] d,
+                            IEnumerable<Foo?>? e,
+                            IReadOnlyList<Foo?>? f,
+                            IReadOnlyCollection<Foo?>? g,
+                            Foo?[]? h,
+                            [Keyed(typeof(KeyA))] IEnumerable<Foo?> i,
+                            [Keyed(typeof(KeyA))] IReadOnlyList<Foo?> j,
+                            [Keyed(typeof(KeyA))] IReadOnlyCollection<Foo?> k,
+                            [Keyed(typeof(KeyA))] Foo?[] l,
+                            ref IEnumerable<Foo?> m,
+                            ref IReadOnlyList<Foo?> n,
+                            ref IReadOnlyCollection<Foo?> o,
+                            ref Foo?[] p) { }
+
+                        public void Inject(
+                            IEnumerable<Foo?> a,
+                            IReadOnlyList<Foo?> b,
+                            IReadOnlyCollection<Foo?> c,
+                            Foo?[] d,
+                            ref IEnumerable<Foo?> e,
+                            ref Foo?[] f) { }
+                    }
+
+                    [ManualDi]
+                    public class InvariantOnly
+                    {
+                {{requiredInvariantMembers}}
+                        public InvariantOnly(
+                            List<Foo?> a,
+                            IList<Foo?> b,
+                            ICollection<Foo?> c,
+                            List<Foo?>? d,
+                            IList<Foo?>? e,
+                            ICollection<Foo?>? f,
+                            [Keyed(typeof(KeyA))] List<Foo?> g,
+                            [Keyed(typeof(KeyA))] IList<Foo?> h,
+                            [Keyed(typeof(KeyA))] ICollection<Foo?> i,
+                            ref List<Foo?> j,
+                            ref IList<Foo?> k,
+                            ref ICollection<Foo?> l) { }
+
+                        public void Inject(
+                            List<Foo?> a,
+                            IList<Foo?> b,
+                            ICollection<Foo?> c) { }
+                    }
+
+                    [ManualDi]
+                    public class GenericCovariant<T> where T : class
+                    {
+                        public GenericCovariant(
+                            IEnumerable<T?> a,
+                            IReadOnlyList<T?> b,
+                            IReadOnlyCollection<T?> c,
+                            T?[] d) { }
+                    }
+
+                    [ManualDi]
+                    public class GenericInvariant<T> where T : class
+                    {
+                        public GenericInvariant(
+                            List<T?> a,
+                            IList<T?> b,
+                            ICollection<T?> c) { }
+                    }
+
+                    [ManualDiInjectable]
+                    public class InjectableCovariant
+                    {
+                        public void Inject(
+                            IEnumerable<Foo?> a,
+                            IReadOnlyList<Foo?> b,
+                            IReadOnlyCollection<Foo?> c,
+                            Foo?[] d,
+                            [Keyed(typeof(KeyA))] Foo?[]? e,
+                            ref IReadOnlyList<Foo?> f) { }
+                    }
+
+                    [ManualDiInjectable]
+                    public class InjectableInvariant
+                    {
+                        public void Inject(
+                            List<Foo?> a,
+                            IList<Foo?> b,
+                            ICollection<Foo?> c,
+                            [Keyed(typeof(KeyA))] List<Foo?>? d) { }
+                    }
+                }
+                """;
+
+            var (diGenerated, diDiagnostics) = GeneratorTestHelper.Generate(code, languageVersion);
+            Assert.That(diDiagnostics, Is.Empty, "ManualDi diagnostics:\n" + string.Join("\n", diDiagnostics));
+
+            var diList = diGenerated.ToList();
+            Assert.That(diList.Single(x => x.Contains("CovariantOnly_Extensions")), Does.Not.Contain("ConvertAll"));
+            Assert.That(diList.Single(x => x.Contains("GenericCovariant_T_Extensions")), Does.Not.Contain("ConvertAll"));
+
+            var invariantDi = diList.Single(x => x.Contains("InvariantOnly_Extensions"));
+            Assert.That(invariantDi, Does.Contain(".ConvertAll<global::TestNamespace.Foo?>(static x => x)"));
+            Assert.That(invariantDi, Does.Not.Contain("(x => x)"));
+
+            var genericInvariantDi = diList.Single(x => x.Contains("GenericInvariant_T_Extensions"));
+            Assert.That(genericInvariantDi, Does.Contain(".ConvertAll<T?>(static x => x)"));
+            Assert.That(genericInvariantDi, Does.Not.Contain("(x => x)"));
+
+            var (injGenerated, injDiagnostics) = GeneratorTestHelper.GenerateInjectable(code, languageVersion);
+            Assert.That(injDiagnostics, Is.Empty, "ManualDiInjectable diagnostics:\n" + string.Join("\n", injDiagnostics));
+
+            var injList = injGenerated.ToList();
+            Assert.That(injList.Single(x => x.Contains("public static class ") && x.Contains("InjectableCovariant_Injector")), Does.Not.Contain("ConvertAll"));
+
+            var invariantInj = injList.Single(x => x.Contains("public static class ") && x.Contains("InjectableInvariant_Injector"));
+            Assert.That(invariantInj, Does.Contain(".ConvertAll<global::TestNamespace.Foo?>(static x => x)"));
+            Assert.That(invariantInj, Does.Not.Contain("(x => x)"));
+
+            // Recompile with #pragma warning disable stripped and warnings-as-errors to verify no hidden nullability warnings (CS8619/CS8620/etc.)
+            var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(languageVersion);
+            var references = AppDomain.CurrentDomain
+                .GetAssemblies()
+                .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location) && !a.Location.Contains("ManualDi.Async.Tests.dll"))
+                .Select(a => (Microsoft.CodeAnalysis.MetadataReference)Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(a.Location))
+                .Append(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(IDiContainer).Assembly.Location))
+                .ToArray();
+
+            var trees = new[] { code }
+                .Concat(diList.Concat(injList).Select(s => s.Replace("#pragma warning disable", "")))
+                .Select(s => CSharpSyntaxTree.ParseText(s, parseOptions))
+                .ToArray();
+
+            var strictCompilation = CSharpCompilation.Create(
+                "StrictNullableCheck",
+                trees,
+                references,
+                new CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary)
+                    .WithNullableContextOptions(Microsoft.CodeAnalysis.NullableContextOptions.Enable)
+                    .WithGeneralDiagnosticOption(Microsoft.CodeAnalysis.ReportDiagnostic.Error));
+
+            var strictDiagnostics = strictCompilation.GetDiagnostics();
+            Assert.That(strictDiagnostics, Is.Empty, "Strict diagnostics (no #pragma warning disable):\n" + string.Join("\n", strictDiagnostics));
         }
     }
 }

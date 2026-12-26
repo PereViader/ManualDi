@@ -6,7 +6,7 @@ namespace ManualDi.Async
     /// Explicitly mark this class to be processed by the source generator.
     /// This attribute is required for the source generator to generate the Default/Inject/Initialize/Dispose binding methods.
     /// </summary>
-    [AttributeUsage(AttributeTargets.Class, AllowMultiple = false)]
+    [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class ManualDiAttribute : Attribute
     {
     }

@@ -280,6 +280,21 @@ public class TestsSourceGenerator
     }
 
     [Test]
+    public void ManualDiAttribute_InheritedIsFalse()
+    {
+        var attributeUsage = typeof(ManualDiAttribute).GetCustomAttribute<AttributeUsageAttribute>();
+        Assert.That(attributeUsage, Is.Not.Null);
+        Assert.That(attributeUsage!.Inherited, Is.False);
+        Assert.That(typeof(ManualDiAttributedBase).IsDefined(typeof(ManualDiAttribute), inherit: true), Is.True);
+        Assert.That(typeof(ManualDiUnattributedDerived).IsDefined(typeof(ManualDiAttribute), inherit: true), Is.False);
+    }
+
+    [ManualDi]
+    public class ManualDiAttributedBase { }
+
+    public class ManualDiUnattributedDerived : ManualDiAttributedBase { }
+
+    [Test]
     public void ManualDiSourceGenerator_CollidingNamespacesAndTypes_NoDiagnostics()
     {
         const string code = """

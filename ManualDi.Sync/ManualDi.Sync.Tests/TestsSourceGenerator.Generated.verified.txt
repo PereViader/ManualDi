@@ -758,8 +758,8 @@ namespace ManualDi.Sync
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> FromConstructor(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> binding)
         {
             return binding.FromMethod(static c => new global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency(
-                c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray(),
-                c.ResolveAll<string>().ConvertAll<string?>(x => x).ToArray())).SkipDisposable();
+                c.ResolveAll<object>().ToArray(),
+                c.ResolveAll<string>().ToArray())).SkipDisposable();
         }
 
         public static global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> Default(this global::ManualDi.Sync.Binding<global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency> binding)
@@ -776,8 +776,8 @@ namespace ManualDi.Sync
                 {
                     global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency to = (global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency)o;
                     to.Inject(
-                        c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray(),
-                        c.ResolveAll<string>().ConvertAll<string?>(x => x).ToArray());
+                        c.ResolveAll<object>().ToArray(),
+                        c.ResolveAll<string>().ToArray());
                 });
         }
     }
@@ -857,8 +857,8 @@ namespace ManualDi.Sync
             return binding.FromMethod(static c => new global::SomeNamespace.Subnamespace.ListInject(
                 c.ResolveAll<object>().ToArray(),
                 c.WouldResolve<object>() ? c.ResolveAll<object>().ToArray() : null,
-                c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray(),
-                c.WouldResolve<object>() ? c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray() : null,
+                c.ResolveAll<object>().ToArray(),
+                c.WouldResolve<object>() ? c.ResolveAll<object>().ToArray() : null,
                 c.ResolveAll<object>(),
                 c.ResolveAll<object>(),
                 c.ResolveAll<object>(),

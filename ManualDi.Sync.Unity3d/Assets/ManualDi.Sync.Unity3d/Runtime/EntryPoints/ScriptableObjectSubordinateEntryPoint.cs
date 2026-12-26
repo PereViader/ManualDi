@@ -8,14 +8,14 @@ namespace ManualDi.Sync.Unity3d
         public bool IsInitialized => Container is not null;
         public IDiContainer? Container { get; private set; }
         public TData? Data { get; private set; }
-        
+
         public void Initiate(TData data)
         {
             if (IsInitialized)
             {
                 throw new InvalidOperationException("Context is already initialized");
             }
-            
+
             Data = data;
 
             var bindings = new DiContainerBindings();
@@ -25,6 +25,7 @@ namespace ManualDi.Sync.Unity3d
             }
             bindings.Install(this);
             Container = bindings.Build();
+            OnInitiated(Container);
         }
 
         public void Dispose()
@@ -38,55 +39,39 @@ namespace ManualDi.Sync.Unity3d
             Container = null;
 
             Data = default;
+            OnDisposed();
+        }
+
+        private protected virtual void OnInitiated(IDiContainer container)
+        {
+        }
+
+        private protected virtual void OnDisposed()
+        {
         }
 
         public abstract void Install(DiContainerBindings b);
     }
-    
-    public abstract class ScriptableObjectSubordinateEntryPoint<TData, TContext> : ScriptableObject, IInstaller, IDisposable
+
+    public abstract class ScriptableObjectSubordinateEntryPoint<TData, TContext> : ScriptableObjectSubordinateEntryPoint<TData>
         where TContext : class
     {
-        public bool IsInitialized => Container is not null;
-        public IDiContainer? Container { get; private set; }
         public TContext? Context { get; private set; }
-        public TData? Data { get; private set; }
-        
-        public TContext Initiate(TData data)
+
+        public new TContext Initiate(TData data)
         {
-            if (IsInitialized)
-            {
-                throw new InvalidOperationException("Context is already initialized");
-            }
-            
-            Data = data;
-
-            var bindings = new DiContainerBindings();
-            if (Data is IInstaller dataInstaller)
-            {
-                bindings.Install(dataInstaller);
-            }
-            bindings.Install(this);
-            Container = bindings.Build();
-
-            Context = Container.Resolve<TContext>();
-
-            return Context;
+            base.Initiate(data);
+            return Context!;
         }
 
-        public void Dispose()
+        private protected override void OnInitiated(IDiContainer container)
         {
-            if (Container is null)
-            {
-                return;
-            }
+            Context = container.Resolve<TContext>();
+        }
 
-            Container.Dispose();
-            Container = null;
-
-            Data = default;
+        private protected override void OnDisposed()
+        {
             Context = default;
         }
-
-        public abstract void Install(DiContainerBindings b);
     }
 }

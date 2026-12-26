@@ -111,10 +111,32 @@ namespace ManualDi.Async.Unity3d
                 throw new OperationCanceledException(destroyCt);
             }
 
-            Container = container;
-            Context = Container.Resolve<TContext>();
+            TContext context;
+            try
+            {
+                context = container.Resolve<TContext>();
+            }
+            catch (Exception resolveException)
+            {
+                try
+                {
+                    await container.DisposeAsync();
+                }
+                catch (Exception disposeException)
+                {
+                    throw new AggregateException(resolveException, disposeException);
+                }
+                finally
+                {
+                    Data = default;
+                }
+                throw;
+            }
 
-            return Context;
+            Container = container;
+            Context = context;
+
+            return context;
         }
 
         /// <summary>

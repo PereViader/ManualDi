@@ -228,11 +228,6 @@ namespace ManualDi.Generators
             return GeneratorHelpers.HasAttribute(symbol, ManualDiInjectableAttribute);
         }
 
-        public bool IsSymbolObsolete(ISymbol typeSymbol)
-        {
-            return GeneratorHelpers.HasAttribute(typeSymbol, ObsoleteAttribute);
-        }
-
         public bool IsDisposable(INamedTypeSymbol namedTypeSymbol)
         {
             foreach (var implementedInterface in namedTypeSymbol.AllInterfaces)
@@ -244,11 +239,6 @@ namespace ManualDi.Generators
                 }
             }
             return false;
-        }
-
-        public bool HasCyclicDependencyAttribute(IParameterSymbol parameter)
-        {
-            return GeneratorHelpers.HasAttribute(parameter, CyclicDependencyAttribute);
         }
 
         public bool IsTask(ITypeSymbol type)

@@ -40,19 +40,19 @@ public class TestGeneratorModelEquality
 
         var diffConstructorParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ServiceResolution("Int32", "Resolve")
+            new ServiceResolution("Int32")
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { ConstructorParameters = diffConstructorParams }));
 
         var diffInjectParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ServiceResolution("Int32", "Resolve")
+            new ServiceResolution("Int32")
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
 
         var diffRequiredMembers = new EquatableArray<RequiredMember>(new RequiredMember[]
         {
-            new RequiredMember("Prop", new ServiceResolution("Int32", "Resolve"))
+            new RequiredMember("Prop", new ServiceResolution("Int32"))
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { RequiredMembers = diffRequiredMembers }));
     }
@@ -60,10 +60,10 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_RequiredMember_Equality()
     {
-        var member1 = new RequiredMember("Prop", new ServiceResolution("Int32", "Resolve"));
-        var member2 = new RequiredMember("Prop", new ServiceResolution("Int32", "Resolve"));
-        var member3 = new RequiredMember("Other", new ServiceResolution("Int32", "Resolve"));
-        var member4 = new RequiredMember("Prop", new ServiceResolution("String", "Resolve"));
+        var member1 = new RequiredMember("Prop", new ServiceResolution("Int32"));
+        var member2 = new RequiredMember("Prop", new ServiceResolution("Int32"));
+        var member3 = new RequiredMember("Other", new ServiceResolution("Int32"));
+        var member4 = new RequiredMember("Prop", new ServiceResolution("String"));
 
         Assert.That(member1, Is.EqualTo(member2));
         Assert.That(member1.GetHashCode(), Is.EqualTo(member2.GetHashCode()));
@@ -88,14 +88,14 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Resolution_ServiceResolution_Equality()
     {
-        var res1 = new ServiceResolution("Int32", "Resolve");
-        var res2 = new ServiceResolution("Int32", "Resolve");
-        var res3 = new ServiceResolution("String", "Resolve");
-        var res4 = new ServiceResolution("Int32", "ResolveNullable");
-        var res5 = new ServiceResolution("Int32", "ResolveKeyed", KeyTypeName: "KeyA");
-        var res6 = new ServiceResolution("Int32", "ResolveKeyed", KeyTypeName: "KeyA");
-        var res7 = new ServiceResolution("Int32", "ResolveKeyed", KeyTypeName: "KeyB");
-        var res8 = new ServiceResolution("Int32", "Resolve", IsCyclic: true);
+        var res1 = new ServiceResolution("Int32");
+        var res2 = new ServiceResolution("Int32");
+        var res3 = new ServiceResolution("String");
+        var res4 = new ServiceResolution("Int32", IsNullable: true);
+        var res5 = new ServiceResolution("Int32", KeyTypeName: "KeyA");
+        var res6 = new ServiceResolution("Int32", KeyTypeName: "KeyA");
+        var res7 = new ServiceResolution("Int32", KeyTypeName: "KeyB");
+        var res8 = new ServiceResolution("Int32", IsCyclic: true);
 
         Assert.That(res1, Is.EqualTo(res2));
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
@@ -142,8 +142,8 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Resolution_RefResolution_Equality()
     {
-        var inner1 = new ServiceResolution("Int32", "Resolve");
-        var inner2 = new ServiceResolution("String", "Resolve");
+        var inner1 = new ServiceResolution("Int32");
+        var inner2 = new ServiceResolution("String");
 
         var res1 = new RefResolution("int", inner1);
         var res2 = new RefResolution("int", inner1);
@@ -170,8 +170,8 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_EquatableArray_Equality()
     {
-        var res1 = new ServiceResolution("Int32", "Resolve");
-        var res2 = new ServiceResolution("String", "Resolve");
+        var res1 = new ServiceResolution("Int32");
+        var res2 = new ServiceResolution("String");
 
         var arr1 = new EquatableArray<Resolution>(new Resolution[] { res1, res2 });
         var arr2 = new EquatableArray<Resolution>(new Resolution[] { res1, res2 });
@@ -310,7 +310,7 @@ public class TestGeneratorModelEquality
 
         var diffInjectParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ServiceResolution("Int32", "Resolve")
+            new ServiceResolution("Int32")
         });
         Assert.That(baseClassData, Is.Not.EqualTo(baseClassData with { InjectMethodParameters = diffInjectParams }));
     }
@@ -363,7 +363,7 @@ public class TestGeneratorModelEquality
     {
         var constructorParams = new EquatableArray<Resolution>(new Resolution[]
         {
-            new ServiceResolution("String", "Resolve"),
+            new ServiceResolution("String"),
             ContainerResolution.Instance
         });
 

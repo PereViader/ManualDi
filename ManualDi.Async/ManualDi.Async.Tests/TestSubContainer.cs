@@ -941,4 +941,233 @@ public class TestSubContainer
         Assert.That(isolatedSawMiddle, Is.False);
         Assert.That(directIsolatedSawGrandParent, Is.False);
     }
+
+    private interface IBar;
+    private sealed class MultiApparentImpl : IFoo, IBar;
+    private sealed class SecondFoo : IFoo;
+    private readonly struct TestKey;
+
+    private sealed class NoOpDependencyResolver : IDependencyResolver
+    {
+        public void ConstructorDependency<T>() where T : class { }
+        public void NullableConstructorDependency<T>() where T : class { }
+        public void AllConstructorDependency<T>() where T : class { }
+        public void InjectionDependency<T>() where T : class { }
+        public void NullableInjectionDependency<T>() where T : class { }
+    }
+
+    [Test]
+    public void BindSubContainer_GatherDependencies_MultiApparentBinding_InvokesDependsOnOnce()
+    {
+        var bindDependsOnCalls = 0;
+        var bindAllDependsOnCalls = 0;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<object>(sub =>
+            {
+                sub.Bind<object>().FromInstance(new object());
+                sub.Bind<IFoo, IBar, MultiApparentImpl>()
+                    .FromInstance(new MultiApparentImpl())
+                    .DependsOn(d =>
+                    {
+                        bindDependsOnCalls++;
+                        d.ConstructorDependency<IParentService>();
+                    });
+                sub.BindAll<IFoo, IBar, MultiApparentImpl>()
+                    .FromInstance(new MultiApparentImpl())
+                    .DependsOn(d =>
+                    {
+                        bindAllDependsOnCalls++;
+                        d.ConstructorDependency<SubConfig>();
+                    });
+            });
+        });
+
+        var dependencyResolver = Substitute.For<IDependencyResolver>();
+        var gatherDependencies = bindings.GatherDependencies();
+        gatherDependencies.Invoke(dependencyResolver);
+
+        Assert.That(bindDependsOnCalls, Is.EqualTo(1));
+        Assert.That(bindAllDependsOnCalls, Is.EqualTo(1));
+        dependencyResolver.Received(1).ConstructorDependency<IParentService>();
+        dependencyResolver.Received(1).ConstructorDependency<SubConfig>();
+    }
+
+    [Test]
+    public void BindSubContainer_GatherDependencies_KeyedBinding_InvokesDependsOnOnce()
+    {
+        var keyedWithApparentCalls = 0;
+        var keyedConcreteCalls = 0;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<object>(sub =>
+            {
+                sub.Bind<object>().FromInstance(new object());
+                sub.BindKeyed<IFoo, ChildFoo, TestKey>()
+                    .FromInstance(new ChildFoo())
+                    .DependsOn(d =>
+                    {
+                        keyedWithApparentCalls++;
+                        d.ConstructorDependency<IParentService>();
+                    });
+                sub.BindKeyed<SecondFoo, TestKey>()
+                    .FromInstance(new SecondFoo())
+                    .DependsOn(d =>
+                    {
+                        keyedConcreteCalls++;
+                        d.ConstructorDependency<SubConfig>();
+                    });
+            });
+        });
+
+        var dependencyResolver = Substitute.For<IDependencyResolver>();
+        bindings.GatherDependencies().Invoke(dependencyResolver);
+
+        Assert.That(keyedWithApparentCalls, Is.EqualTo(1));
+        Assert.That(keyedConcreteCalls, Is.EqualTo(1));
+        dependencyResolver.Received(1).ConstructorDependency<IParentService>();
+        dependencyResolver.Received(1).ConstructorDependency<SubConfig>();
+    }
+
+    [Test]
+    public void BindSubContainer_GatherDependencies_ChainedBindings_InvokesEachDependsOnOnce()
+    {
+        var firstCalls = 0;
+        var secondCalls = 0;
+        var thirdCalls = 0;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<object>(sub =>
+            {
+                sub.Bind<object>().FromInstance(new object());
+                sub.Bind<IFoo, ChildFoo>()
+                    .FromInstance(new ChildFoo())
+                    .DependsOn(d =>
+                    {
+                        firstCalls++;
+                        d.ConstructorDependency<IParentService>();
+                    });
+                sub.Bind<IFoo, SecondFoo>()
+                    .FromInstance(new SecondFoo())
+                    .DependsOn(d =>
+                    {
+                        secondCalls++;
+                        d.ConstructorDependency<SubConfig>();
+                    });
+                sub.Bind<IFoo, IBar, MultiApparentImpl>()
+                    .FromInstance(new MultiApparentImpl())
+                    .DependsOn(d =>
+                    {
+                        thirdCalls++;
+                        d.ConstructorDependency<DisposableResource>();
+                    });
+            });
+        });
+
+        var dependencyResolver = Substitute.For<IDependencyResolver>();
+        var gatherDependencies = bindings.GatherDependencies();
+        gatherDependencies.Invoke(dependencyResolver);
+
+        Assert.That(firstCalls, Is.EqualTo(1));
+        Assert.That(secondCalls, Is.EqualTo(1));
+        Assert.That(thirdCalls, Is.EqualTo(1));
+        dependencyResolver.Received(1).ConstructorDependency<IParentService>();
+        dependencyResolver.Received(1).ConstructorDependency<SubConfig>();
+        dependencyResolver.Received(1).ConstructorDependency<DisposableResource>();
+
+        // Re-invoking the same delegate must still extract each binding's dependencies once (visited is per call)
+        gatherDependencies.Invoke(dependencyResolver);
+
+        Assert.That(firstCalls, Is.EqualTo(2));
+        Assert.That(secondCalls, Is.EqualTo(2));
+        Assert.That(thirdCalls, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void BindSubContainer_GatherDependencies_NestedSubContainer_MultiApparentInvokesDependsOnOnce()
+    {
+        var innerDependsOnCalls = 0;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<ParentConsumer>(middle =>
+            {
+                middle.Bind<ParentConsumer>().FromInstance(new ParentConsumer(new ChildDependingOnParent(new ParentService())));
+                middle.BindSubContainer<IFoo>(leaf =>
+                {
+                    leaf.Bind<IFoo, IBar, MultiApparentImpl>()
+                        .FromInstance(new MultiApparentImpl())
+                        .DependsOn(d =>
+                        {
+                            innerDependsOnCalls++;
+                            d.ConstructorDependency<IParentService>();
+                        });
+                });
+            });
+        });
+
+        var dependencyResolver = Substitute.For<IDependencyResolver>();
+        bindings.GatherDependencies().Invoke(dependencyResolver);
+
+        Assert.That(innerDependsOnCalls, Is.EqualTo(1));
+        dependencyResolver.Received(1).ConstructorDependency<IParentService>();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference InvokeGatherDependenciesAndReturnResolverRef(Action<IDependencyResolver> gatherDependencies, bool expectThrow)
+    {
+        var resolver = new NoOpDependencyResolver();
+        if (expectThrow)
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => gatherDependencies.Invoke(resolver));
+            Assert.That(ex!.Message, Is.EqualTo("dependsOn boom"));
+        }
+        else
+        {
+            gatherDependencies.Invoke(resolver);
+        }
+
+        return new WeakReference(resolver);
+    }
+
+    [Test]
+    public void GatherDependencies_WithNullDependencies_ClearsParentResolver()
+    {
+        var gatherDependencies = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IFoo, IBar, MultiApparentImpl>().FromInstance(new MultiApparentImpl());
+        }).GatherDependencies();
+
+        var resolverRef = InvokeGatherDependenciesAndReturnResolverRef(gatherDependencies, expectThrow: false);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(resolverRef.IsAlive, Is.False);
+        GC.KeepAlive(gatherDependencies);
+    }
+
+    [Test]
+    public void GatherDependencies_WhenDependenciesThrows_ClearsParentResolverAndPropagatesException()
+    {
+        var gatherDependencies = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IFoo, IBar, MultiApparentImpl>()
+                .FromInstance(new MultiApparentImpl())
+                .DependsOn(_ => throw new InvalidOperationException("dependsOn boom"));
+        }).GatherDependencies();
+
+        var resolverRef = InvokeGatherDependenciesAndReturnResolverRef(gatherDependencies, expectThrow: true);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(resolverRef.IsAlive, Is.False);
+        GC.KeepAlive(gatherDependencies);
+    }
 }

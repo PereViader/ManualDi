@@ -332,6 +332,8 @@ namespace ManualDi.Async
                                 break;
                         }
                     }
+
+                    subContainer.ReleaseBuildReferences();
                 });
         }
         
@@ -389,6 +391,7 @@ namespace ManualDi.Async
                     }
                 }
 
+                diContainer.ReleaseBuildReferences();
                 return diContainer;
             }
             catch (Exception buildException)

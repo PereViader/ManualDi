@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 using NSubstitute;
 using NUnit.Framework;
 
@@ -92,5 +93,99 @@ public class TestContainerLifecycle
             initChild.Dispose();
             injectChild.Dispose();
         });
+    }
+
+    private sealed class CaptureTarget
+    {
+        public int Hits;
+    }
+
+    private sealed class SubRoot
+    {
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (
+        IDiContainer Container,
+        WeakReference FromRef,
+        WeakReference InjectRef,
+        WeakReference InitRef,
+        WeakReference SubBindingsRef,
+        WeakReference SubFromRef,
+        WeakReference SubInjectRef,
+        WeakReference SubInitRef) BuildContainerWithCapturedReferences()
+    {
+        var fromCapture = new CaptureTarget();
+        var injectCapture = new CaptureTarget();
+        var initCapture = new CaptureTarget();
+        var subFromCapture = new CaptureTarget();
+        var subInjectCapture = new CaptureTarget();
+        var subInitCapture = new CaptureTarget();
+        WeakReference? subBindingsRef = null;
+
+        var container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<string>().FromInstance("from-instance");
+            b.Bind<object>()
+                .FromMethod(_ =>
+                {
+                    fromCapture.Hits++;
+                    return new object();
+                })
+                .Inject((_, _) => injectCapture.Hits++)
+                .Initialize((_, _) => initCapture.Hits++);
+
+            b.Bind<object>()
+                .FromInstance("multi-second");
+
+            b.BindSubContainer<SubRoot>(sub =>
+            {
+                subBindingsRef = new WeakReference(sub);
+                sub.Bind<SubRoot>()
+                    .FromMethod(_ =>
+                    {
+                        subFromCapture.Hits++;
+                        return new SubRoot();
+                    })
+                    .Inject((_, _) => subInjectCapture.Hits++)
+                    .Initialize((_, _) => subInitCapture.Hits++);
+            });
+        }).Build();
+
+        return (
+            container,
+            new WeakReference(fromCapture),
+            new WeakReference(injectCapture),
+            new WeakReference(initCapture),
+            subBindingsRef!,
+            new WeakReference(subFromCapture),
+            new WeakReference(subInjectCapture),
+            new WeakReference(subInitCapture));
+    }
+
+    [Test]
+    public void TestBuildReleasesBuildTimeReferences()
+    {
+        var (container, fromRef, injectRef, initRef, subBindingsRef, subFromRef, subInjectRef, subInitRef) =
+            BuildContainerWithCapturedReferences();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(fromRef.IsAlive, Is.False);
+        Assert.That(injectRef.IsAlive, Is.False);
+        Assert.That(initRef.IsAlive, Is.False);
+        Assert.That(subBindingsRef.IsAlive, Is.False);
+        Assert.That(subFromRef.IsAlive, Is.False);
+        Assert.That(subInjectRef.IsAlive, Is.False);
+        Assert.That(subInitRef.IsAlive, Is.False);
+
+        Assert.That(container.Resolve<string>(), Is.EqualTo("from-instance"));
+        Assert.That(container.ResolveAll<object>().Count, Is.EqualTo(2));
+        Assert.That(container.Resolve<SubRoot>(), Is.Not.Null);
+
+        GC.KeepAlive(container);
+        container.Dispose();
     }
 }

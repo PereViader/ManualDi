@@ -293,6 +293,7 @@ namespace ManualDi.Sync
                     startupDelegate.Invoke(diContainer);
                 }
 
+                diContainer.ReleaseBuildReferences();
                 return diContainer;
             }
             catch (Exception buildException)

@@ -16,6 +16,13 @@ namespace ManualDi.Sync
 
         internal object? Instance;
         internal bool isResolving;
+
+        internal void ClearBuildReferences()
+        {
+            FromDelegate = null;
+            InjectionDelegate = null;
+            InitializationDelegate = null;
+        }
     }
 
     public sealed class Binding<TConcrete> : Binding

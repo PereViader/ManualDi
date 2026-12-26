@@ -49,6 +49,21 @@ namespace ManualDi.Sync
             }
         }
 
+        internal void ReleaseBuildReferences()
+        {
+            foreach (var node in allBindings.Values)
+            {
+                node.Binding.ClearBuildReferences();
+
+                BindingChainNode? current = node.Next;
+                while (current is not null)
+                {
+                    current.Binding.ClearBuildReferences();
+                    current = current.Next;
+                }
+            }
+        }
+
         public object? ResolveContainer(Type type)
         {
             var binding = GetBinding(type);

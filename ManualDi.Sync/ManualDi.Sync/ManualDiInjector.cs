@@ -1,12 +1,12 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 
 namespace ManualDi.Sync
 {
     public static class ManualDiInjector
     {
-        private static readonly Dictionary<IntPtr, Action<object, IDiContainer>> Injectors = new Dictionary<IntPtr, Action<object, IDiContainer>>();
+        private static readonly ConcurrentDictionary<IntPtr, Action<object, IDiContainer>> Injectors = new ConcurrentDictionary<IntPtr, Action<object, IDiContainer>>();
 
         public static void Register(Type type, Action<object, IDiContainer> injector)
         {

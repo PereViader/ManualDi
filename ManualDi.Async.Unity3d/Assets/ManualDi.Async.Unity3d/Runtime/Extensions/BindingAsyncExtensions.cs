@@ -258,23 +258,41 @@ namespace ManualDi.Async.Unity3d
         
         private static async Task WaitAsyncOperation(AsyncOperation asyncOperation, CancellationToken ct)
         {
-            var tcs = new TaskCompletionSource<bool>();
-            using var ctr = ct.Register(() =>
+            if (ct.IsCancellationRequested)
             {
-                tcs.TrySetCanceled();
-            });
+                throw new OperationCanceledException(ct);
+            }
 
-            asyncOperation.completed += _ =>
+            if (asyncOperation.isDone)
+            {
+                return;
+            }
+
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Action<AsyncOperation> onCompleted = _ =>
             {
                 if (ct.IsCancellationRequested)
                 {
                     return;
                 }
-                
+
                 tcs.TrySetResult(true);
             };
-        
-            await tcs.Task;
+
+            asyncOperation.completed += onCompleted;
+            using var ctr = ct.Register(() =>
+            {
+                tcs.TrySetCanceled(ct);
+            });
+
+            try
+            {
+                await tcs.Task;
+            }
+            finally
+            {
+                asyncOperation.completed -= onCompleted;
+            }
         }
         
         #endregion

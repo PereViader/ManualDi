@@ -30,7 +30,23 @@ namespace ManualDi.Async.Unity3d
             }
             bindings.Install(this);
 
-            var container = await InitiateWrapper(bindings.Build(ct));
+            CancellationToken buildCt;
+            if (ct == destroyCt || !destroyCt.CanBeCanceled)
+            {
+                buildCt = ct;
+            }
+            else if (!ct.CanBeCanceled)
+            {
+                buildCt = destroyCt;
+            }
+            else
+            {
+                var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, destroyCt);
+                bindings.QueueDispose(linkedCts);
+                buildCt = linkedCts.Token;
+            }
+
+            var container = await InitiateWrapper(bindings.Build(buildCt));
             // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
             if (destroyCt.IsCancellationRequested)
             {
@@ -103,7 +119,23 @@ namespace ManualDi.Async.Unity3d
             }
             bindings.Install(this);
 
-            var container = await InitiateWrapper(bindings.Build(ct));
+            CancellationToken buildCt;
+            if (ct == destroyCt || !destroyCt.CanBeCanceled)
+            {
+                buildCt = ct;
+            }
+            else if (!ct.CanBeCanceled)
+            {
+                buildCt = destroyCt;
+            }
+            else
+            {
+                var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, destroyCt);
+                bindings.QueueDispose(linkedCts);
+                buildCt = linkedCts.Token;
+            }
+
+            var container = await InitiateWrapper(bindings.Build(buildCt));
             // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
             if (destroyCt.IsCancellationRequested)
             {

@@ -221,18 +221,6 @@ namespace ManualDi.Sync
             return bindings.parentDiContainer?.ResolveNullable<TConfig>();
         }
         
-        //This method is a duplicate of the one in DiContainer so that we can use it to resolve instances during the binding
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Binding? GetBinding(this DiContainerBindings diContainerBindings, Type type)
-        {
-            if (!diContainerBindings.bindingsByType.TryGetValue(type.TypeHandle.Value, out var node))
-            {
-                return null;
-            }
-
-            return node.Binding;
-        }
-        
         public static Binding<TApparent> BindSubContainer<TApparent>(
             this DiContainerBindings bindings,
             InstallDelegate installDelegate

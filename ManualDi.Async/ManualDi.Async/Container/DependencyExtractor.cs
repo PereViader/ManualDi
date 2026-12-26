@@ -64,18 +64,55 @@ namespace ManualDi.Async
         public void ResolveDependencies(IDependencyResolver resolver)
         {
             parentResolver = resolver;
-            
-            foreach (var node in bindingsByType.Values)
+            var anyVisited = false;
+            try
             {
-                node.Binding.Dependencies?.Invoke(this);
-
-                BindingChainNode? current = node.Next;
-                while (current is not null)
+                foreach (var node in bindingsByType.Values)
                 {
-                    current.Binding.Dependencies?.Invoke(this);
-                    current = current.Next;
+                    InvokeDependencies(node.Binding, ref anyVisited);
+
+                    BindingChainNode? current = node.Next;
+                    while (current is not null)
+                    {
+                        InvokeDependencies(current.Binding, ref anyVisited);
+                        current = current.Next;
+                    }
                 }
             }
+            finally
+            {
+                if (anyVisited)
+                {
+                    foreach (var node in bindingsByType.Values)
+                    {
+                        node.Binding.DependenciesVisited = false;
+
+                        BindingChainNode? current = node.Next;
+                        while (current is not null)
+                        {
+                            current.Binding.DependenciesVisited = false;
+                            current = current.Next;
+                        }
+                    }
+                }
+
+                parentResolver = null;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void InvokeDependencies(Binding binding, ref bool anyVisited)
+        {
+            var dependencies = binding.Dependencies;
+            if (dependencies is null || binding.DependenciesVisited)
+            {
+                return;
+            }
+
+            binding.DependenciesVisited = true;
+            anyVisited = true;
+
+            dependencies.Invoke(this);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

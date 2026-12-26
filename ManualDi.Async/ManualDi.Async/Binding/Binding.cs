@@ -71,6 +71,7 @@ namespace ManualDi.Async
         internal object? InitializationDelegate;
         
         internal WireState WireState;
+        internal bool DependenciesVisited;
         internal object? Instance;
     }
 

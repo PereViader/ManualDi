@@ -781,8 +781,8 @@ namespace ManualDi.Async
         {
             return binding
                 .FromMethod(static c => new global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency(
-                    c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray(),
-                    c.ResolveAll<string>().ConvertAll<string?>(x => x).ToArray()))
+                    c.ResolveAll<object>().ToArray(),
+                    c.ResolveAll<string>().ToArray()))
                 .DependsOn(static d => {
                     d.AllConstructorDependency<object>();
                     d.AllConstructorDependency<string>();
@@ -804,8 +804,8 @@ namespace ManualDi.Async
                 {
                     global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency to = (global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency)o;
                     to.Inject(
-                        c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray(),
-                        c.ResolveAll<string>().ConvertAll<string?>(x => x).ToArray());
+                        c.ResolveAll<object>().ToArray(),
+                        c.ResolveAll<string>().ToArray());
                 })
                 .DependsOn(static d => {
                     d.AllConstructorDependency<object>();
@@ -894,8 +894,8 @@ namespace ManualDi.Async
                 .FromMethod(static c => new global::SomeNamespace.Subnamespace.ListInject(
                     c.ResolveAll<object>().ToArray(),
                     c.WouldResolve<object>() ? c.ResolveAll<object>().ToArray() : null,
-                    c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray(),
-                    c.WouldResolve<object>() ? c.ResolveAll<object>().ConvertAll<object?>(x => x).ToArray() : null,
+                    c.ResolveAll<object>().ToArray(),
+                    c.WouldResolve<object>() ? c.ResolveAll<object>().ToArray() : null,
                     c.ResolveAll<object>(),
                     c.ResolveAll<object>(),
                     c.ResolveAll<object>(),

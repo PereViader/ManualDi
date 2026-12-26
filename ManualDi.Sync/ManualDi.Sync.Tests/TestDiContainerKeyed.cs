@@ -849,7 +849,8 @@ namespace ManualDi.Sync.Tests
             Assert.That(diFile, Does.Contain("c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyA>().ToArray()"));
             Assert.That(diFile, Does.Contain("c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyA>()"));
             Assert.That(diFile, Does.Contain("c.WouldResolveKeyed<global::TestNs.IDep, global::TestNs.KeyB>() ? c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>() : null"));
-            Assert.That(diFile, Does.Contain("c.WouldResolveKeyed<global::TestNs.IDep, global::TestNs.KeyB>() ? c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>().ConvertAll<global::TestNs.IDep?>(x => x).ToArray() : null"));
+            Assert.That(diFile, Does.Contain("c.WouldResolveKeyed<global::TestNs.IDep, global::TestNs.KeyB>() ? c.ResolveAllKeyed<global::TestNs.IDep, global::TestNs.KeyB>().ToArray() : null"));
+            Assert.That(diFile, Does.Not.Contain("ConvertAll"));
             Assert.That(diFile, Does.Not.Contain("ResolveAll<global::TestNs.IDep>"));
             Assert.That(diFile, Does.Not.Contain("WouldResolve<global::TestNs.IDep>"));
 

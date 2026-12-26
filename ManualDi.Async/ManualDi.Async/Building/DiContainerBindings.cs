@@ -262,6 +262,16 @@ namespace ManualDi.Async
             return dependencyExtractor.ResolveDependencies;
         }
         
+        private void AttachFailureDebugReportIfEnabled(Exception exception, DiContainer diContainer)
+        {
+            if (failureDebugReportEnabled &&
+                !exception.Data.IsReadOnly &&
+                !exception.Data.Contains(DiContainer.FailureDebugReportKey))
+            {
+                exception.Data[DiContainer.FailureDebugReportKey] = diContainer.GetFailureDebugReport();
+            }
+        }
+
         internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
             where TConcrete : class
         {
@@ -285,52 +295,88 @@ namespace ManualDi.Async
                         cts);
 
                     c.QueueAsyncDispose(subContainer);
-                    subContainer.RegisterCancellationToken(ct);
-                    subContainer.SetupBindings();
-                    await subContainer.InitializeCreate();
+                    try
+                    {
+                        subContainer.RegisterCancellationToken(ct);
+                        subContainer.SetupBindings();
+                        await subContainer.InitializeCreate();
 
-                    return subContainer.Resolve<TConcrete>();
+                        return subContainer.Resolve<TConcrete>();
+                    }
+                    catch (Exception ex)
+                    {
+                        if (subContainer is not null)
+                        {
+                            AttachFailureDebugReportIfEnabled(ex, subContainer);
+                        }
+                        throw;
+                    }
                 })
-                .Inject((_, _) => subContainer.InitializeInject())
+                .Inject((_, _) =>
+                {
+                    try
+                    {
+                        subContainer.InitializeInject();
+                    }
+                    catch (Exception ex)
+                    {
+                        if (subContainer is not null)
+                        {
+                            AttachFailureDebugReportIfEnabled(ex, subContainer);
+                        }
+                        throw;
+                    }
+                })
                 .InitializeAsync(async (_, ct) =>
                 {
-                    await subContainer.InitializeInitialize();
-
-                    foreach (var injectDelegate in injectDelegates)
+                    try
                     {
-                        injectDelegate.Invoke(subContainer);
-                    }
+                        await subContainer.InitializeInitialize();
 
-                    foreach (var initializationDelegate in initializeDelegates)
-                    {
-                        switch (initializationDelegate)
+                        foreach (var injectDelegate in injectDelegates)
                         {
-                            case AsyncContainerDelegate asyncInitializationDelegate:
-                                await asyncInitializationDelegate.Invoke(subContainer, subContainer.CancellationToken);
-                                break;
-                            case ContainerDelegate syncInitializationDelegate:
-                                syncInitializationDelegate.Invoke(subContainer);
-                                break;
-                            default:
-                                ThrowHelper.ThrowUnexpectedInitializationDelegateType(initializationDelegate);
-                                break;
+                            injectDelegate.Invoke(subContainer);
+                        }
+
+                        foreach (var initializationDelegate in initializeDelegates)
+                        {
+                            switch (initializationDelegate)
+                            {
+                                case AsyncContainerDelegate asyncInitializationDelegate:
+                                    await asyncInitializationDelegate.Invoke(subContainer, subContainer.CancellationToken);
+                                    break;
+                                case ContainerDelegate syncInitializationDelegate:
+                                    syncInitializationDelegate.Invoke(subContainer);
+                                    break;
+                                default:
+                                    ThrowHelper.ThrowUnexpectedInitializationDelegateType(initializationDelegate);
+                                    break;
+                            }
+                        }
+
+                        foreach (var startupDelegate in startupDelegates)
+                        {
+                            switch (startupDelegate)
+                            {
+                                case AsyncContainerDelegate asyncStartupDelegate:
+                                    await asyncStartupDelegate.Invoke(subContainer, subContainer.CancellationToken);
+                                    break;
+                                case ContainerDelegate syncStartupDelegate:
+                                    syncStartupDelegate.Invoke(subContainer);
+                                    break;
+                                default:
+                                    ThrowHelper.ThrowUnexpectedStartupDelegateType(startupDelegate);
+                                    break;
+                            }
                         }
                     }
-
-                    foreach (var startupDelegate in startupDelegates)
+                    catch (Exception ex)
                     {
-                        switch (startupDelegate)
+                        if (subContainer is not null)
                         {
-                            case AsyncContainerDelegate asyncStartupDelegate:
-                                await asyncStartupDelegate.Invoke(subContainer, subContainer.CancellationToken);
-                                break;
-                            case ContainerDelegate syncStartupDelegate:
-                                syncStartupDelegate.Invoke(subContainer);
-                                break;
-                            default:
-                                ThrowHelper.ThrowUnexpectedStartupDelegateType(startupDelegate);
-                                break;
+                            AttachFailureDebugReportIfEnabled(ex, subContainer);
                         }
+                        throw;
                     }
                 });
         }
@@ -393,12 +439,7 @@ namespace ManualDi.Async
             }
             catch (Exception buildException)
             {
-                if (failureDebugReportEnabled &&
-                    !buildException.Data.IsReadOnly &&
-                    !buildException.Data.Contains(DiContainer.FailureDebugReportKey))
-                {
-                    buildException.Data[DiContainer.FailureDebugReportKey] = diContainer.GetFailureDebugReport();
-                }
+                AttachFailureDebugReportIfEnabled(buildException, diContainer);
                 
                 try
                 {

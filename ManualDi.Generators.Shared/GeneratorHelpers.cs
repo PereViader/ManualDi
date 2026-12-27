@@ -769,18 +769,21 @@ namespace ManualDi.Generators
 
             // Enumerable check
             var arraySymbol = typeSymbol is IArrayTypeSymbol { Rank: 1 } arrayType ? arrayType.ElementType : null;
-            var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol);
+            var isInvariant = false;
+            var listGenericType = arraySymbol ?? types.TryGetEnumerableType(typeSymbol, out isInvariant);
 
             if (listGenericType is not null)
             {
                 UnwrapNullable(typeSymbol, out var isListNullable);
-                var elementTypeWithNullability = types.GetFullyQualifiedTypeWithNullable(listGenericType);
                 var elementNonNullable = UnwrapNullable(listGenericType, out var isElementNullable);
                 var elementTypeNoNullable = types.GetFullyQualifiedTypeWithNullable(elementNonNullable);
+                var convertToElementType = isElementNullable && (isInvariant || !elementNonNullable.IsReferenceType)
+                    ? types.GetFullyQualifiedTypeWithNullable(listGenericType)
+                    : null;
 
                 return new EnumerableResolution(
                     elementTypeNoNullable,
-                    new EnumerableInfo(isListNullable, isElementNullable, elementTypeWithNullability, arraySymbol is not null),
+                    new EnumerableInfo(isListNullable, convertToElementType, arraySymbol is not null),
                     isCyclic,
                     keyTypeName
                 );

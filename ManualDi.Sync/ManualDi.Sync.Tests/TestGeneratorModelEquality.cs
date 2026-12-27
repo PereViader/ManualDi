@@ -111,11 +111,10 @@ public class TestGeneratorModelEquality
     [Test]
     public void Test_Resolution_EnumerableResolution_Equality()
     {
-        var info1 = new EnumerableInfo(true, false, "Int32?", false);
-        var info2 = new EnumerableInfo(true, false, "Int32?", false);
+        var info1 = new EnumerableInfo(true, null, false);
+        var info2 = new EnumerableInfo(true, null, false);
         var infoDiffListNullable = info1 with { IsListNullable = false };
-        var infoDiffElementNullable = info1 with { IsElementNullable = true };
-        var infoDiffElementType = info1 with { ElementTypeWithNullability = "String?" };
+        var infoDiffConvertToElementType = info1 with { ConvertToElementType = "Int32?" };
         var infoDiffIsArray = info1 with { IsArray = true };
 
         var res1 = new EnumerableResolution("List", info1);
@@ -129,8 +128,8 @@ public class TestGeneratorModelEquality
         Assert.That(res1.GetHashCode(), Is.EqualTo(res2.GetHashCode()));
         Assert.That(res1, Is.Not.EqualTo(res1 with { TypeName = "Other" }));
         Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffListNullable)));
-        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffElementNullable)));
-        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffElementType)));
+        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffConvertToElementType)));
+        Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffConvertToElementType with { ConvertToElementType = "String?" })));
         Assert.That(res1, Is.Not.EqualTo(new EnumerableResolution("List", infoDiffIsArray)));
         Assert.That(res1, Is.Not.EqualTo(resCyclic));
         Assert.That(res1, Is.Not.EqualTo(resKeyA1));

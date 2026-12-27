@@ -39,26 +39,10 @@ namespace ManualDi.Async.Unity3d
             }
 
             var destroyCt = destroyCancellationToken;
-            var bindings = new DiContainerBindings()
-                .Install(this);
-
-            CancellationToken buildCt;
-            if (ct == destroyCt || !destroyCt.CanBeCanceled)
-            {
-                buildCt = ct;
-            }
-            else if (!ct.CanBeCanceled)
-            {
-                buildCt = destroyCt;
-            }
-            else
-            {
-                var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, destroyCt);
-                bindings.QueueDispose(linkedCts);
-                buildCt = linkedCts.Token;
-            }
-
-            var container = await InitiateWrapper(bindings.Build(buildCt));
+            var container = await InitiateWrapper(new DiContainerBindings()
+                .Install(this)
+                .WithCancellationToken(destroyCt)
+                .Build(ct));
 
             // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
             if (destroyCt.IsCancellationRequested)

@@ -21,6 +21,7 @@ namespace ManualDi.Async
         internal IDiContainer? parentDiContainer;
         internal DiContainerBindings? parentDiContainerBindings;
         private CancellationTokenSource? cancellationTokenSource;
+        private CancellationToken externalCancellationToken;
         
 
         public DiContainerBindings(
@@ -256,6 +257,17 @@ namespace ManualDi.Async
             return this;
         }
 
+        public DiContainerBindings WithCancellationToken(CancellationToken cancellationToken)
+        {
+            if (externalCancellationToken.CanBeCanceled && externalCancellationToken != cancellationToken)
+            {
+                throw new InvalidOperationException("A CancellationToken has already been configured on these bindings");
+            }
+
+            externalCancellationToken = cancellationToken;
+            return this;
+        }
+
         public Action<IDependencyResolver> GatherDependencies()
         {
             var dependencyExtractor = new DependencyExtractor(bindingsByType);
@@ -285,7 +297,7 @@ namespace ManualDi.Async
                         cts);
 
                     c.QueueAsyncDispose(subContainer);
-                    subContainer.RegisterCancellationToken(ct);
+                    subContainer.RegisterCancellationToken(ct, externalCancellationToken);
                     subContainer.SetupBindings();
                     await subContainer.InitializeCreate();
 
@@ -346,7 +358,7 @@ namespace ManualDi.Async
 
             try
             {
-                diContainer.RegisterCancellationToken(ct);
+                diContainer.RegisterCancellationToken(ct, externalCancellationToken);
                 diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
                 diContainer.InitializeInject();

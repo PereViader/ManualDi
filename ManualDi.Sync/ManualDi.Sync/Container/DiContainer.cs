@@ -96,20 +96,11 @@ namespace ManualDi.Sync
             }
 
             binding.Instance = instance;
-            binding.FromDelegate = null;
             
-            var injectionDelegate = binding.InjectionDelegate;
-            if (injectionDelegate is not null)
+            binding.InjectionDelegate?.Invoke(instance, this);
+            if (binding.InitializationDelegate is not null)
             {
-                binding.InjectionDelegate = null;
-                injectionDelegate.Invoke(instance, this);
-            }
-
-            var initializationDelegate = binding.InitializationDelegate;
-            if (initializationDelegate is not null)
-            {
-                binding.InitializationDelegate = null;
-                diContainerInitializer.QueueInitialize(initializationDelegate, instance);
+                diContainerInitializer.QueueInitialize(binding.InitializationDelegate, instance);
             }
             
             if (binding.TryToDispose && instance is IDisposable disposable)

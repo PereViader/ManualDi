@@ -7,7 +7,7 @@ namespace ManualDi.Generators
 {
     /// <summary>
     /// Shared analyzer implementation for <c>[ManualDi]</c>, <c>[ManualDiInjectable]</c>, <c>[Keyed]</c>,
-    /// and <c>[CyclicDependency]</c> diagnostics (<c>MDI001</c>–<c>MDI010</c>).
+    /// and <c>[CyclicDependency]</c> diagnostics (<c>MDI001</c>–<c>MDI011</c>).
     /// </summary>
     internal static partial class ManualDiLifecycleAnalyzerCore
     {
@@ -46,14 +46,26 @@ namespace ManualDi.Generators
                 return;
             }
 
+            var isRecord = typeSymbol.TypeKind == TypeKind.Class && typeSymbol.IsRecord;
             var isClass = typeSymbol.TypeKind == TypeKind.Class && !typeSymbol.IsRecord;
             var hasManualDi = isClass && types.HasManualDiAttribute(typeSymbol);
             var hasManualDiInjectable = isClass && types.HasManualDiInjectableAttribute(typeSymbol);
             var isAttributedClass = hasManualDi || hasManualDiInjectable;
             Accessibility? classAccessibility = null;
             var isClassSkipped = false;
+            var isSkippedRecord = false;
 
-            if (isAttributedClass)
+            if (isRecord &&
+                (types.HasManualDiAttribute(typeSymbol) || types.HasManualDiInjectableAttribute(typeSymbol)))
+            {
+                isClassSkipped = true;
+                isSkippedRecord = true;
+                context.ReportDiagnostic(Diagnostic.Create(
+                    RecordTypeNotSupported,
+                    GetPrimaryLocation(typeSymbol),
+                    typeSymbol.Name));
+            }
+            else if (isAttributedClass)
             {
                 if (typeSymbol.IsStatic)
                 {
@@ -92,6 +104,7 @@ namespace ManualDi.Generators
                 hasManualDi,
                 isAttributedClass,
                 isClassSkipped,
+                isSkippedRecord,
                 ref classAccessibility,
                 selectedConstructor,
                 selectedInjectMethod,
@@ -149,6 +162,7 @@ namespace ManualDi.Generators
             bool hasManualDi,
             bool isAttributedClass,
             bool isClassSkipped,
+            bool isSkippedRecord,
             ref Accessibility? classAccessibility,
             IMethodSymbol? selectedConstructor,
             IMethodSymbol? selectedInjectMethod,
@@ -173,6 +187,7 @@ namespace ManualDi.Generators
                         typeSymbol,
                         constructor,
                         hasManualDi,
+                        isSkippedRecord,
                         selectedConstructor,
                         types);
                 }
@@ -212,6 +227,7 @@ namespace ManualDi.Generators
                             method,
                             hasManualDi,
                             isAttributedClass,
+                            isSkippedRecord,
                             selectedInjectMethod,
                             types);
                         break;
@@ -404,6 +420,7 @@ namespace ManualDi.Generators
             INamedTypeSymbol typeSymbol,
             IMethodSymbol constructor,
             bool hasManualDi,
+            bool isSkippedRecord,
             IMethodSymbol? selectedConstructor,
             WellKnownTypes types)
         {
@@ -421,7 +438,9 @@ namespace ManualDi.Generators
                         string? reason = null;
                         if (!hasManualDi)
                         {
-                            reason = $"'{typeSymbol.Name}' is not marked with [ManualDi]";
+                            reason = isSkippedRecord
+                                ? $"record type '{typeSymbol.Name}' is skipped by ManualDi source generation"
+                                : $"'{typeSymbol.Name}' is not marked with [ManualDi]";
                         }
                         else if (typeSymbol.IsAbstract)
                         {
@@ -464,6 +483,7 @@ namespace ManualDi.Generators
             IMethodSymbol method,
             bool hasManualDi,
             bool isAttributedClass,
+            bool isSkippedRecord,
             IMethodSymbol? selectedInjectMethod,
             WellKnownTypes types)
         {
@@ -515,7 +535,9 @@ namespace ManualDi.Generators
                         string? reason = null;
                         if (!hasManualDi)
                         {
-                            reason = "it is only supported on [ManualDi] types";
+                            reason = isSkippedRecord
+                                ? $"record type '{method.ContainingType.Name}' is skipped by ManualDi source generation"
+                                : "it is only supported on [ManualDi] types";
                         }
                         else if (method.Name != "Inject")
                         {

@@ -7,7 +7,7 @@ namespace ManualDi.Async.Generators
 {
     /// <summary>
     /// Analyzes <c>[ManualDi]</c>, <c>[ManualDiInjectable]</c>, <c>[Keyed]</c>, and <c>[CyclicDependency]</c> usage
-    /// and reports diagnostics (<c>MDI001</c>–<c>MDI010</c>) for silent skips, ambiguities, and invalid placements.
+    /// and reports diagnostics (<c>MDI001</c>–<c>MDI011</c>) for silent skips, ambiguities, and invalid placements.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class ManualDiLifecycleAnalyzer : DiagnosticAnalyzer
@@ -41,6 +41,9 @@ namespace ManualDi.Async.Generators
 
         public static readonly DiagnosticDescriptor InvalidCyclicDependencyPlacement =
             ManualDiLifecycleAnalyzerCore.InvalidCyclicDependencyPlacement;
+
+        public static readonly DiagnosticDescriptor RecordTypeNotSupported =
+            ManualDiLifecycleAnalyzerCore.RecordTypeNotSupported;
 
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ManualDiLifecycleAnalyzerCore.AsyncSupportedDiagnostics;

@@ -87,6 +87,14 @@ namespace ManualDi.Generators
             category: DiagnosticCategory,
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+        public static readonly DiagnosticDescriptor RecordTypeNotSupported = new DiagnosticDescriptor(
+            id: "MDI011",
+            title: "Record types cannot be processed by ManualDi",
+            messageFormat: "Type '{0}' is a record and will be skipped by ManualDi source generation",
+            category: DiagnosticCategory,
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true);
 #pragma warning restore RS2008
 
         public static readonly ImmutableArray<DiagnosticDescriptor> SyncSupportedDiagnostics =
@@ -99,7 +107,8 @@ namespace ManualDi.Generators
                 MultipleInjectMethods,
                 InvalidKeyedAttributePlacement,
                 InvalidKeyedTypeArgument,
-                FromConstructorSkippedDueToRequiredMember);
+                FromConstructorSkippedDueToRequiredMember,
+                RecordTypeNotSupported);
 
         public static readonly ImmutableArray<DiagnosticDescriptor> AsyncSupportedDiagnostics =
             ImmutableArray.Create(
@@ -112,6 +121,7 @@ namespace ManualDi.Generators
                 InvalidKeyedAttributePlacement,
                 InvalidKeyedTypeArgument,
                 FromConstructorSkippedDueToRequiredMember,
-                InvalidCyclicDependencyPlacement);
+                InvalidCyclicDependencyPlacement,
+                RecordTypeNotSupported);
     }
 }

@@ -7,7 +7,7 @@ namespace ManualDi.Sync.Generators
 {
     /// <summary>
     /// Analyzes <c>[ManualDi]</c>, <c>[ManualDiInjectable]</c>, and <c>[Keyed]</c> usage
-    /// and reports diagnostics (<c>MDI001</c>–<c>MDI009</c>) for silent skips, ambiguities, and invalid placements.
+    /// and reports diagnostics (<c>MDI001</c>–<c>MDI009</c>, <c>MDI011</c>) for silent skips, ambiguities, and invalid placements.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class ManualDiLifecycleAnalyzer : DiagnosticAnalyzer
@@ -38,6 +38,9 @@ namespace ManualDi.Sync.Generators
 
         public static readonly DiagnosticDescriptor FromConstructorSkippedDueToRequiredMember =
             ManualDiLifecycleAnalyzerCore.FromConstructorSkippedDueToRequiredMember;
+
+        public static readonly DiagnosticDescriptor RecordTypeNotSupported =
+            ManualDiLifecycleAnalyzerCore.RecordTypeNotSupported;
 
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ManualDiLifecycleAnalyzerCore.SyncSupportedDiagnostics;

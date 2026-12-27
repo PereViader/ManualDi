@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using NUnit.Framework;
@@ -604,6 +605,197 @@ namespace TestUnityNamespace
 
             ManualDiInjector.Inject(custom, diContainer);
             Assert.That(custom.InjectedNumber, Is.EqualTo(789));
+        }
+
+        // --- Concurrency ---
+
+        private abstract class ConcurrentTargetBase
+        {
+            public int Value { get; set; }
+            public IDiContainer? Container { get; set; }
+        }
+
+        private sealed class ConcurrentTarget<T> : ConcurrentTargetBase
+        {
+        }
+
+        private readonly struct ConcurrentPair<TFirst, TSecond>
+        {
+        }
+
+        private static Type[] CreateConcurrentTargetTypes()
+        {
+            var typeArgs = new[]
+            {
+                typeof(int), typeof(long), typeof(short), typeof(byte),
+                typeof(sbyte), typeof(uint), typeof(ulong), typeof(ushort),
+                typeof(float), typeof(double), typeof(decimal), typeof(bool),
+                typeof(char), typeof(string), typeof(object), typeof(Guid)
+            };
+
+            var types = new Type[typeArgs.Length * typeArgs.Length];
+            var index = 0;
+            foreach (var first in typeArgs)
+            {
+                foreach (var second in typeArgs)
+                {
+                    var pairType = typeof(ConcurrentPair<,>).MakeGenericType(first, second);
+                    types[index++] = typeof(ConcurrentTarget<>).MakeGenericType(pairType);
+                }
+            }
+
+            return types;
+        }
+
+        [Test]
+        public void TestConcurrentRegisterCanInjectAndInject()
+        {
+            using var diContainer = new DiContainerBindings().Build();
+            var targetTypes = CreateConcurrentTargetTypes();
+            var typeCount = targetTypes.Length;
+
+            const int writerCount = 4;
+            const int readerCount = 4;
+            const int writerPasses = 8;
+
+            var readerInstances = new ConcurrentTargetBase[readerCount][];
+            for (var r = 0; r < readerCount; r++)
+            {
+                readerInstances[r] = new ConcurrentTargetBase[typeCount];
+                for (var i = 0; i < typeCount; i++)
+                {
+                    readerInstances[r][i] = (ConcurrentTargetBase)Activator.CreateInstance(targetTypes[i])!;
+                }
+            }
+
+            var exceptions = new ConcurrentQueue<Exception>();
+            var writersRemaining = writerCount;
+            var successfulInjects = 0;
+
+            using var ready = new CountdownEvent(writerCount + readerCount);
+            using var start = new ManualResetEventSlim(false);
+            var threads = new Thread[writerCount + readerCount];
+
+            for (var w = 0; w < writerCount; w++)
+            {
+                var writerId = w;
+                threads[w] = new Thread(() =>
+                {
+                    ready.Signal();
+                    start.Wait();
+
+                    try
+                    {
+                        var offset = (typeCount / writerCount) * writerId;
+                        for (var pass = 0; pass < writerPasses; pass++)
+                        {
+                            for (var j = 0; j < typeCount; j++)
+                            {
+                                var index = (j + offset) % typeCount;
+                                var expectedValue = index + 1;
+                                ManualDiInjector.Register(targetTypes[index], (target, container) =>
+                                {
+                                    var typed = (ConcurrentTargetBase)target;
+                                    typed.Value = expectedValue;
+                                    typed.Container = container;
+                                });
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        exceptions.Enqueue(ex);
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref writersRemaining);
+                    }
+                })
+                {
+                    IsBackground = true
+                };
+            }
+
+            for (var r = 0; r < readerCount; r++)
+            {
+                var readerId = r;
+                threads[writerCount + r] = new Thread(() =>
+                {
+                    ready.Signal();
+                    start.Wait();
+
+                    try
+                    {
+                        var instances = readerInstances[readerId];
+                        var offset = (typeCount / readerCount) * readerId;
+                        do
+                        {
+                            for (var j = 0; j < typeCount; j++)
+                            {
+                                var index = (j + offset) % typeCount;
+                                var type = targetTypes[index];
+                                var instance = instances[index];
+
+                                var canInjectType = ManualDiInjector.CanInject(type);
+                                var canInjectInstance = ManualDiInjector.CanInject(instance);
+                                if (canInjectType && !canInjectInstance)
+                                {
+                                    throw new InvalidOperationException($"CanInject(Type) returned true while CanInject(object) returned false for index {index}.");
+                                }
+
+                                if (canInjectInstance)
+                                {
+                                    instance.Value = 0;
+                                    instance.Container = null;
+                                    ManualDiInjector.Inject(instance, diContainer);
+                                    if (instance.Value != index + 1 || !ReferenceEquals(instance.Container, diContainer))
+                                    {
+                                        throw new InvalidOperationException($"Unexpected injection result for index {index}.");
+                                    }
+
+                                    Interlocked.Increment(ref successfulInjects);
+                                }
+                            }
+                        }
+                        while (Volatile.Read(ref writersRemaining) > 0);
+                    }
+                    catch (Exception ex)
+                    {
+                        exceptions.Enqueue(ex);
+                    }
+                })
+                {
+                    IsBackground = true
+                };
+            }
+
+            foreach (var thread in threads)
+            {
+                thread.Start();
+            }
+
+            Assert.That(ready.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            start.Set();
+
+            foreach (var thread in threads)
+            {
+                Assert.That(thread.Join(TimeSpan.FromSeconds(30)), Is.True);
+            }
+
+            Assert.That(exceptions, Is.Empty);
+            Assert.That(successfulInjects, Is.GreaterThan(0));
+
+            for (var i = 0; i < typeCount; i++)
+            {
+                var type = targetTypes[i];
+                var instance = (ConcurrentTargetBase)Activator.CreateInstance(type)!;
+                Assert.That(ManualDiInjector.CanInject(type), Is.True);
+                Assert.That(ManualDiInjector.CanInject(instance), Is.True);
+
+                ManualDiInjector.Inject(instance, diContainer);
+                Assert.That(instance.Value, Is.EqualTo(i + 1));
+                Assert.That(instance.Container, Is.SameAs(diContainer));
+            }
         }
     }
 }

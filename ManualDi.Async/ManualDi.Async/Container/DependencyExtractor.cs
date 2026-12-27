@@ -8,7 +8,6 @@ namespace ManualDi.Async
     {
         private readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         
-        private Binding? injectedBinding;
         private IDependencyResolver? parentResolver;
 
         public DependencyExtractor(Dictionary<IntPtr, BindingNode> bindingsByType)
@@ -68,14 +67,12 @@ namespace ManualDi.Async
             
             foreach (var node in bindingsByType.Values)
             {
-                injectedBinding = node.Binding;
-                injectedBinding.Dependencies?.Invoke(this);
+                node.Binding.Dependencies?.Invoke(this);
 
                 BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
-                    injectedBinding = current.Binding;
-                    injectedBinding.Dependencies?.Invoke(this);
+                    current.Binding.Dependencies?.Invoke(this);
                     current = current.Next;
                 }
             }

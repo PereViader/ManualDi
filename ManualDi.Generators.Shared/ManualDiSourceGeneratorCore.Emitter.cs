@@ -337,8 +337,7 @@ namespace ManualDi.Generators
                     break;
                 case ServiceResolution svcRes:
                     sb.Append(tabs);
-                    bool isNullable = svcRes.ResolutionMethod.Contains("Nullable");
-                    var methodSvc = DetermineDependencyMethod(svcRes.IsCyclic, isNullable);
+                    var methodSvc = DetermineDependencyMethod(svcRes.IsCyclic, svcRes.IsNullable);
                     sb.Append("    d.");
                     sb.Append(methodSvc);
                     sb.Append('<');

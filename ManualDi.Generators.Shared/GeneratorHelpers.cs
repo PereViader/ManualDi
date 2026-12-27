@@ -59,29 +59,6 @@ namespace ManualDi.Generators
             return true;
         }
 
-        public static bool IsFirstAttributedDeclaration(
-            INamedTypeSymbol symbol,
-            SyntaxNode targetNode,
-            INamedTypeSymbol? attributeSymbol,
-            CancellationToken ct)
-        {
-            foreach (var attribute in symbol.GetAttributes())
-            {
-                if (!SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, attributeSymbol))
-                {
-                    continue;
-                }
-
-                var declaringNode = attribute.ApplicationSyntaxReference?.GetSyntax(ct).Parent?.Parent;
-                if (declaringNode is not null)
-                {
-                    return declaringNode == targetNode;
-                }
-            }
-
-            return true;
-        }
-
         public static bool CheckFirstDeclarationAndObsolete(
             INamedTypeSymbol symbol,
             SyntaxNode targetNode,
@@ -429,45 +406,8 @@ namespace ManualDi.Generators
                 return string.Empty;
             }
 
-            var nonNullableType = GetNonNullableType(typeSymbol);
-            if (nonNullableType is not null)
-            {
-                return nonNullableType.ToDisplayString(FullyQualifiedWithNullabilityFormat);
-            }
-
-            return typeSymbol.ToDisplayString(FullyQualifiedWithNullabilityFormat);
-        }
-
-        public static bool IsNullableTypeSymbol(ITypeSymbol? typeSymbol)
-        {
-            if (typeSymbol is null)
-            {
-                return false;
-            }
-
-            return typeSymbol.NullableAnnotation is NullableAnnotation.Annotated ||
-                   typeSymbol.OriginalDefinition.SpecialType is SpecialType.System_Nullable_T;
-        }
-
-        public static ITypeSymbol? GetNonNullableType(ITypeSymbol? typeSymbol)
-        {
-            if (typeSymbol is null)
-            {
-                return null;
-            }
-
-            if (typeSymbol.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T &&
-                typeSymbol is INamedTypeSymbol namedTypeSymbol)
-            {
-                return namedTypeSymbol.TypeArguments[0];
-            }
-
-            if (typeSymbol.NullableAnnotation == NullableAnnotation.Annotated)
-            {
-                return typeSymbol.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
-            }
-
-            return null;
+            var nonNullableType = UnwrapNullable(typeSymbol, out _);
+            return nonNullableType.ToDisplayString(FullyQualifiedWithNullabilityFormat);
         }
 
         public static string FullyQualifyTypeWithNullable(ITypeSymbol typeSymbol)
@@ -849,11 +789,8 @@ namespace ManualDi.Generators
             // Standard resolution
             var nonNullableType = UnwrapNullable(typeSymbol, out var isNullable);
             var typeName = types.GetFullyQualifiedTypeWithNullable(nonNullableType);
-            var method = keyTypeName is not null
-                ? (isNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
-                : (isNullable ? "ResolveNullable" : "Resolve");
 
-            return new ServiceResolution(typeName, method, isCyclic, keyTypeName);
+            return new ServiceResolution(typeName, isNullable, isCyclic, keyTypeName);
         }
 
         public static Accessibility GetSymbolAccessibility(ISymbol symbol)

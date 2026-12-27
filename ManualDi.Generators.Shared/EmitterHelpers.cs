@@ -208,7 +208,10 @@ namespace ManualDi.Generators
                     }
                     return;
                 case ServiceResolution serviceRes:
-                    AppendContainerCall(sb, containerName, serviceRes.ResolutionMethod, serviceRes.TypeName, serviceRes.KeyTypeName);
+                    var methodName = serviceRes.KeyTypeName is not null
+                        ? (serviceRes.IsNullable ? "ResolveKeyedNullable" : "ResolveKeyed")
+                        : (serviceRes.IsNullable ? "ResolveNullable" : "Resolve");
+                    AppendContainerCall(sb, containerName, methodName, serviceRes.TypeName, serviceRes.KeyTypeName);
                     return;
             }
         }

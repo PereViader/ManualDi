@@ -70,7 +70,7 @@ namespace ManualDi.Generators
 
     internal sealed record ServiceResolution(
         string TypeName,
-        string ResolutionMethod,
+        bool IsNullable = false,
         bool IsCyclic = false,
         string? KeyTypeName = null
     ) : Resolution;

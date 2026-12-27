@@ -49,21 +49,6 @@ namespace ManualDi.Sync
             }
         }
 
-        internal void ReleaseBuildReferences()
-        {
-            foreach (var node in allBindings.Values)
-            {
-                node.Binding.ClearBuildReferences();
-
-                BindingChainNode? current = node.Next;
-                while (current is not null)
-                {
-                    current.Binding.ClearBuildReferences();
-                    current = current.Next;
-                }
-            }
-        }
-
         public object? ResolveContainer(Type type)
         {
             var binding = GetBinding(type);
@@ -111,11 +96,20 @@ namespace ManualDi.Sync
             }
 
             binding.Instance = instance;
+            binding.FromDelegate = null;
             
-            binding.InjectionDelegate?.Invoke(instance, this);
-            if (binding.InitializationDelegate is not null)
+            var injectionDelegate = binding.InjectionDelegate;
+            if (injectionDelegate is not null)
             {
-                diContainerInitializer.QueueInitialize(binding.InitializationDelegate, instance);
+                binding.InjectionDelegate = null;
+                injectionDelegate.Invoke(instance, this);
+            }
+
+            var initializationDelegate = binding.InitializationDelegate;
+            if (initializationDelegate is not null)
+            {
+                binding.InitializationDelegate = null;
+                diContainerInitializer.QueueInitialize(initializationDelegate, instance);
             }
             
             if (binding.TryToDispose && instance is IDisposable disposable)

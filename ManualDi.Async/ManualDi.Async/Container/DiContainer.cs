@@ -78,13 +78,8 @@ namespace ManualDi.Async
             return stringBuilder.ToString();
         }
 
-        internal void ReleaseBuildReferences()
+        internal void ReleaseBindingsList()
         {
-            for (int i = 0; i < bindings.Count; i++)
-            {
-                bindings[i].ClearBuildReferences();
-            }
-
             bindings.Clear();
             bindings.Capacity = 0;
         }
@@ -126,6 +121,7 @@ namespace ManualDi.Async
                 }
 
                 injectedBinding.Instance = instance;
+                injectedBinding.FromDelegate = null;
                 
                 if (injectedBinding.TryToDispose)
                 {
@@ -148,7 +144,12 @@ namespace ManualDi.Async
             for (int i = 0; i < count; i++)
             {
                 injectedBinding = bindings[i];
-                injectedBinding.InjectionDelegate?.Invoke(injectedBinding.Instance!, this);
+                var injectionDelegate = injectedBinding.InjectionDelegate;
+                if (injectionDelegate is not null)
+                {
+                    injectedBinding.InjectionDelegate = null;
+                    injectionDelegate.Invoke(injectedBinding.Instance!, this);
+                }
             }
         }
 
@@ -160,18 +161,23 @@ namespace ManualDi.Async
             {
                 injectedBinding = bindings[i];
                 
-                switch (injectedBinding.InitializationDelegate)
+                var initializationDelegate = injectedBinding.InitializationDelegate;
+                if (initializationDelegate is not null)
                 {
-                    case InitializeAsyncDelegate initializeAsyncDelegate:
+                    injectedBinding.InitializationDelegate = null;
+                    switch (initializationDelegate)
                     {
-                        await initializeAsyncDelegate.Invoke(injectedBinding.Instance!, ct);
-                        break;
-                    }
+                        case InitializeAsyncDelegate initializeAsyncDelegate:
+                        {
+                            await initializeAsyncDelegate.Invoke(injectedBinding.Instance!, ct);
+                            break;
+                        }
 
-                    case InitializeDelegate initializeDelegate:
-                    {
-                        initializeDelegate.Invoke(injectedBinding.Instance!);
-                        break;
+                        case InitializeDelegate initializeDelegate:
+                        {
+                            initializeDelegate.Invoke(injectedBinding.Instance!);
+                            break;
+                        }
                     }
                 }
             }
@@ -188,7 +194,12 @@ namespace ManualDi.Async
                 {
                     binding.WireState = WireState.Wiring;
                     injectedBinding = binding;
-                    binding.Dependencies?.Invoke(this);
+                    var dependencies = binding.Dependencies;
+                    if (dependencies is not null)
+                    {
+                        binding.Dependencies = null;
+                        dependencies.Invoke(this);
+                    }
                     binding.WireState = WireState.Wired;
                     bindings.Add(binding);
                 }
@@ -201,7 +212,12 @@ namespace ManualDi.Async
                     {
                         binding.WireState = WireState.Wiring;
                         injectedBinding = binding;
-                        binding.Dependencies?.Invoke(this);
+                        var dependencies = binding.Dependencies;
+                        if (dependencies is not null)
+                        {
+                            binding.Dependencies = null;
+                            dependencies.Invoke(this);
+                        }
                         binding.WireState = WireState.Wired;
                         bindings.Add(binding);
                     }
@@ -273,7 +289,12 @@ namespace ManualDi.Async
                 binding.WireState = WireState.Wiring;
                 var previousInjectedBinding = injectedBinding;
                 injectedBinding = binding;
-                binding.Dependencies?.Invoke(this);
+                var dependencies = binding.Dependencies;
+                if (dependencies is not null)
+                {
+                    binding.Dependencies = null;
+                    dependencies.Invoke(this);
+                }
                 injectedBinding = previousInjectedBinding;
                 binding.WireState = WireState.Wired;
                 bindings.Add(binding);

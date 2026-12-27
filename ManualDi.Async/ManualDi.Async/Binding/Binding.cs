@@ -72,14 +72,6 @@ namespace ManualDi.Async
         
         internal WireState WireState;
         internal object? Instance;
-
-        internal void ClearBuildReferences()
-        {
-            Dependencies = null;
-            FromDelegate = null;
-            InjectionDelegate = null;
-            InitializationDelegate = null;
-        }
     }
 
     public sealed class Binding<TConcrete> : Binding

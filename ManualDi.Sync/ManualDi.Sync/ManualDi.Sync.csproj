@@ -14,6 +14,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ManualDi.Sync.Generators\ManualDi.Sync.Generators.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="" />
     <None Include="..\ManualDi.Sync.Generators\bin\$(Configuration)\netstandard2.0\ManualDi.Sync.Generators.dll"
           Pack="true"

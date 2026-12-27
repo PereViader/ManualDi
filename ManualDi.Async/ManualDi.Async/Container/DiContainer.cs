@@ -64,6 +64,9 @@ namespace ManualDi.Async
             }
         }
         
+        /// <summary>
+        /// Returns a debug report of wired bindings. Empty after <c>Build</c> completes successfully because the list is released.
+        /// </summary>
         public string GetFailureDebugReport()
         {
             var stringBuilder = new StringBuilder();
@@ -73,6 +76,12 @@ namespace ManualDi.Async
             }
             
             return stringBuilder.ToString();
+        }
+
+        internal void ReleaseBindingsList()
+        {
+            bindings.Clear();
+            bindings.Capacity = 0;
         }
         
         internal async ValueTask InitializeCreate()

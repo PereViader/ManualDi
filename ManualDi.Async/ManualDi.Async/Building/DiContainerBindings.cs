@@ -395,6 +395,8 @@ namespace ManualDi.Async
                         }
                         throw;
                     }
+
+                    subContainer.ReleaseBindingsList();
                 });
         }
         
@@ -457,6 +459,7 @@ namespace ManualDi.Async
                     }
                 }
 
+                diContainer.ReleaseBindingsList();
                 return diContainer;
             }
             catch (Exception buildException)

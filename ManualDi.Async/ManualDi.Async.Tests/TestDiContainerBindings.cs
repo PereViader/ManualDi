@@ -404,29 +404,51 @@ public class TestDiContainerBindings
     [Test]
     public async Task TestContainerBindingsCapacityOnSingleTypeRebind()
     {
+        int countDuringBuild = -1;
+        int capacityDuringBuild = -1;
+
         var bindings = new DiContainerBindings();
         bindings.Bind<string>().FromInstance("1");
         bindings.Rebind<string>().FromInstance("2");
+        bindings.QueueStartup(c =>
+        {
+            var duringBuild = GetContainerBindings(c);
+            countDuringBuild = duringBuild.Count;
+            capacityDuringBuild = duringBuild.Capacity;
+        });
 
         await using var container = await bindings.Build(CancellationToken.None);
+        Assert.That(countDuringBuild, Is.EqualTo(1));
+        Assert.That(capacityDuringBuild, Is.EqualTo(1));
         var containerBindings = GetContainerBindings(container);
-        Assert.That(containerBindings.Count, Is.EqualTo(1));
-        Assert.That(containerBindings.Capacity, Is.EqualTo(1));
+        Assert.That(containerBindings.Count, Is.EqualTo(0));
+        Assert.That(containerBindings.Capacity, Is.EqualTo(0));
         Assert.That(container.Resolve<string>(), Is.EqualTo("2"));
     }
 
     [Test]
     public async Task TestContainerBindingsCountWithMultiApparentAndChainedUnbind()
     {
+        int countDuringBuild = -1;
+        int capacityDuringBuild = -1;
+
         var bindings = new DiContainerBindings();
         bindings.Bind<IInterface1, IInterface2, Type>().FromMethod(_ => new Type());
         bindings.Bind<IInterface2, Other>().FromMethod(_ => new Other());
         bindings.Unbind<IInterface2>();
+        bindings.QueueStartup(c =>
+        {
+            var duringBuild = GetContainerBindings(c);
+            countDuringBuild = duringBuild.Count;
+            capacityDuringBuild = duringBuild.Capacity;
+        });
 
         await using var container = await bindings.Build(CancellationToken.None);
+        Assert.That(countDuringBuild, Is.EqualTo(1));
+        Assert.That(capacityDuringBuild, Is.EqualTo(1));
         var containerBindings = GetContainerBindings(container);
-        Assert.That(containerBindings.Count, Is.EqualTo(1));
-        Assert.That(containerBindings.Capacity, Is.EqualTo(1));
+        Assert.That(containerBindings.Count, Is.EqualTo(0));
+        Assert.That(containerBindings.Capacity, Is.EqualTo(0));
     }
 
     private sealed class NumberedItem : IInterface1, IAsyncDisposable

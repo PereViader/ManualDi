@@ -171,6 +171,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
             yield return TestExtensions.Async(async ct =>
             {
+                CancellationToken containerToken = default;
                 try
                 {
                     using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -184,6 +185,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, ct) =>
                         {
+                            containerToken = ct;
                             var task = fromDelegate(c, ct);
                             cts.Cancel();
                             return task;
@@ -193,8 +195,44 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                     
                     Assert.Fail("Because it is cancelled during loading, this should never happen"); 
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException ex)
                 {
+                    Assert.That(ex.CancellationToken, Is.EqualTo(containerToken));
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponent_PreCancelledToken_ThrowsAndUnloadsScene()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                CancellationToken containerToken = default;
+                try
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    cts.Cancel();
+
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        var binding = b.Bind<Image>()
+                            .FromLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneName);
+
+                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        binding.FromMethodAsync((c, token) =>
+                        {
+                            containerToken = token;
+                            return fromDelegate(c, token);
+                        });
+                    }).Build(cts.Token);
+
+                    Assert.Fail("Because it is pre-cancelled before loading, this should never happen");
+                }
+                catch (OperationCanceledException ex)
+                {
+                    Assert.That(ex.CancellationToken, Is.EqualTo(containerToken));
                 }
 
                 Assert.That(SceneManager.sceneCount, Is.EqualTo(1));

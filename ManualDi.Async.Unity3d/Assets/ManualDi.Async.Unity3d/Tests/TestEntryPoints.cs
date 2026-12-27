@@ -232,6 +232,58 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MonoBehaviourSubordinateEntryPoint_TData_DestroyDuringCancellableInitiate_CancelsBuildAndSkipsSubsequentBindings()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                using var externalCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var go = new GameObject("TestSubordinateCancellableDestroy");
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateEntryPoint>();
+
+                var buildStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var subsequentBindingRan = false;
+                var disposed = false;
+
+                var data = new TestInstallerData(b =>
+                {
+                    b.QueueDispose(() => disposed = true);
+                    b.Bind<object>().FromMethodAsync(async (_, token) =>
+                    {
+                        buildStarted.TrySetResult(true);
+                        await Task.Delay(Timeout.Infinite, token);
+                        return new object();
+                    });
+                    b.Bind<string>().FromMethodAsync(async (_, _) =>
+                    {
+                        subsequentBindingRan = true;
+                        await Task.Yield();
+                        return "should_not_run";
+                    });
+                });
+
+                var initTask = entryPoint.Initiate(data, externalCts.Token).AsTask();
+                await buildStarted.Task;
+
+                Object.Destroy(go);
+
+                try
+                {
+                    await initTask;
+                    Assert.Fail("Expected OperationCanceledException");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                Assert.That(subsequentBindingRan, Is.False);
+                Assert.That(disposed, Is.True);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+                Assert.That(externalCts.IsCancellationRequested, Is.False);
+            });
+        }
+
+        [UnityTest]
         public IEnumerator ScriptableObject_ReInitiateAfterDisposeAsync_DisposesSecondContainer()
         {
             yield return TestExtensions.Async(async ct =>
@@ -537,6 +589,139 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MonoBehaviourRootEntryPoint_DestroyDuringCancellableInitiate_CancelsBuildAndSkipsSubsequentBindings()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                using var externalCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var go = new GameObject("TestRootCancellableDestroy");
+                var entryPoint = go.AddComponent<TestMonoBehaviourRootEntryPoint>();
+                entryPoint.InitializeOnStart = false;
+
+                var buildStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var subsequentBindingRan = false;
+                var disposed = false;
+
+                entryPoint.OnInstall = b =>
+                {
+                    b.QueueDispose(() => disposed = true);
+                    b.Bind<object>().FromMethodAsync(async (_, token) =>
+                    {
+                        buildStarted.TrySetResult(true);
+                        await Task.Delay(Timeout.Infinite, token);
+                        return new object();
+                    });
+                    b.Bind<string>().FromMethodAsync(async (_, _) =>
+                    {
+                        subsequentBindingRan = true;
+                        await Task.Yield();
+                        return "should_not_run";
+                    });
+                };
+
+                var initTask = entryPoint.Initiate(externalCts.Token).AsTask();
+                await buildStarted.Task;
+
+                Object.Destroy(go);
+
+                try
+                {
+                    await initTask;
+                    Assert.Fail("Expected OperationCanceledException");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                Assert.That(subsequentBindingRan, Is.False);
+                Assert.That(disposed, Is.True);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+                Assert.That(externalCts.IsCancellationRequested, Is.False);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator MonoBehaviourRootEntryPoint_DestroyDuringCancellableInitiate_WithNoneToken_CancelsBuildAndDisposes()
+        {
+            yield return TestExtensions.Async(async _ =>
+            {
+                var go = new GameObject("TestRootCancellableDestroyNone");
+                var entryPoint = go.AddComponent<TestMonoBehaviourRootEntryPoint>();
+                entryPoint.InitializeOnStart = false;
+
+                var buildStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var subsequentBindingRan = false;
+                var disposed = false;
+
+                entryPoint.OnInstall = b =>
+                {
+                    b.QueueDispose(() => disposed = true);
+                    b.Bind<object>().FromMethodAsync(async (_, token) =>
+                    {
+                        buildStarted.TrySetResult(true);
+                        await Task.Delay(Timeout.Infinite, token);
+                        return new object();
+                    });
+                    b.Bind<string>().FromMethodAsync(async (_, _) =>
+                    {
+                        subsequentBindingRan = true;
+                        await Task.Yield();
+                        return "should_not_run";
+                    });
+                };
+
+                var initTask = entryPoint.Initiate(CancellationToken.None).AsTask();
+                await buildStarted.Task;
+
+                Object.Destroy(go);
+
+                try
+                {
+                    await initTask;
+                    Assert.Fail("Expected OperationCanceledException");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                Assert.That(subsequentBindingRan, Is.False);
+                Assert.That(disposed, Is.True);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator MonoBehaviourRootEntryPoint_ExternalCancellationAfterInitiate_CancelsContainerToken()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                using var externalCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var go = new GameObject("TestRootExternalCancelAfterInit");
+                var entryPoint = go.AddComponent<TestMonoBehaviourRootEntryPoint>();
+                entryPoint.InitializeOnStart = false;
+
+                try
+                {
+                    entryPoint.OnInstall = b => b.Bind<string>().FromInstance("alive");
+                    await entryPoint.Initiate(externalCts.Token);
+
+                    var containerCt = entryPoint.Container!.CancellationToken;
+                    Assert.That(containerCt.IsCancellationRequested, Is.False);
+
+                    externalCts.Cancel();
+                    Assert.That(containerCt.IsCancellationRequested, Is.True);
+                }
+                finally
+                {
+                    await entryPoint.DisposeAsync();
+                    Object.DestroyImmediate(go);
+                }
+            });
+        }
+
+        [UnityTest]
         public IEnumerator MonoBehaviourSubordinateEntryPoint_TData_InstallerAndNonInstaller_LifecycleWorks()
         {
             yield return TestExtensions.Async(async ct =>
@@ -764,6 +949,59 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 Assert.That(entryPoint.Container, Is.Null);
                 Assert.That(entryPoint.Context, Is.Null);
                 Assert.That(entryPoint.IsInitialized, Is.False);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator MonoBehaviourSubordinateEntryPoint_TDataTContext_DestroyDuringCancellableInitiate_CancelsBuildAndSkipsSubsequentBindings()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                using var externalCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var go = new GameObject("TestSubordinateContextCancellableDestroy");
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateInstallerContextEntryPoint>();
+
+                var buildStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var subsequentBindingRan = false;
+                var disposed = false;
+
+                var data = new TestInstallerData(b =>
+                {
+                    b.QueueDispose(() => disposed = true);
+                    b.Bind<TestContext>().FromMethodAsync(async (_, token) =>
+                    {
+                        buildStarted.TrySetResult(true);
+                        await Task.Delay(Timeout.Infinite, token);
+                        return new TestContext("should_not_finish");
+                    });
+                    b.Bind<string>().FromMethodAsync(async (_, _) =>
+                    {
+                        subsequentBindingRan = true;
+                        await Task.Yield();
+                        return "should_not_run";
+                    });
+                });
+
+                var initTask = entryPoint.Initiate(data, externalCts.Token).AsTask();
+                await buildStarted.Task;
+
+                Object.Destroy(go);
+
+                try
+                {
+                    await initTask;
+                    Assert.Fail("Expected OperationCanceledException");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                Assert.That(subsequentBindingRan, Is.False);
+                Assert.That(disposed, Is.True);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+                Assert.That(externalCts.IsCancellationRequested, Is.False);
             });
         }
 

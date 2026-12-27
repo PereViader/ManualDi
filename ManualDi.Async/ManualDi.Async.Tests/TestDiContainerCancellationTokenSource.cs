@@ -170,5 +170,148 @@ namespace ManualDi.Async.Tests
 
             Assert.DoesNotThrowAsync(async () => await container.DisposeAsync());
         }
+
+        [Test]
+        public async Task TestWithCancellationToken_CancelDuringBuild_CancelsBuildAndSkipsSubsequentBindings()
+        {
+            using var buildCts = new CancellationTokenSource();
+            using var extraCts = new CancellationTokenSource();
+            var buildStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var subsequentBindingRan = false;
+            var disposed = false;
+
+            var buildTask = new DiContainerBindings()
+                .WithCancellationToken(extraCts.Token)
+                .Install(b =>
+                {
+                    b.QueueDispose(() => disposed = true);
+                    b.Bind<object>().FromMethodAsync(async (_, token) =>
+                    {
+                        buildStarted.TrySetResult(true);
+                        await Task.Delay(Timeout.Infinite, token);
+                        return new object();
+                    });
+                    b.Bind<string>().FromMethodAsync(async (_, _) =>
+                    {
+                        subsequentBindingRan = true;
+                        await Task.Yield();
+                        return "should_not_run";
+                    });
+                })
+                .Build(buildCts.Token)
+                .AsTask();
+
+            await buildStarted.Task;
+            extraCts.Cancel();
+
+            Assert.ThrowsAsync<TaskCanceledException>(async () => await buildTask);
+            Assert.That(subsequentBindingRan, Is.False);
+            Assert.That(disposed, Is.True);
+            Assert.That(buildCts.IsCancellationRequested, Is.False);
+        }
+
+        [Test]
+        public async Task TestWithCancellationToken_CancelAfterBuild_CancelsContainerToken()
+        {
+            using var buildCts = new CancellationTokenSource();
+            using var extraCts = new CancellationTokenSource();
+
+            await using var container = await new DiContainerBindings()
+                .WithCancellationToken(extraCts.Token)
+                .Build(buildCts.Token);
+
+            Assert.That(container.CancellationToken.IsCancellationRequested, Is.False);
+
+            extraCts.Cancel();
+
+            Assert.That(container.CancellationToken.IsCancellationRequested, Is.True);
+            Assert.That(buildCts.IsCancellationRequested, Is.False);
+        }
+
+        [Test]
+        public async Task TestWithCancellationToken_BuildTokenCancelAfterBuild_CancelsContainerToken()
+        {
+            using var buildCts = new CancellationTokenSource();
+            using var extraCts = new CancellationTokenSource();
+
+            await using var container = await new DiContainerBindings()
+                .WithCancellationToken(extraCts.Token)
+                .Build(buildCts.Token);
+
+            Assert.That(container.CancellationToken.IsCancellationRequested, Is.False);
+
+            buildCts.Cancel();
+
+            Assert.That(container.CancellationToken.IsCancellationRequested, Is.True);
+            Assert.That(extraCts.IsCancellationRequested, Is.False);
+        }
+
+        [Test]
+        public void TestWithCancellationToken_CalledTwiceWithDifferentCancelableTokens_Throws()
+        {
+            using var cts1 = new CancellationTokenSource();
+            using var cts2 = new CancellationTokenSource();
+
+            var bindings = new DiContainerBindings()
+                .WithCancellationToken(CancellationToken.None)
+                .WithCancellationToken(cts1.Token)
+                .WithCancellationToken(cts1.Token);
+
+            Assert.Throws<InvalidOperationException>(() => bindings.WithCancellationToken(cts2.Token));
+        }
+
+        [Test]
+        public async Task TestWithCancellationToken_ConcurrentCancelAndDisposeAsync_DoesNotThrowObjectDisposedException()
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                using var buildCts = new CancellationTokenSource();
+                using var extraCts = new CancellationTokenSource();
+                var container = await new DiContainerBindings()
+                    .WithCancellationToken(extraCts.Token)
+                    .Build(buildCts.Token);
+
+                using var startGate = new ManualResetEventSlim(false);
+                var cancelTask = Task.Run(() =>
+                {
+                    startGate.Wait();
+                    extraCts.Cancel();
+                });
+                var disposeTask = Task.Run(async () =>
+                {
+                    startGate.Wait();
+                    await container.DisposeAsync();
+                });
+
+                startGate.Set();
+                await Task.WhenAll(cancelTask, disposeTask);
+            }
+        }
+
+        [Test]
+        public async Task TestWithCancellationToken_SubContainer_CancelsSubContainer()
+        {
+            using var extraCts = new CancellationTokenSource();
+            CancellationToken subToken = default;
+
+            await using var container = await new DiContainerBindings()
+                .Install(b =>
+                {
+                    b.BindSubContainer<object>(sub =>
+                    {
+                        sub.WithCancellationToken(extraCts.Token);
+                        sub.Bind<object>().FromMethod(c =>
+                        {
+                            subToken = c.CancellationToken;
+                            return new object();
+                        });
+                    });
+                })
+                .Build(CancellationToken.None);
+
+            Assert.That(subToken.IsCancellationRequested, Is.False);
+            extraCts.Cancel();
+            Assert.That(subToken.IsCancellationRequested, Is.True);
+        }
     }
 }

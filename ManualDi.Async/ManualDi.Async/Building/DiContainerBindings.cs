@@ -21,6 +21,7 @@ namespace ManualDi.Async
         internal IDiContainer? parentDiContainer;
         internal DiContainerBindings? parentDiContainerBindings;
         private CancellationTokenSource? cancellationTokenSource;
+        private CancellationToken externalCancellationToken;
         
 
         public DiContainerBindings(
@@ -256,6 +257,17 @@ namespace ManualDi.Async
             return this;
         }
 
+        public DiContainerBindings WithCancellationToken(CancellationToken cancellationToken)
+        {
+            if (externalCancellationToken.CanBeCanceled && externalCancellationToken != cancellationToken)
+            {
+                throw new InvalidOperationException("A CancellationToken has already been configured on these bindings");
+            }
+
+            externalCancellationToken = cancellationToken;
+            return this;
+        }
+
         public Action<IDependencyResolver> GatherDependencies()
         {
             var dependencyExtractor = new DependencyExtractor(bindingsByType);
@@ -285,7 +297,12 @@ namespace ManualDi.Async
                         cts);
 
                     c.QueueAsyncDispose(subContainer);
-                    subContainer.RegisterCancellationToken(ct);
+                    var subCt = CombineCancellationTokens(ct, externalCancellationToken, out var linkedCts);
+                    if (linkedCts is not null)
+                    {
+                        subContainer.QueueDispose(linkedCts);
+                    }
+                    subContainer.RegisterCancellationToken(subCt);
                     subContainer.SetupBindings();
                     await subContainer.InitializeCreate();
 
@@ -346,7 +363,12 @@ namespace ManualDi.Async
 
             try
             {
-                diContainer.RegisterCancellationToken(ct);
+                var buildCt = CombineCancellationTokens(ct, externalCancellationToken, out var linkedCts);
+                if (linkedCts is not null)
+                {
+                    disposables.Add(linkedCts);
+                }
+                diContainer.RegisterCancellationToken(buildCt);
                 diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
                 diContainer.InitializeInject();
@@ -410,6 +432,26 @@ namespace ManualDi.Async
                 }
                 throw;
             }
+        }
+        private static CancellationToken CombineCancellationTokens(
+            CancellationToken primary,
+            CancellationToken secondary,
+            out CancellationTokenSource? linkedCts)
+        {
+            if (!secondary.CanBeCanceled || secondary == primary)
+            {
+                linkedCts = null;
+                return primary;
+            }
+
+            if (!primary.CanBeCanceled)
+            {
+                linkedCts = null;
+                return secondary;
+            }
+
+            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(primary, secondary);
+            return linkedCts.Token;
         }
     }
 }

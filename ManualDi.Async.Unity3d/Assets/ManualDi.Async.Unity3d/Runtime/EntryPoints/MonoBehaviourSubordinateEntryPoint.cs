@@ -30,7 +30,9 @@ namespace ManualDi.Async.Unity3d
             }
             bindings.Install(this);
 
-            var container = await InitiateWrapper(bindings.Build(ct));
+            var container = await InitiateWrapper(bindings
+                .WithCancellationToken(destroyCt)
+                .Build(ct));
             // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
             if (destroyCt.IsCancellationRequested)
             {
@@ -103,7 +105,9 @@ namespace ManualDi.Async.Unity3d
             }
             bindings.Install(this);
 
-            var container = await InitiateWrapper(bindings.Build(ct));
+            var container = await InitiateWrapper(bindings
+                .WithCancellationToken(destroyCt)
+                .Build(ct));
             // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
             if (destroyCt.IsCancellationRequested)
             {

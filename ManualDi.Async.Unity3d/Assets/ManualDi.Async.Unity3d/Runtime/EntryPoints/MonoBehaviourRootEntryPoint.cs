@@ -41,6 +41,7 @@ namespace ManualDi.Async.Unity3d
             var destroyCt = destroyCancellationToken;
             var container = await InitiateWrapper(new DiContainerBindings()
                 .Install(this)
+                .WithCancellationToken(destroyCt)
                 .Build(ct));
 
             // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again

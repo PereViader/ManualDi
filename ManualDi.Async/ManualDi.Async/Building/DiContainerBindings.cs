@@ -297,7 +297,12 @@ namespace ManualDi.Async
                         cts);
 
                     c.QueueAsyncDispose(subContainer);
-                    subContainer.RegisterCancellationToken(ct, externalCancellationToken);
+                    var subCt = CombineCancellationTokens(ct, externalCancellationToken, out var linkedCts);
+                    if (linkedCts is not null)
+                    {
+                        subContainer.QueueDispose(linkedCts);
+                    }
+                    subContainer.RegisterCancellationToken(subCt);
                     subContainer.SetupBindings();
                     await subContainer.InitializeCreate();
 
@@ -358,7 +363,12 @@ namespace ManualDi.Async
 
             try
             {
-                diContainer.RegisterCancellationToken(ct, externalCancellationToken);
+                var buildCt = CombineCancellationTokens(ct, externalCancellationToken, out var linkedCts);
+                if (linkedCts is not null)
+                {
+                    disposables.Add(linkedCts);
+                }
+                diContainer.RegisterCancellationToken(buildCt);
                 diContainer.SetupBindings();
                 await diContainer.InitializeCreate();
                 diContainer.InitializeInject();
@@ -422,6 +432,26 @@ namespace ManualDi.Async
                 }
                 throw;
             }
+        }
+        private static CancellationToken CombineCancellationTokens(
+            CancellationToken primary,
+            CancellationToken secondary,
+            out CancellationTokenSource? linkedCts)
+        {
+            if (!secondary.CanBeCanceled || secondary == primary)
+            {
+                linkedCts = null;
+                return primary;
+            }
+
+            if (!primary.CanBeCanceled)
+            {
+                linkedCts = null;
+                return secondary;
+            }
+
+            linkedCts = CancellationTokenSource.CreateLinkedTokenSource(primary, secondary);
+            return linkedCts.Token;
         }
     }
 }

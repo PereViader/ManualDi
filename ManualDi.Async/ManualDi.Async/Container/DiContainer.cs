@@ -30,7 +30,6 @@ namespace ManualDi.Async
         private Binding? injectedBinding;
         private readonly CancellationTokenSource cancellationTokenSource;
         private CancellationTokenRegistration cancellationTokenRegistration;
-        private CancellationTokenRegistration additionalCancellationTokenRegistration;
         private readonly List<object> disposables;
         private bool disposedValue;
         
@@ -60,18 +59,6 @@ namespace ManualDi.Async
             if (externalCancellationToken.CanBeCanceled)
             {
                 cancellationTokenRegistration = externalCancellationToken.Register(
-                    CancelTokenSourceCallback,
-                    cancellationTokenSource);
-            }
-        }
-
-        internal void RegisterCancellationToken(CancellationToken externalCancellationToken, CancellationToken additionalCancellationToken)
-        {
-            RegisterCancellationToken(externalCancellationToken);
-
-            if (additionalCancellationToken.CanBeCanceled && additionalCancellationToken != externalCancellationToken)
-            {
-                additionalCancellationTokenRegistration = additionalCancellationToken.Register(
                     CancelTokenSourceCallback,
                     cancellationTokenSource);
             }
@@ -395,20 +382,11 @@ namespace ManualDi.Async
             Exception? firstException = null;
             List<Exception>? exceptions = null;
 
-            // Unregister from external CancellationTokens before disposing cancellationTokenSource
+            // Unregister from the external CancellationToken before disposing cancellationTokenSource
             // so concurrent cancellation cannot call Cancel() on a disposed CancellationTokenSource.
             try
             {
                 cancellationTokenRegistration.Dispose();
-            }
-            catch (Exception ex)
-            {
-                RecordException(ex, ref firstException, ref exceptions);
-            }
-
-            try
-            {
-                additionalCancellationTokenRegistration.Dispose();
             }
             catch (Exception ex)
             {

@@ -344,42 +344,7 @@ namespace ManualDi.Async
                     {
                         await subContainer.InitializeInitialize();
 
-                        foreach (var injectDelegate in injectDelegates)
-                        {
-                            injectDelegate.Invoke(subContainer);
-                        }
-
-                        foreach (var initializationDelegate in initializeDelegates)
-                        {
-                            switch (initializationDelegate)
-                            {
-                                case AsyncContainerDelegate asyncInitializationDelegate:
-                                    await asyncInitializationDelegate.Invoke(subContainer, subContainer.CancellationToken);
-                                    break;
-                                case ContainerDelegate syncInitializationDelegate:
-                                    syncInitializationDelegate.Invoke(subContainer);
-                                    break;
-                                default:
-                                    ThrowHelper.ThrowUnexpectedInitializationDelegateType(initializationDelegate);
-                                    break;
-                            }
-                        }
-
-                        foreach (var startupDelegate in startupDelegates)
-                        {
-                            switch (startupDelegate)
-                            {
-                                case AsyncContainerDelegate asyncStartupDelegate:
-                                    await asyncStartupDelegate.Invoke(subContainer, subContainer.CancellationToken);
-                                    break;
-                                case ContainerDelegate syncStartupDelegate:
-                                    syncStartupDelegate.Invoke(subContainer);
-                                    break;
-                                default:
-                                    ThrowHelper.ThrowUnexpectedStartupDelegateType(startupDelegate);
-                                    break;
-                            }
-                        }
+                        await RunQueuedDelegatesAsync(subContainer);
                     }
                     catch (Exception ex)
                     {
@@ -416,42 +381,7 @@ namespace ManualDi.Async
                 diContainer.InitializeInject();
                 await diContainer.InitializeInitialize();
             
-                foreach (var injectDelegate in injectDelegates)
-                {
-                    injectDelegate.Invoke(diContainer);
-                }
-
-                foreach (var initializationDelegate in initializeDelegates)
-                {
-                    switch (initializationDelegate)
-                    {
-                        case AsyncContainerDelegate asyncInitializationDelegate:
-                            await asyncInitializationDelegate.Invoke(diContainer, diContainer.CancellationToken);
-                            break;
-                        case ContainerDelegate syncInitializationDelegate:
-                            syncInitializationDelegate.Invoke(diContainer);
-                            break;
-                        default:
-                            ThrowHelper.ThrowUnexpectedInitializationDelegateType(initializationDelegate);
-                            break;
-                    }
-                }
-
-                foreach (var startupDelegate in startupDelegates)
-                {
-                    switch (startupDelegate)
-                    {
-                        case AsyncContainerDelegate asyncStartupDelegate:
-                            await asyncStartupDelegate.Invoke(diContainer, diContainer.CancellationToken);
-                            break;
-                        case ContainerDelegate syncStartupDelegate:
-                            syncStartupDelegate.Invoke(diContainer);
-                            break;
-                        default:
-                            ThrowHelper.ThrowUnexpectedStartupDelegateType(startupDelegate);
-                            break;
-                    }
-                }
+                await RunQueuedDelegatesAsync(diContainer);
 
                 diContainer.ReleaseBindingsList();
                 return diContainer;
@@ -490,6 +420,46 @@ namespace ManualDi.Async
 
             linkedCts = CancellationTokenSource.CreateLinkedTokenSource(primary, secondary);
             return linkedCts.Token;
+        }
+
+        private async ValueTask RunQueuedDelegatesAsync(DiContainer container)
+        {
+            foreach (var injectDelegate in injectDelegates)
+            {
+                injectDelegate.Invoke(container);
+            }
+
+            foreach (var initializationDelegate in initializeDelegates)
+            {
+                switch (initializationDelegate)
+                {
+                    case AsyncContainerDelegate asyncInitializationDelegate:
+                        await asyncInitializationDelegate.Invoke(container, container.CancellationToken);
+                        break;
+                    case ContainerDelegate syncInitializationDelegate:
+                        syncInitializationDelegate.Invoke(container);
+                        break;
+                    default:
+                        ThrowHelper.ThrowUnexpectedInitializationDelegateType(initializationDelegate);
+                        break;
+                }
+            }
+
+            foreach (var startupDelegate in startupDelegates)
+            {
+                switch (startupDelegate)
+                {
+                    case AsyncContainerDelegate asyncStartupDelegate:
+                        await asyncStartupDelegate.Invoke(container, container.CancellationToken);
+                        break;
+                    case ContainerDelegate syncStartupDelegate:
+                        syncStartupDelegate.Invoke(container);
+                        break;
+                    default:
+                        ThrowHelper.ThrowUnexpectedStartupDelegateType(startupDelegate);
+                        break;
+                }
+            }
         }
     }
 }

@@ -66,11 +66,33 @@ namespace ManualDi.Sync.Unity3d
                 bindings.Install(dataInstaller);
             }
             bindings.Install(this);
-            Container = bindings.Build();
+            var container = bindings.Build();
+            TContext context;
+            try
+            {
+                context = container.Resolve<TContext>();
+            }
+            catch (Exception resolveException)
+            {
+                try
+                {
+                    container.Dispose();
+                }
+                catch (Exception disposeException)
+                {
+                    throw new AggregateException(resolveException, disposeException);
+                }
+                finally
+                {
+                    Data = default;
+                }
+                throw;
+            }
 
-            Context = Container.Resolve<TContext>();
+            Container = container;
+            Context = context;
 
-            return Context;
+            return context;
         }
 
         public void Dispose()

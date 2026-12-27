@@ -594,5 +594,165 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
                 Object.DestroyImmediate(soData);
             }
         }
+
+        [Test]
+        public void MonoBehaviourSubordinateEntryPoint_TDataTContext_MissingContext_DisposesContainerAndResetsState()
+        {
+            var go = new GameObject("SubordinateMissingContext");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataContextEntryPoint>();
+                var disposed = false;
+                var containerVisibleDuringDispose = false;
+                var dataVisibleDuringDispose = false;
+                var shouldBindContext = false;
+
+                entryPoint.OnInstall = (data, b) =>
+                {
+                    if (shouldBindContext)
+                    {
+                        b.Bind<TestContext>().FromInstance(new TestContext(data!.Value));
+                    }
+                    b.QueueDispose(() =>
+                    {
+                        containerVisibleDuringDispose = entryPoint.Container is not null;
+                        dataVisibleDuringDispose = entryPoint.Data is not null;
+                        disposed = true;
+                    });
+                };
+
+                Assert.Throws<InvalidOperationException>(() => entryPoint.Initiate(new TestData("missing")));
+
+                Assert.That(disposed, Is.True);
+                Assert.That(containerVisibleDuringDispose, Is.False);
+                Assert.That(dataVisibleDuringDispose, Is.True);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
+
+                shouldBindContext = true;
+                disposed = false;
+                var context = entryPoint.Initiate(new TestData("recovered"));
+                Assert.That(context.Value, Is.EqualTo("recovered"));
+                Assert.That(entryPoint.IsInitialized, Is.True);
+                Assert.That(entryPoint.Context, Is.SameAs(context));
+
+                entryPoint.Dispose();
+                Assert.That(disposed, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void MonoBehaviourSubordinateEntryPoint_TDataTContext_MissingContextAndDisposeThrows_ThrowsAggregateExceptionAndResetsState()
+        {
+            var go = new GameObject("SubordinateMissingContextDisposeThrows");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataContextEntryPoint>();
+                var disposeException = new InvalidOperationException("dispose failed");
+
+                entryPoint.OnInstall = (_, b) =>
+                {
+                    b.QueueDispose(() => throw disposeException);
+                };
+
+                var thrown = Assert.Throws<AggregateException>(() => entryPoint.Initiate(new TestData("missing")))!;
+                Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(2));
+                Assert.That(thrown.InnerExceptions[0], Is.InstanceOf<InvalidOperationException>());
+                Assert.That(thrown.InnerExceptions[1], Is.SameAs(disposeException));
+                Assert.That(entryPoint.IsInitialized, Is.False);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ScriptableObjectSubordinateEntryPoint_TDataTContext_MissingContext_DisposesContainerAndResetsState()
+        {
+            var so = ScriptableObject.CreateInstance<TestScriptableObjectSubordinateDataContextEntryPoint>();
+            try
+            {
+                var disposed = false;
+                var containerVisibleDuringDispose = false;
+                var dataVisibleDuringDispose = false;
+                var shouldBindContext = false;
+
+                so.OnInstall = (data, b) =>
+                {
+                    if (shouldBindContext)
+                    {
+                        b.Bind<TestContext>().FromInstance(new TestContext(data!.Value));
+                    }
+                    b.QueueDispose(() =>
+                    {
+                        containerVisibleDuringDispose = so.Container is not null;
+                        dataVisibleDuringDispose = so.Data is not null;
+                        disposed = true;
+                    });
+                };
+
+                Assert.Throws<InvalidOperationException>(() => so.Initiate(new TestData("missing")));
+
+                Assert.That(disposed, Is.True);
+                Assert.That(containerVisibleDuringDispose, Is.False);
+                Assert.That(dataVisibleDuringDispose, Is.True);
+                Assert.That(so.IsInitialized, Is.False);
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.Context, Is.Null);
+                Assert.That(so.Data, Is.Null);
+
+                shouldBindContext = true;
+                disposed = false;
+                var context = so.Initiate(new TestData("recovered"));
+                Assert.That(context.Value, Is.EqualTo("recovered"));
+                Assert.That(so.IsInitialized, Is.True);
+                Assert.That(so.Context, Is.SameAs(context));
+
+                so.Dispose();
+                Assert.That(disposed, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(so);
+            }
+        }
+
+        [Test]
+        public void ScriptableObjectSubordinateEntryPoint_TDataTContext_MissingContextAndDisposeThrows_ThrowsAggregateExceptionAndResetsState()
+        {
+            var so = ScriptableObject.CreateInstance<TestScriptableObjectSubordinateDataContextEntryPoint>();
+            try
+            {
+                var disposeException = new InvalidOperationException("dispose failed");
+
+                so.OnInstall = (_, b) =>
+                {
+                    b.QueueDispose(() => throw disposeException);
+                };
+
+                var thrown = Assert.Throws<AggregateException>(() => so.Initiate(new TestData("missing")))!;
+                Assert.That(thrown.InnerExceptions, Has.Count.EqualTo(2));
+                Assert.That(thrown.InnerExceptions[0], Is.InstanceOf<InvalidOperationException>());
+                Assert.That(thrown.InnerExceptions[1], Is.SameAs(disposeException));
+                Assert.That(so.IsInitialized, Is.False);
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.Context, Is.Null);
+                Assert.That(so.Data, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(so);
+            }
+        }
     }
 }

@@ -86,11 +86,33 @@ namespace ManualDi.Async.Unity3d
                 bindings.Install(dataInstaller);
             }
             bindings.Install(this);
-            Container = await InitiateWrapper(bindings.Build(ct));
+            var container = await InitiateWrapper(bindings.Build(ct));
+            TContext context;
+            try
+            {
+                context = container.Resolve<TContext>();
+            }
+            catch (Exception resolveException)
+            {
+                try
+                {
+                    await container.DisposeAsync();
+                }
+                catch (Exception disposeException)
+                {
+                    throw new AggregateException(resolveException, disposeException);
+                }
+                finally
+                {
+                    Data = default;
+                }
+                throw;
+            }
 
-            Context = Container.Resolve<TContext>();
+            Container = container;
+            Context = context;
 
-            return Context;
+            return context;
         }
 
         protected virtual ValueTask<IDiContainer> InitiateWrapper(ValueTask<IDiContainer> task)

@@ -775,14 +775,15 @@ namespace ManualDi.Generators
             if (listGenericType is not null)
             {
                 UnwrapNullable(typeSymbol, out var isListNullable);
-                var elementTypeWithNullability = types.GetFullyQualifiedTypeWithNullable(listGenericType);
                 var elementNonNullable = UnwrapNullable(listGenericType, out var isElementNullable);
                 var elementTypeNoNullable = types.GetFullyQualifiedTypeWithNullable(elementNonNullable);
-                var requiresElementConversion = isElementNullable && (isInvariant || !elementNonNullable.IsReferenceType);
+                var convertToElementType = isElementNullable && (isInvariant || !elementNonNullable.IsReferenceType)
+                    ? types.GetFullyQualifiedTypeWithNullable(listGenericType)
+                    : null;
 
                 return new EnumerableResolution(
                     elementTypeNoNullable,
-                    new EnumerableInfo(isListNullable, requiresElementConversion, elementTypeWithNullability, arraySymbol is not null),
+                    new EnumerableInfo(isListNullable, convertToElementType, arraySymbol is not null),
                     isCyclic,
                     keyTypeName
                 );

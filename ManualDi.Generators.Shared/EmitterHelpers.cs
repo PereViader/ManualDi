@@ -190,10 +190,10 @@ namespace ManualDi.Generators
                     var resolveAllMethod = enumRes.KeyTypeName is not null ? "ResolveAllKeyed" : "ResolveAll";
                     AppendContainerCall(sb, containerName, resolveAllMethod, enumRes.TypeName, enumRes.KeyTypeName);
 
-                    if (info.RequiresElementConversion)
+                    if (info.ConvertToElementType is not null)
                     {
                         sb.Append(".ConvertAll<");
-                        sb.Append(info.ElementTypeWithNullability);
+                        sb.Append(info.ConvertToElementType);
                         sb.Append(">(static x => x)");
                     }
 

@@ -1,6 +1,8 @@
-﻿namespace ManualDi.Async.Benchmark;
+using ManualDi.Async;
 
-public static class ManualDiInstallerExtensions
+namespace ManualDi.Runtime.Benchmark;
+
+public static class ManualDiAsyncInstallerExtensions
 {
     public static DiContainerBindings InstallServices(this DiContainerBindings b)
     {

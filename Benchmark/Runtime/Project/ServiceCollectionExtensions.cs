@@ -1,6 +1,6 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace ManualDi.Sync.Benchmark;
+namespace ManualDi.Runtime.Benchmark;
 
 public static class ServiceCollectionExtensions
 {

@@ -1,12 +1,11 @@
 #nullable enable
+#if UNITY_EDITOR
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
-#if UNITY_EDITOR
 using UnityEditor;
-#endif
 
 namespace ManualDi.Async.Unity3d.Tests
 {
@@ -436,7 +435,6 @@ namespace ManualDi.Async.Unity3d.Tests
             Assert.That(typeof(ManualDiUnityEngineObjectInjector).IsDefined(typeof(AddComponentMenu), inherit: true), Is.True);
         }
 
-#if UNITY_EDITOR
         [Test]
         public void CustomEditor_CanBeCreated()
         {
@@ -455,6 +453,6 @@ namespace ManualDi.Async.Unity3d.Tests
                 UnityEngine.Object.DestroyImmediate(editor);
             }
         }
-#endif
     }
 }
+#endif

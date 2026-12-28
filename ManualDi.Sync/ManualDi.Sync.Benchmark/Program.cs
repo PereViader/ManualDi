@@ -17,4 +17,4 @@ var config = ManualConfig
     .WithOptions(ConfigOptions.JoinSummary)
     .WithOptions(ConfigOptions.DisableLogFile);
 
-BenchmarkSwitcher.FromAssembly(typeof(Benchmark).Assembly).Run(args, config);
+BenchmarkSwitcher.FromAssembly(typeof(AddBindingBenchmark).Assembly).Run(args, config);

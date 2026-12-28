@@ -1,6 +1,6 @@
 Container,Time,GC
-ManualDi.Sync,10300,51
-ManualDi.Async,15200,59
-Reflex,14100,88
-VContainer,33600,249
-Zenject,91300,419
+ManualDi.Sync,5700,49
+ManualDi.Async,8100,53
+Reflex,10200,88
+VContainer,26500,221
+Zenject,75900,419

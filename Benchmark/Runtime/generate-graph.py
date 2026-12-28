@@ -11,7 +11,7 @@ def generate_graph(csv_path, output_path):
 
     Args:
         csv_path (str): The path to the input CSV file.
-        output_path (str): The path to save the output PNG image.
+        output_path (str): The path to save the output image (e.g., PNG or SVG).
     """
     # --- 1. Data Loading and Validation ---
     # Check if the input file exists
@@ -89,8 +89,8 @@ def main():
     parser.add_argument(
         '-o', '--output',
         type=str,
-        default='di_performance_comparison.png',
-        help="Path for the output PNG image (default: di_performance_comparison.png)."
+        default='chart.svg',
+        help="Path for the output image (default: chart.svg)."
     )
 
     args = parser.parse_args()

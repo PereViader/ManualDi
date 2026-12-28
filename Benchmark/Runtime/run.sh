@@ -2,10 +2,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INPUT_CSV="${1:-$SCRIPT_DIR/data.csv}"
-OUTPUT_PNG="${2:-$SCRIPT_DIR/chart.png}"
 
-if ! python -c "import pandas, matplotlib, numpy" >/dev/null 2>&1; then
-    pip install pandas matplotlib numpy --user
+if command -v python >/dev/null 2>&1; then
+    PYTHON_BIN="python"
+elif command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="python3"
+else
+    echo "Error: Python 3 interpreter not found." >&2
+    exit 1
 fi
-python "$SCRIPT_DIR/generate-graph.py" --input "$INPUT_CSV" --output "$OUTPUT_PNG"
+
+"$PYTHON_BIN" "$SCRIPT_DIR/benchmark.py" "$@"

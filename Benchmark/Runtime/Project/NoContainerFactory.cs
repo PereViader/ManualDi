@@ -1,4 +1,4 @@
-namespace ManualDi.Sync.Benchmark;
+namespace ManualDi.Runtime.Benchmark;
 
 public static class NoContainerFactory
 {

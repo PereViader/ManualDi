@@ -10,21 +10,21 @@ Welcome to ManualDi – a fast and extensible C# dependency injection library
 
 # Benchmark and Comparison
 
-BenchmarkDotNet [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync/ManualDi.Sync.Benchmark/Benchmark.cs) and [Async](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Async/ManualDi.Async.Benchmark/Benchmark.cs) benchmarks between Microsoft and ManualDi
+BenchmarkDotNet [benchmarks](https://github.com/PereViader/ManualDi/blob/main/Benchmark/Runtime/Project/Benchmark.cs) between Microsoft and ManualDi
 
 ```
-| Method         | Mean [ns]   | Error [ns] | StdDev [ns] | Gen0   | Gen1   | Allocated [KB] |
+| Method         |   Mean [ns] | Error [ns] | StdDev [ns] |   Gen0 |   Gen1 | Allocated [KB] |
 |----------------|------------:|-----------:|------------:|-------:|-------:|---------------:|
-| NoContainer    |    196.1 ns |    3.88 ns |     7.47 ns | 0.0477 | 0.0000 |        2.34 KB |
-| ManualDi.Sync  |  3,110.5 ns |   61.69 ns |   121.77 ns | 0.4272 | 0.0267 |       20.93 KB |
-| ManualDi.Async |  4,531.2 ns |   90.49 ns |   123.86 ns | 0.4578 | 0.0305 |       22.55 KB |
-| MicrosoftDi    | 34,799.1 ns |  681.92 ns | 1,246.94 ns | 2.4414 | 0.6714 |      121.87 KB |
+| NoContainer    |    192.4 ns |    3.73 ns |     4.72 ns | 0.0477 | 0.0000 |        2.34 KB |
+| ManualDi.Sync  |  3,046.6 ns |   58.75 ns |    86.12 ns | 0.4272 | 0.0267 |       20.93 KB |
+| ManualDi.Async |  4,510.3 ns |   89.71 ns |   116.64 ns | 0.4578 | 0.0229 |       22.56 KB |
+| MicrosoftDi    | 35,804.9 ns |  707.92 ns |   895.29 ns | 2.4414 | 0.6714 |      121.87 KB |
 ```
 
 Unity3d [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync.Unity3d/Assets/ManualDi.Sync.Unity3d/Tests/Benchmark.cs) and [Async](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Async.Unity3d/Assets/ManualDi.Async.Unity3d/Tests/Benchmark.cs) benchmarks between [Zenject](https://github.com/modesttree/Zenject), [VContainer](https://github.com/hadashiA/VContainer), [Reflex](https://github.com/gustavopsantos/Reflex) and ManualDi
 
 
-![Unity3d-Container-Benchmark](https://github.com/user-attachments/assets/1d697925-0a6a-480d-83c5-703f9706b80b)
+![Unity3d-Container-Benchmark](https://raw.githubusercontent.com/PereViader/ManualDi/main/Benchmark/Runtime/chart.svg)
 - Zenject performance measured with Reflection Baking enabled
 - VContainer performance measured with source generation enabled
 - Performance measured on a windows standalone build
@@ -32,8 +32,8 @@ Unity3d [Sync](https://github.com/PereViader/ManualDi/blob/main/ManualDi.Sync.Un
 |                                 |ManualDi.Sync|ManualDi.Async|Reflex|VContainer|Zenject|
 |---------------------------------|:-------------------------:|:--------------:|:--------------------:|:-------------------------------:|:-------------------------------:|
 | Lifetimes                       |Single *(1)|Single *(1)|Single<br/>Transient|Single<br/>Transient<br/>Scoped|Single<br/>Transient<br/>Scoped|
-| Runtime (lower is better)       |0.11|0.16|0.15|0.36|1|
-| Memory (lower is better)        |0.12|0.14|0.21|0.59|1|
+| Runtime (lower is better)       |0.08|0.11|0.13|0.35|1|
+| Memory (lower is better)        |0.12|0.13|0.21|0.53|1|
 | Object Injection                |✅|✅|✅|✅|✅|
 | Scopes                          |✅|✅|✅|✅|✅|
 | Resolution During Installation  |✅|✅|✅|❌|❌|

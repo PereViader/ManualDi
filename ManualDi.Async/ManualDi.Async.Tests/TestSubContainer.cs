@@ -1184,4 +1184,178 @@ public class TestSubContainer
         Assert.That(ex!.Message, Is.EqualTo("sub create boom"));
         Assert.That(events, Is.EqualTo(new[] { "SubInner.customAsync", "SubInner.customSync" }));
     }
+
+    private struct PrimarySubKey { }
+    private struct SecondarySubKey { }
+
+    private sealed class KeyedSubConfig
+    {
+        public string Value { get; init; } = "";
+    }
+
+    [Test]
+    public async Task BindSubContainerKeyed_MultipleKeysGatherDependenciesAndDisposeOrder()
+    {
+        var events = new List<string>();
+        var parentService = new ParentService();
+        var primaryCfg = new KeyedSubConfig { Value = "PrimaryCfg" };
+        var secondaryCfg = new KeyedSubConfig { Value = "SecondaryCfg" };
+        var parentDep = Substitute.For<IParentService, IAsyncDisposable>();
+        ((IAsyncDisposable)parentDep).DisposeAsync().Returns(_ =>
+        {
+            events.Add("parentDep.Dispose");
+            return default;
+        });
+
+        void InstallChild(DiContainerBindings sub)
+        {
+            sub.Bind<ChildDependingOnParent>()
+                .FromMethod(c => new ChildDependingOnParent(c.Resolve<IParentService>()))
+                .DependsOn(d => d.ConstructorDependency<IParentService>());
+        }
+
+        await using (var container = await new DiContainerBindings().Install(b =>
+        {
+            b.BindKeyed<KeyedSubConfig, PrimarySubKey>().FromInstance(primaryCfg);
+            b.BindKeyed<KeyedSubConfig, SecondarySubKey>().FromInstance(secondaryCfg);
+
+            b.BindSubContainerKeyed<ChildDependingOnParent, PrimarySubKey>(sub =>
+            {
+                Assert.That(sub.ResolveInstanceKeyed<KeyedSubConfig, PrimarySubKey>().Value, Is.EqualTo("PrimaryCfg"));
+                sub.QueueAsyncDispose(() =>
+                {
+                    events.Add("primarySub.Dispose");
+                    return default;
+                });
+                InstallChild(sub);
+            });
+
+            b.BindSubContainerKeyed<ChildDependingOnParent, SecondarySubKey>(sub =>
+            {
+                Assert.That(sub.ResolveInstanceKeyed<KeyedSubConfig, SecondarySubKey>().Value, Is.EqualTo("SecondaryCfg"));
+                sub.QueueAsyncDispose(() =>
+                {
+                    events.Add("secondarySub.Dispose");
+                    return default;
+                });
+                InstallChild(sub);
+            });
+
+            // Bound AFTER BindSubContainerKeyed: GatherDependencies must wire ordering before both subcontainers
+            b.Bind<IParentService>().FromMethodAsync(async (_, _) =>
+            {
+                await Task.Yield();
+                events.Add("parentDep.Create");
+                return parentDep;
+            });
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(container.WouldResolve<ChildDependingOnParent>(), Is.False);
+            var primary = container.ResolveKeyed<ChildDependingOnParent, PrimarySubKey>();
+            var secondary = container.ResolveKeyed<ChildDependingOnParent, SecondarySubKey>();
+            Assert.That(primary, Is.Not.SameAs(secondary));
+            Assert.That(primary.ParentService, Is.SameAs(parentDep));
+            Assert.That(secondary.ParentService, Is.SameAs(parentDep));
+        }
+
+        Assert.That(events[0], Is.EqualTo("parentDep.Create"));
+        Assert.That(events[^1], Is.EqualTo("parentDep.Dispose"));
+        Assert.That(events, Contains.Item("primarySub.Dispose"));
+        Assert.That(events, Contains.Item("secondarySub.Dispose"));
+    }
+
+    [Test]
+    public async Task BindSubContainerKeyed_FailureCleanupAndUnbindKeyed()
+    {
+        var subDisposable = Substitute.For<IAsyncDisposable>();
+        var queueDispose = Substitute.For<Action>();
+        CancellationToken subCt = default;
+
+        var failingBindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainerKeyed<ChildDependingOnParent, PrimarySubKey>(sub =>
+            {
+                sub.QueueDispose(queueDispose);
+                sub.Bind<IAsyncDisposable>().FromMethod(c =>
+                {
+                    subCt = c.CancellationToken;
+                    return subDisposable;
+                });
+            });
+        });
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await failingBindings.Build(CancellationToken.None));
+        Assert.That(subCt.IsCancellationRequested, Is.True);
+        await subDisposable.Received(1).DisposeAsync();
+        queueDispose.Received(1).Invoke();
+
+        var factoryInvoked = false;
+        await using var unboundContainer = await new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainerKeyed<ChildDependingOnParent, PrimarySubKey>(sub =>
+            {
+                sub.Bind<ChildDependingOnParent>().FromMethod(_ =>
+                {
+                    factoryInvoked = true;
+                    throw new InvalidOperationException("Should not run");
+                });
+            });
+            b.UnbindKeyed<ChildDependingOnParent, PrimarySubKey>();
+        }).Build(CancellationToken.None);
+
+        Assert.That(factoryInvoked, Is.False);
+        Assert.That(unboundContainer.WouldResolveKeyed<ChildDependingOnParent, PrimarySubKey>(), Is.False);
+    }
+
+    [Test]
+    public async Task BindIsolatedSubContainerKeyed_IsolatesParentAndKeyedConfigsAndCleansUp()
+    {
+        var cfg = new KeyedSubConfig { Value = "ParentKeyedCfg" };
+        var root1 = new AsyncDisposableResource();
+        var root2 = new AsyncDisposableResource();
+
+        await using (var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>().FromInstance(new ParentService());
+            b.BindKeyed<KeyedSubConfig, PrimarySubKey>().FromInstance(cfg);
+            b.BindKeyed<IParentService, PrimarySubKey>().FromInstance(new ParentService());
+
+            b.BindIsolatedSubContainerKeyed<AsyncDisposableResource, PrimarySubKey>(sub =>
+            {
+                Assert.That(sub.TryResolveInstanceKeyed<KeyedSubConfig, PrimarySubKey>(out _), Is.False);
+                Assert.That(sub.ResolveInstanceKeyedNullable<KeyedSubConfig, PrimarySubKey>(), Is.Null);
+                sub.Bind<AsyncDisposableResource>().FromInstance(root1);
+                sub.QueueInitialize(c =>
+                {
+                    Assert.That(c.WouldResolve<IParentService>(), Is.False);
+                    Assert.That(c.WouldResolveKeyed<IParentService, PrimarySubKey>(), Is.False);
+                });
+            });
+
+            b.BindIsolatedSubContainerKeyed<AsyncDisposableResource, SecondarySubKey>(sub =>
+            {
+                sub.Bind<AsyncDisposableResource>().FromInstance(root2);
+            });
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(container.WouldResolve<AsyncDisposableResource>(), Is.False);
+            Assert.That(container.ResolveKeyed<AsyncDisposableResource, PrimarySubKey>(), Is.SameAs(root1));
+            Assert.That(container.ResolveKeyed<AsyncDisposableResource, SecondarySubKey>(), Is.SameAs(root2));
+        }
+
+        Assert.That(root1.DisposeAsyncCount, Is.EqualTo(1));
+        Assert.That(root2.DisposeAsyncCount, Is.EqualTo(1));
+
+        var failedDisposable = Substitute.For<IAsyncDisposable>();
+        var failingBindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindIsolatedSubContainerKeyed<ChildDependingOnParent, PrimarySubKey>(sub =>
+            {
+                sub.Bind<IAsyncDisposable>().FromInstance(failedDisposable);
+            });
+        });
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await failingBindings.Build(CancellationToken.None));
+        await failedDisposable.Received(1).DisposeAsync();
+    }
 }

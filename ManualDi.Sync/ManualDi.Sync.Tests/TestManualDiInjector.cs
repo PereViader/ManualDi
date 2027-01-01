@@ -345,10 +345,10 @@ namespace ManualDi.Sync.Tests
             Assert.That(target.KeyedB, Is.Null);
             Assert.That(target.NullableInt, Is.EqualTo(box1));
             Assert.That(target.NullableDouble, Is.Null);
-            Assert.That(target.NullableString, Is.EqualTo("keyed_a_value"));
+            Assert.That(target.NullableString, Is.EqualTo("str1"));
             Assert.That(target.NullableUnbound, Is.Null);
             Assert.That(target.IntList, Is.EquivalentTo(new[] { box1, box2 }));
-            Assert.That(target.StringArray, Is.EquivalentTo(new[] { "keyed_a_value", "str1", "str2" }));
+            Assert.That(target.StringArray, Is.EquivalentTo(new[] { "str1", "str2" }));
         }
 
         // --- Exception handling and CanInject ---

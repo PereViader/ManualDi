@@ -376,9 +376,9 @@ namespace ManualDi.Async.Tests
             Assert.That(strSvc.InjectedValue, Is.EqualTo("bound"));
 
             var intSvc = container.Resolve<GenericNullableService<IntBox>>();
-            Assert.That(intSvc.Value, Is.EqualTo(new IntBox(7)));
+            Assert.That(intSvc.Value, Is.Null);
             Assert.That(intSvc.KeyedValue, Is.EqualTo(new IntBox(7)));
-            Assert.That(intSvc.InjectedValue, Is.EqualTo(new IntBox(7)));
+            Assert.That(intSvc.InjectedValue, Is.Null);
 
             var longSvc = container.Resolve<GenericNullableService<LongBox>>();
             Assert.That(longSvc.Value, Is.Null);

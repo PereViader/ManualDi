@@ -24,5 +24,14 @@ namespace ManualDi.Sync
         where TConcrete : class
     {
         public override Type ConcreteType => typeof(TConcrete);
+
+        public Binding<TConcrete> FromKeyed<TKey>()
+            where TKey : struct
+        {
+            FromDelegate fromDelegate = static c => c.ResolveKeyed<TConcrete, TKey>();
+            FromDelegate = fromDelegate;
+            TryToDispose = false;
+            return this;
+        }
     }
 }

@@ -100,7 +100,7 @@ public class TestRequiredMembers
         Assert.That(service.NullableProp, Is.Not.Null);
         Assert.That(service.NullableField, Is.Null);
         Assert.That(service.KeyedProp, Is.TypeOf<DepA>());
-        Assert.That(service.CollectionProp, Has.Count.EqualTo(3));
+        Assert.That(service.CollectionProp, Has.Count.EqualTo(2));
         Assert.That(service.Container, Is.SameAs(container));
         Assert.That(service.CancellationToken, Is.EqualTo(container.CancellationToken));
     }

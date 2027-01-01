@@ -107,5 +107,14 @@ namespace ManualDi.Async
         where TConcrete : class
     {
         public override Type ConcreteType => typeof(TConcrete);
+
+        public Binding<TConcrete> FromKeyed<TKey>()
+            where TKey : struct
+        {
+            return this
+                .FromMethod(static c => c.ResolveKeyed<TConcrete, TKey>())
+                .DependsOn(static d => d.ConstructorDependency<Keyed<TConcrete, TKey>>())
+                .SkipDisposable();
+        }
     }
 }

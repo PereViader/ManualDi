@@ -2168,16 +2168,15 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task TestBindKeyed_ExplicitForwardingToUnkeyed_SharesInstanceAndDisposesOnce()
+        public async Task TestFromKeyed_ForwardsToUnkeyedAliasesKeyOrdersDependenciesAndSkipsDoubleDispose()
         {
             LifecycleTrackingStorage instance;
 
             var container = await new DiContainerBindings().Install(b =>
             {
-                b.Bind<IStorage>()
-                    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
-                    .DependsOn(static d => d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>())
-                    .SkipDisposable();
+                // Registered BEFORE the keyed binding to verify DependsOn ordering
+                b.Bind<IStorage>().FromKeyed<PrimaryKey>();
+                b.BindKeyed<IStorage, SecondaryKey>().FromKeyed<PrimaryKey>();
                 b.BindKeyed<IStorage, LifecycleTrackingStorage, PrimaryKey>()
                     .FromMethodAsync(async (_, _) =>
                     {
@@ -2188,13 +2187,47 @@ namespace ManualDi.Async.Tests
 
             var keyed = container.ResolveKeyed<IStorage, PrimaryKey>();
             var unkeyed = container.Resolve<IStorage>();
+            var aliased = container.ResolveKeyed<IStorage, SecondaryKey>();
             instance = (LifecycleTrackingStorage)keyed;
 
             Assert.That(unkeyed, Is.SameAs(keyed));
+            Assert.That(aliased, Is.SameAs(keyed));
             Assert.That(instance.DisposeCount, Is.EqualTo(0));
 
             await container.DisposeAsync();
             Assert.That(instance.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task TestFromKeyed_FromParentContainerDoesNotDisposeParentOnChildDispose_AndThrowsWhenMissing()
+        {
+            await using var parent = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IStorage, LifecycleTrackingStorage, PrimaryKey>()
+                    .FromMethod(_ => new LifecycleTrackingStorage("Parent"));
+            }).Build(CancellationToken.None);
+
+            var parentInstance = (LifecycleTrackingStorage)parent.ResolveKeyed<IStorage, PrimaryKey>();
+
+            await using (var child = await new DiContainerBindings()
+                .WithParentContainer(parent)
+                .Install(b =>
+                {
+                    b.Bind<IStorage>().FromKeyed<PrimaryKey>();
+                })
+                .Build(CancellationToken.None))
+            {
+                Assert.That(child.Resolve<IStorage>(), Is.SameAs(parentInstance));
+            }
+
+            Assert.That(parentInstance.DisposeCount, Is.EqualTo(0));
+
+            var missing = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage>().FromKeyed<PrimaryKey>();
+            });
+            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await missing.Build(CancellationToken.None));
+            Assert.That(ex!.Message, Does.Contain(typeof(Keyed<IStorage, PrimaryKey>).FullName!));
         }
 
         [Test]

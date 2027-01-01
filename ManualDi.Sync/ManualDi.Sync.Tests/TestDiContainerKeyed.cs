@@ -1192,7 +1192,7 @@ namespace ManualDi.Sync.Tests
         }
 
         [Test]
-        public void TestBindKeyed_ExplicitForwardingToUnkeyed_SharesInstanceAndDisposesOnce()
+        public void TestFromKeyed_ForwardsToUnkeyedAliasesKeyAndSkipsDoubleDispose()
         {
             LifecycleTrackingStorage instance;
 
@@ -1200,20 +1200,55 @@ namespace ManualDi.Sync.Tests
             {
                 b.BindKeyed<IStorage, LifecycleTrackingStorage, PrimaryKey>()
                     .FromMethod(_ => new LifecycleTrackingStorage("Forwarded"));
-                b.Bind<IStorage>()
-                    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
-                    .SkipDisposable();
+                b.Bind<IStorage>().FromKeyed<PrimaryKey>();
+                b.BindKeyed<IStorage, SecondaryKey>().FromKeyed<PrimaryKey>();
             }).Build())
             {
                 var keyed = container.ResolveKeyed<IStorage, PrimaryKey>();
                 var unkeyed = container.Resolve<IStorage>();
+                var aliased = container.ResolveKeyed<IStorage, SecondaryKey>();
                 instance = (LifecycleTrackingStorage)keyed;
 
                 Assert.That(unkeyed, Is.SameAs(keyed));
+                Assert.That(aliased, Is.SameAs(keyed));
                 Assert.That(instance.DisposeCount, Is.EqualTo(0));
             }
 
             Assert.That(instance.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TestFromKeyed_FromParentContainerDoesNotDisposeParentOnChildDispose_AndThrowsWhenMissing()
+        {
+            LifecycleTrackingStorage parentInstance;
+
+            using var parent = new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IStorage, LifecycleTrackingStorage, PrimaryKey>()
+                    .FromMethod(_ => new LifecycleTrackingStorage("Parent"));
+            }).Build();
+
+            parentInstance = (LifecycleTrackingStorage)parent.ResolveKeyed<IStorage, PrimaryKey>();
+
+            using (var child = new DiContainerBindings()
+                .WithParentContainer(parent)
+                .Install(b =>
+                {
+                    b.Bind<IStorage>().FromKeyed<PrimaryKey>();
+                })
+                .Build())
+            {
+                Assert.That(child.Resolve<IStorage>(), Is.SameAs(parentInstance));
+            }
+
+            Assert.That(parentInstance.DisposeCount, Is.EqualTo(0));
+
+            var missing = new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage>().FromKeyed<PrimaryKey>();
+            });
+            var ex = Assert.Throws<InvalidOperationException>(() => missing.Build());
+            Assert.That(ex!.Message, Does.Contain(typeof(Keyed<IStorage, PrimaryKey>).FullName!));
         }
 
         [Test]

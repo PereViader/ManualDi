@@ -641,21 +641,14 @@ b.RebindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
 b.RebindKeyed<IReader, IWriter, FileStore, PrimaryKey>().Default().FromConstructor();
 ```
 
-If you explicitly want the same instance to be resolvable both keyed and unkeyed, forward the unkeyed binding to the keyed one:
+If you explicitly want the same instance to be resolvable both keyed and unkeyed (or aliased under another key, or forwarded from a parent container), use `FromKeyed<TKey>()`. It handles `SkipDisposable()` automatically, and in `ManualDi.Async` it also wires `DependsOn(d => d.ConstructorDependency<Keyed<T, TKey>>())`:
 
 ```csharp
-// ManualDi.Sync
 b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
-b.Bind<IStorage>()
-    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
-    .SkipDisposable();
+b.Bind<IStorage>().FromKeyed<PrimaryKey>();
 
-// ManualDi.Async (add DependsOn so the keyed binding is created first)
-b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
-b.Bind<IStorage>()
-    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
-    .DependsOn(static d => d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>())
-    .SkipDisposable();
+// Or alias another key to the same instance
+b.BindKeyed<IStorage, SecondaryKey>().FromKeyed<PrimaryKey>();
 ```
 
 ### Source generator

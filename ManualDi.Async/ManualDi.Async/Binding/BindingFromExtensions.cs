@@ -12,7 +12,7 @@ namespace ManualDi.Async
         )
             where TConcrete : class
         {
-            binding.FromDelegate = fromDelegate;
+            binding.SetFrom(fromDelegate);
             return binding;
         }
         
@@ -23,7 +23,7 @@ namespace ManualDi.Async
         )
             where TConcrete : class
         {
-            binding.FromDelegate = fromAsyncDelegate;
+            binding.SetFrom(fromAsyncDelegate);
             return binding;
         }
         
@@ -32,7 +32,7 @@ namespace ManualDi.Async
         )
             where TConcrete : class
         {
-            return binding.FromDelegate as FromAsyncDelegate;
+            return binding.GetFrom() as FromAsyncDelegate;
         }
         
         public static FromDelegate? GetFromDelegateNullable<TConcrete>(
@@ -40,7 +40,7 @@ namespace ManualDi.Async
         )
             where TConcrete : class
         {
-            return binding.FromDelegate as FromDelegate;
+            return binding.GetFrom() as FromDelegate;
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -61,7 +61,7 @@ namespace ManualDi.Async
         )
             where TConcrete : class
         {
-            binding.FromDelegate = instance;
+            binding.SetFrom(instance);
             return binding;
         }
         

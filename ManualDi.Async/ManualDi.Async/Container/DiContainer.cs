@@ -93,13 +93,22 @@ namespace ManualDi.Async
             {
                 injectedBinding = bindings[i];
                 
-                if (injectedBinding.FromDelegate is null)
+                var from = injectedBinding.FromDelegate;
+                InjectDelegate? disposeDelegate = null;
+                if (from is FromWithDispose fromWithDispose)
+                {
+                    from = fromWithDispose.From;
+                    disposeDelegate = fromWithDispose.DisposeDelegate;
+                    injectedBinding.FromDelegate = from;
+                }
+
+                if (from is null)
                 {
                     ThrowHelper.ThrowFromDelegateIsNull(injectedBinding);
                 }
 
                 object? instance;
-                if (injectedBinding.FromDelegate is FromAsyncDelegate fromAsyncDelegate)
+                if (from is FromAsyncDelegate fromAsyncDelegate)
                 {
                     instance = await fromAsyncDelegate.Invoke(this, ct);
                     if (instance is null)
@@ -107,7 +116,7 @@ namespace ManualDi.Async
                         ThrowHelper.ThrowCouldNotCreateObject(injectedBinding);
                     }
                 }
-                else if (injectedBinding.FromDelegate is FromDelegate fromDelegate)
+                else if (from is FromDelegate fromDelegate)
                 {
                     instance = fromDelegate.Invoke(this);
                     if (instance is null)
@@ -117,14 +126,14 @@ namespace ManualDi.Async
                 }
                 else
                 {
-                    instance = injectedBinding.FromDelegate;
+                    instance = from;
                 }
 
                 injectedBinding.Instance = instance;
                 
                 if (injectedBinding.TryToDispose)
                 {
-                    switch (injectedBinding.Instance)
+                    switch (instance)
                     {
                         case IAsyncDisposable asyncDisposable:
                             QueueAsyncDispose(asyncDisposable);
@@ -134,6 +143,8 @@ namespace ManualDi.Async
                             break;
                     }
                 }
+
+                disposeDelegate?.Invoke(instance, this);
             }
         }
 

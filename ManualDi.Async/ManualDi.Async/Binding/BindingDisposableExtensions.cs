@@ -12,10 +12,27 @@ namespace ManualDi.Async
             return binding;
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void AddDisposeDelegate(Binding binding, InjectDelegate disposeDelegate)
+        {
+            if (binding.FromDelegate is FromWithDispose fromWithDispose)
+            {
+                fromWithDispose.DisposeDelegate += disposeDelegate;
+            }
+            else
+            {
+                binding.FromDelegate = new FromWithDispose
+                {
+                    From = binding.FromDelegate,
+                    DisposeDelegate = disposeDelegate
+                };
+            }
+        }
+        
         public static TBinding Dispose<TBinding>(this TBinding binding, DisposeObjectDelegate disposeObjectDelegate) 
             where TBinding : Binding
         {
-            binding.Inject((o, c) =>
+            AddDisposeDelegate(binding, (o, c) =>
             {
                 c.QueueDispose(() => disposeObjectDelegate.Invoke(o));
             });
@@ -25,7 +42,7 @@ namespace ManualDi.Async
         public static TBinding Dispose<TBinding>(this TBinding binding, DisposeObjectContextDelegate disposeObjectContextDelegate)
             where TBinding : Binding
         {
-            binding.Inject((o, c) =>
+            AddDisposeDelegate(binding, (o, c) =>
             {
                 c.QueueDispose(disposeObjectContextDelegate.Invoke(o, c));
             });
@@ -35,7 +52,7 @@ namespace ManualDi.Async
         public static TBinding DisposeAsync<TBinding>(this TBinding binding, AsyncDisposeObjectDelegate asyncDisposeObjectDelegate)
             where TBinding : Binding
         {
-            binding.Inject((o, c) =>
+            AddDisposeDelegate(binding, (o, c) =>
             {
                 c.QueueAsyncDispose(() => asyncDisposeObjectDelegate.Invoke(o));
             });
@@ -45,7 +62,7 @@ namespace ManualDi.Async
         public static TBinding DisposeAsync<TBinding>(this TBinding binding, AsyncDisposeObjectContextDelegate asyncDisposeObjectContextDelegate)
             where TBinding : Binding
         {
-            binding.Inject((o, c) =>
+            AddDisposeDelegate(binding, (o, c) =>
             {
                 c.QueueAsyncDispose(asyncDisposeObjectContextDelegate.Invoke(o, c));
             });

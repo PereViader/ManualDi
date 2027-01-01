@@ -196,7 +196,7 @@ namespace ManualDi.Async
             where TConfig : class
         {
             var binding = bindings.GetBinding(typeof(TConfig));
-            if (binding is { FromDelegate: TConfig instance })
+            if (binding?.GetFrom() is TConfig instance)
             {
                 config = instance;
                 return true;
@@ -221,7 +221,7 @@ namespace ManualDi.Async
             where TConfig : class
         {
             var binding = bindings.GetBinding(typeof(TConfig));
-            if (binding is { FromDelegate: TConfig instance })
+            if (binding?.GetFrom() is TConfig instance)
             {
                 return instance;
             }

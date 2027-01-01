@@ -2,8 +2,10 @@ using System;
 
 namespace ManualDi.Sync
 {
-    public delegate object? FromDelegate(IDiContainer diContainer);
-    public delegate void InstanceContainerDelegate(object instance, IDiContainer diContainer);
+    public delegate object? FromDelegate(IDiContainer c);
+    public delegate void InjectDelegate(object o, IDiContainer c);
+    public delegate void InitializeDelegate(object o);
+    public delegate void DisposeDelegate(object o);
 
     public abstract class Binding
     {
@@ -11,8 +13,8 @@ namespace ManualDi.Sync
         
         internal bool TryToDispose = true;
         internal object? FromDelegate; // Contains either FromDelegate or an instance of type TConcrete
-        internal InstanceContainerDelegate? InjectionDelegate;
-        internal InstanceContainerDelegate? InitializationDelegate;
+        internal InjectDelegate? InjectionDelegate;
+        internal InitializeDelegate? InitializationDelegate;
 
         internal object? Instance;
         internal bool isResolving;

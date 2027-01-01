@@ -906,5 +906,233 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
                 Object.DestroyImmediate(so);
             }
         }
+
+        [Test]
+        public void MonoBehaviourRootEntryPoint_DisposeReentrant_DisposesOnceAndClearsState()
+        {
+            var go = new GameObject("RootReentrantDispose");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourRootEntryPoint>();
+                entryPoint.InitializeOnStart = false;
+                var disposeCount = 0;
+
+                entryPoint.OnInstall = b =>
+                {
+                    b.QueueDispose(() =>
+                    {
+                        disposeCount++;
+                        entryPoint.Dispose();
+                    });
+                };
+
+                entryPoint.Initiate();
+                entryPoint.Dispose();
+
+                Assert.That(disposeCount, Is.EqualTo(1));
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void MonoBehaviourRootEntryPoint_DisposeThrows_ClearsStateAndAllowsReInitiate()
+        {
+            var go = new GameObject("RootDisposeThrows");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourRootEntryPoint>();
+                entryPoint.InitializeOnStart = false;
+                var shouldThrow = true;
+
+                entryPoint.OnInstall = b =>
+                {
+                    b.QueueDispose(() =>
+                    {
+                        if (shouldThrow)
+                        {
+                            throw new InvalidOperationException("dispose failed");
+                        }
+                    });
+                };
+
+                entryPoint.Initiate();
+                Assert.Throws<InvalidOperationException>(() => entryPoint.Dispose());
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+
+                shouldThrow = false;
+                entryPoint.Initiate();
+                Assert.That(entryPoint.IsInitialized, Is.True);
+                entryPoint.Dispose();
+                Assert.That(entryPoint.Container, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void MonoBehaviourSubordinateEntryPoint_DisposeReentrantAndThrows_ClearsStateAndAllowsReInitiate()
+        {
+            var go = new GameObject("SubordinateDisposeGuards");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataContextEntryPoint>();
+                var disposeCount = 0;
+                var shouldThrow = false;
+
+                entryPoint.OnInstall = (data, b) =>
+                {
+                    b.Bind<TestContext>().FromInstance(new TestContext(data!.Value));
+                    b.QueueDispose(() =>
+                    {
+                        disposeCount++;
+                        entryPoint.Dispose();
+                        if (shouldThrow)
+                        {
+                            throw new InvalidOperationException("dispose failed");
+                        }
+                    });
+                };
+
+                entryPoint.Initiate(new TestData("first"));
+                entryPoint.Dispose();
+
+                Assert.That(disposeCount, Is.EqualTo(1));
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
+                Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+
+                shouldThrow = true;
+                entryPoint.Initiate(new TestData("second"));
+                Assert.Throws<InvalidOperationException>(() => entryPoint.Dispose());
+
+                Assert.That(disposeCount, Is.EqualTo(2));
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
+                Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.IsInitialized, Is.False);
+
+                shouldThrow = false;
+                entryPoint.Initiate(new TestData("third"));
+                Assert.That(entryPoint.IsInitialized, Is.True);
+                entryPoint.Dispose();
+                Assert.That(disposeCount, Is.EqualTo(3));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ScriptableObjectRootEntryPoint_DisposeReentrantAndThrows_ClearsStateAndAllowsReInitiate()
+        {
+            var so = ScriptableObject.CreateInstance<TestScriptableObjectRootEntryPoint>();
+            try
+            {
+                var disposeCount = 0;
+                var shouldThrow = false;
+
+                so.OnInstall = b =>
+                {
+                    b.QueueDispose(() =>
+                    {
+                        disposeCount++;
+                        so.Dispose();
+                        if (shouldThrow)
+                        {
+                            throw new InvalidOperationException("dispose failed");
+                        }
+                    });
+                };
+
+                so.Initiate();
+                so.Dispose();
+
+                Assert.That(disposeCount, Is.EqualTo(1));
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.IsInitialized, Is.False);
+
+                shouldThrow = true;
+                so.Initiate();
+                Assert.Throws<InvalidOperationException>(() => so.Dispose());
+
+                Assert.That(disposeCount, Is.EqualTo(2));
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.IsInitialized, Is.False);
+
+                shouldThrow = false;
+                so.Initiate();
+                Assert.That(so.IsInitialized, Is.True);
+                so.Dispose();
+                Assert.That(disposeCount, Is.EqualTo(3));
+            }
+            finally
+            {
+                Object.DestroyImmediate(so);
+            }
+        }
+
+        [Test]
+        public void ScriptableObjectSubordinateEntryPoint_DisposeReentrantAndThrows_ClearsStateAndAllowsReInitiate()
+        {
+            var so = ScriptableObject.CreateInstance<TestScriptableObjectSubordinateDataContextEntryPoint>();
+            try
+            {
+                var disposeCount = 0;
+                var shouldThrow = false;
+
+                so.OnInstall = (data, b) =>
+                {
+                    b.Bind<TestContext>().FromInstance(new TestContext(data!.Value));
+                    b.QueueDispose(() =>
+                    {
+                        disposeCount++;
+                        so.Dispose();
+                        if (shouldThrow)
+                        {
+                            throw new InvalidOperationException("dispose failed");
+                        }
+                    });
+                };
+
+                so.Initiate(new TestData("first"));
+                so.Dispose();
+
+                Assert.That(disposeCount, Is.EqualTo(1));
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.Data, Is.Null);
+                Assert.That(so.Context, Is.Null);
+                Assert.That(so.IsInitialized, Is.False);
+
+                shouldThrow = true;
+                so.Initiate(new TestData("second"));
+                Assert.Throws<InvalidOperationException>(() => so.Dispose());
+
+                Assert.That(disposeCount, Is.EqualTo(2));
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.Data, Is.Null);
+                Assert.That(so.Context, Is.Null);
+                Assert.That(so.IsInitialized, Is.False);
+
+                shouldThrow = false;
+                so.Initiate(new TestData("third"));
+                Assert.That(so.IsInitialized, Is.True);
+                so.Dispose();
+                Assert.That(disposeCount, Is.EqualTo(3));
+            }
+            finally
+            {
+                Object.DestroyImmediate(so);
+            }
+        }
     }
 }

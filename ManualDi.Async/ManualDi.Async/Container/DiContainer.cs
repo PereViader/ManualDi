@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace ManualDi.Async
 {
-    public sealed class DiContainer : IDiContainer
+    public sealed class DiContainer : IDiContainer, IDependencyResolver
     {
         public const string FailureDebugReportKey = "ManualDi.FailureDebugReport";
 
@@ -27,6 +27,7 @@ namespace ManualDi.Async
         private readonly Dictionary<IntPtr, BindingNode> bindingsByType;
         private readonly List<Binding> bindings;
         private readonly IDiContainer? parentDiContainer;
+        private readonly IDependencyResolver? parentDependencyResolver;
         private Binding? injectedBinding;
         private readonly CancellationTokenSource cancellationTokenSource;
         private CancellationTokenRegistration cancellationTokenRegistration;
@@ -52,6 +53,7 @@ namespace ManualDi.Async
             
             this.bindingsByType = bindingsByType;
             this.parentDiContainer = parentDiContainer;
+            this.parentDependencyResolver = parentDiContainer as IDependencyResolver;
         }
 
         internal void RegisterCancellationToken(CancellationToken externalCancellationToken)
@@ -216,41 +218,40 @@ namespace ManualDi.Async
             }
         }
         
-        /// <inheritdoc />
-        public void ConstructorDependency<T>()
-            where T : class
+        void IDependencyResolver.ConstructorDependency<T>()
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
             {
-                if (parentDiContainer is null)
+                if (parentDependencyResolver is not null)
+                {
+                    parentDependencyResolver.ConstructorDependency<T>();
+                    return;
+                }
+
+                if (parentDiContainer is null || !parentDiContainer.WouldResolveContainer(typeof(T)))
                 {
                     ThrowHelper.ThrowTypeNotRegistered(typeof(T), injectedBinding);
                 }
-                parentDiContainer.ConstructorDependency<T>();
                 return;
             }
             
             WireDependencyBinding(binding, typeof(T));
         }
         
-        /// <inheritdoc />
-        public void NullableConstructorDependency<T>()
-            where T : class
+        void IDependencyResolver.NullableConstructorDependency<T>()
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
             {
-                parentDiContainer?.NullableConstructorDependency<T>();
+                parentDependencyResolver?.NullableConstructorDependency<T>();
                 return;
             }
             
             WireDependencyBinding(binding, typeof(T));
         }
 
-        /// <inheritdoc />
-        public void AllConstructorDependency<T>()
-            where T : class
+        void IDependencyResolver.AllConstructorDependency<T>()
         {
             var apparentType = typeof(T);
             if (bindingsByType.TryGetValue(apparentType.TypeHandle.Value, out var node))
@@ -265,7 +266,7 @@ namespace ManualDi.Async
                 }
             }
 
-            parentDiContainer?.AllConstructorDependency<T>();
+            parentDependencyResolver?.AllConstructorDependency<T>();
         }
 
         private void WireDependencyBinding(Binding binding, Type apparentType)
@@ -286,30 +287,31 @@ namespace ManualDi.Async
             }
         }
 
-        /// <inheritdoc />
-        public void InjectionDependency<T>()
-            where T : class
+        void IDependencyResolver.InjectionDependency<T>()
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
             {
-                if (parentDiContainer is null)
+                if (parentDependencyResolver is not null)
+                {
+                    parentDependencyResolver.InjectionDependency<T>();
+                    return;
+                }
+
+                if (parentDiContainer is null || !parentDiContainer.WouldResolveContainer(typeof(T)))
                 {
                     ThrowHelper.ThrowTypeNotRegistered(typeof(T), injectedBinding);
                 }
-                parentDiContainer.InjectionDependency<T>();
                 return;
             }
         }
         
-        /// <inheritdoc />
-        public void NullableInjectionDependency<T>()
-            where T : class
+        void IDependencyResolver.NullableInjectionDependency<T>()
         {
             var binding = GetBinding(typeof(T));
             if (binding is null)
             {
-                parentDiContainer?.NullableInjectionDependency<T>();
+                parentDependencyResolver?.NullableInjectionDependency<T>();
                 return;
             }
         }

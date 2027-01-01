@@ -7,7 +7,7 @@ namespace ManualDi.Sync
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding Initialize<TBinding>(
             this TBinding binding, 
-            InstanceContainerDelegate initializationDelegate)
+            InitializeDelegate initializationDelegate)
             where TBinding : Binding
         {
             binding.InitializationDelegate += initializationDelegate;

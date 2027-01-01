@@ -8,6 +8,8 @@ namespace ManualDi.Sync.Unity3d
         public bool IsInitialized => Container is not null;
         public IDiContainer? Container { get; private set; }
 
+        private bool _isDisposing;
+
         public void Initiate()
         {
             if (IsInitialized)
@@ -22,13 +24,21 @@ namespace ManualDi.Sync.Unity3d
 
         public void Dispose()
         {
-            if (Container is null)
+            if (_isDisposing || Container is null)
             {
                 return;
             }
 
-            Container.Dispose();
-            Container = null;
+            _isDisposing = true;
+            try
+            {
+                Container.Dispose();
+            }
+            finally
+            {
+                Container = null;
+                _isDisposing = false;
+            }
         }
 
         public abstract void Install(DiContainerBindings b);

@@ -52,22 +52,22 @@ public class TestContainerLifecycle
             b.Bind<IInjectChild>()
                 .FromInstance(injectChild)
                 .Inject((o, c) => ((IInjectChild)o).Inject())
-                .Initialize((o, c) => ((IInjectChild)o).Initialize())
-                .Dispose((o, c) => ((IInjectChild)o).Dispose());
+                .Initialize(o => ((IInjectChild)o).Initialize())
+                .Dispose(o => ((IInjectChild)o).Dispose());
 
             b.Bind<IInitChild>()
                 .FromInstance(initChild)
                 .Inject((o, c) => ((IInitChild)o).Inject())
-                .Initialize((o, c) => ((IInitChild)o).Initialize())
-                .Dispose((o, c) => ((IInitChild)o).Dispose());
+                .Initialize(o => ((IInitChild)o).Initialize())
+                .Dispose(o => ((IInitChild)o).Dispose());
 
             b.Bind<IStartup>()
                 .FromInstance(startup)
-                .Dispose((o, c) => ((IStartup)o).Dispose());
+                .Dispose(o => ((IStartup)o).Dispose());
 
             b.Bind<IResolveAfter>()
                 .FromInstance(resolveAfter)
-                .Dispose((o, c) => ((IResolveAfter)o).Dispose());
+                .Dispose(o => ((IResolveAfter)o).Dispose());
             
             b.QueueStartup<IStartup>(e => e.Run());
         }).Build();

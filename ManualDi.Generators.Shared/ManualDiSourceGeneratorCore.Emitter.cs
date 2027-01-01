@@ -233,9 +233,7 @@ namespace ManualDi.Generators
             if (data.HasInitializeMethod)
             {
                 stringBuilder.AppendLine();
-                stringBuilder.Append("                .Initialize(static ");
-                stringBuilder.Append(variant.InitializeTakesContainer ? "(o, c)" : "o");
-                stringBuilder.Append(" => ((");
+                stringBuilder.Append("                .Initialize(static o => ((");
                 stringBuilder.Append(data.ClassName);
                 stringBuilder.Append(")o).Initialize())");
             }

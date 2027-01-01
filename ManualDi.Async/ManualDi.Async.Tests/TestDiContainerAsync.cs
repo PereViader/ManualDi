@@ -65,8 +65,8 @@ public class TestDiContainerAsync
         var initializeDelegate1 = Substitute.For<InitializeDelegate>();
         var initializeDelegate2 = Substitute.For<InitializeDelegate>();
         var initializeAsyncDelegate = Substitute.For<InitializeAsyncDelegate>();
-        var disposeDelegate = Substitute.For<DisposeObjectDelegate>();
-        var disposeAsyncDelegate = Substitute.For<AsyncDisposeObjectDelegate>();
+        var disposeDelegate = Substitute.For<DisposeDelegate>();
+        var disposeAsyncDelegate = Substitute.For<DisposeAsyncDelegate>();
         
         var container = await new DiContainerBindings().Install(b =>
         {

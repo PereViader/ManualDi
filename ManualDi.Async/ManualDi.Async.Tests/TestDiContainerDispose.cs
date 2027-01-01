@@ -142,8 +142,8 @@ public class TestDiContainerDispose
     [Test]
     public async Task TestDisposeCustomOrder()
     {
-        var dispose1 = Substitute.For<DisposeObjectDelegate>();
-        var dispose2 = Substitute.For<AsyncDisposeObjectDelegate>();
+        var dispose1 = Substitute.For<DisposeDelegate>();
+        var dispose2 = Substitute.For<DisposeAsyncDelegate>();
         var a = Substitute.For<IA>();
         var bInstance = Substitute.For<IAsyncB>();
 
@@ -174,7 +174,7 @@ public class TestDiContainerDispose
     public async Task TestDisposeCustom()
     {
         var instance = new object();
-        var disposeAction = Substitute.For<DisposeObjectDelegate>();
+        var disposeAction = Substitute.For<DisposeDelegate>();
 
         IDiContainer container = await new DiContainerBindings().Install(b =>
         {
@@ -843,52 +843,6 @@ public class TestDiContainerDispose
         var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
         Assert.That(ex!.Message, Is.EqualTo("create boom"));
         Assert.That(events, Is.EqualTo(new[] { "A.customAsync", "A.customSync" }));
-    }
-
-    [Test]
-    public async Task TestDisposeObjectContextDelegates_ResolveConstructorDependenciesAndPreserveOrder()
-    {
-        var events = new List<string>();
-        var dep = Substitute.For<IA>();
-        dep.When(x => x.Dispose()).Do(_ => events.Add("Dep.Dispose"));
-        var a = new NonDisposableA();
-        var bInstance = new NonDisposableB();
-        IA? resolvedInSync = null;
-        IA? resolvedInAsync = null;
-
-        var container = await new DiContainerBindings().Install(b =>
-        {
-            b.Bind<IA>().FromInstance(dep);
-
-            b.Bind<NonDisposableA>()
-                .FromInstance(a)
-                .DependsOn(d => d.ConstructorDependency<IA>())
-                .Dispose((_, c) =>
-                {
-                    resolvedInSync = c.Resolve<IA>();
-                    return () => events.Add("A.contextDispose");
-                });
-
-            b.Bind<NonDisposableB>()
-                .FromInstance(bInstance)
-                .DependsOn(d => d.ConstructorDependency<NonDisposableA>())
-                .DisposeAsync((_, c) =>
-                {
-                    resolvedInAsync = c.Resolve<IA>();
-                    return async () =>
-                    {
-                        await Task.Yield();
-                        events.Add("B.contextDisposeAsync");
-                    };
-                });
-        }).Build(CancellationToken.None);
-
-        Assert.That(resolvedInSync, Is.SameAs(dep));
-        Assert.That(resolvedInAsync, Is.SameAs(dep));
-
-        await container.DisposeAsync();
-
-        Assert.That(events, Is.EqualTo(new[] { "B.contextDisposeAsync", "A.contextDispose", "Dep.Dispose" }));
     }
 
     [Test]

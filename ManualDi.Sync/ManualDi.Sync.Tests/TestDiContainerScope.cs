@@ -9,7 +9,7 @@ namespace ManualDi.Sync.Tests
         public void TestSingle()
         {
             var factoryMethodDelegate = Substitute.For<FromDelegate>();
-            var injectionDelegate = Substitute.For<InstanceContainerDelegate>();
+            var injectionDelegate = Substitute.For<InjectDelegate>();
 
             factoryMethodDelegate.Invoke(Arg.Any<IDiContainer>()).Returns(c => new object());
 

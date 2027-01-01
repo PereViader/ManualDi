@@ -13,10 +13,8 @@ namespace ManualDi.Async
     public delegate void InjectDelegate(object o, IDiContainer c);
     public delegate void InitializeDelegate(object o);
     public delegate Task InitializeAsyncDelegate(object o, CancellationToken ct);
-    public delegate void DisposeObjectDelegate(object o);
-    public delegate Action DisposeObjectContextDelegate(object o, IDiContainer c);
-    public delegate ValueTask AsyncDisposeObjectDelegate(object o);
-    public delegate Func<ValueTask> AsyncDisposeObjectContextDelegate(object o, IDiContainer c);
+    public delegate void DisposeDelegate(object o);
+    public delegate ValueTask DisposeAsyncDelegate(object o);
 
     /// <summary>
     /// Declares dependencies for a binding so <see cref="DiContainer"/> can determine creation, injection, and initialization order.

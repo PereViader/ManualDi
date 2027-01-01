@@ -10,7 +10,7 @@ namespace ManualDi.Sync
         // in the same list, thus having them be closer in memory and thus more cache friendly
         // however this requires us to track how many of those commands happen on each depth level
         // so we can keep track of how many belong to each depth level
-        public readonly List<(InstanceContainerDelegate initializeBinding, object instance)> Initializations;
+        public readonly List<(InitializeDelegate initializeBinding, object instance)> Initializations;
         public int CurrentDepthInitializations;
 
         /// <summary>
@@ -27,13 +27,13 @@ namespace ManualDi.Sync
     internal static class DiContainerInitializerExtensions
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void QueueInitialize(ref this DiContainerInitializer o, InstanceContainerDelegate initializeDelegate, object instance)
+        public static void QueueInitialize(ref this DiContainerInitializer o, InitializeDelegate initializeDelegate, object instance)
         {
             o.CurrentDepthInitializations += 1;
             o.Initializations.Add((initializeDelegate, instance));
         }
 
-        public static void InitializeCurrentLevelQueued(ref this DiContainerInitializer o, DiContainer container)
+        public static void InitializeCurrentLevelQueued(ref this DiContainerInitializer o)
         {
             var initializationCount = o.CurrentDepthInitializations;
             var initializationStartIndex = o.Initializations.Count - o.CurrentDepthInitializations;
@@ -42,7 +42,7 @@ namespace ManualDi.Sync
             for (int i = initializationStartIndex; i < o.Initializations.Count; i++)
             {
                 var (initializeDelegate, instance) = o.Initializations[i];
-                initializeDelegate.Invoke(instance, container);
+                initializeDelegate.Invoke(instance);
             }
             
             if (initializationStartIndex is 0)

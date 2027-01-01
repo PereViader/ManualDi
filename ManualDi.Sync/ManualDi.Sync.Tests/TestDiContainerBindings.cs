@@ -38,7 +38,7 @@ public class TestDiContainerBindings
                     return new Type();
                 })
                 .Inject(((o, c) => counter++))
-                .Initialize((o, c) => counter++);
+                .Initialize(_ => counter++);
         }).Build();
 
         var instance1 = container.Resolve<IInterface1>();
@@ -65,7 +65,7 @@ public class TestDiContainerBindings
                         return new MultiInterfaceService();
                     })
                     .Inject((o, _) => ((MultiInterfaceService)o).InjectCount++)
-                    .Initialize((o, _) => ((MultiInterfaceService)o).InitializeCount++);
+                    .Initialize(o => ((MultiInterfaceService)o).InitializeCount++);
             }).Build())
             {
                 instance = container.Resolve<MultiInterfaceService>();
@@ -315,8 +315,8 @@ public class TestDiContainerBindings
                 items[i] = item;
                 b.Bind<IInterface1, NumberedItem>()
                     .FromInstance(item)
-                    .Initialize((o, _) => ((NumberedItem)o).MarkInitialized())
-                    .Dispose((o, _) => disposeOrder.Add(((NumberedItem)o).Id));
+                    .Initialize(o => ((NumberedItem)o).MarkInitialized())
+                    .Dispose(o => disposeOrder.Add(((NumberedItem)o).Id));
             }
         }).Build();
 
@@ -389,7 +389,7 @@ public class TestDiContainerBindings
                     oldCreated++;
                     return new NumberedItem(1);
                 })
-                .Dispose((_, _) => oldDisposed++);
+                .Dispose(_ => oldDisposed++);
             b.Rebind<NumberedItem>().FromInstance(replacement);
             b.Rebind<Type>().FromInstance(fresh);
         }).Build();

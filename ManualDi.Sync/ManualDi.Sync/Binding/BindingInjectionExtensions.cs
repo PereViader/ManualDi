@@ -7,7 +7,7 @@ namespace ManualDi.Sync
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static TBinding Inject<TBinding>(
             this TBinding binding, 
-            InstanceContainerDelegate injectionDelegate)
+            InjectDelegate injectionDelegate)
             where TBinding : Binding
         {
             binding.InjectionDelegate += injectionDelegate;

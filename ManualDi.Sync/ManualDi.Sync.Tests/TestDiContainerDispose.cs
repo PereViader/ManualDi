@@ -117,8 +117,8 @@ public class TestDiContainerDispose
     {
         var instance1 = new object();
         var instance2 = new object();
-        var dispose1 = Substitute.For<InstanceContainerDelegate>();
-        var dispose2 = Substitute.For<InstanceContainerDelegate>();
+        var dispose1 = Substitute.For<DisposeDelegate>();
+        var dispose2 = Substitute.For<DisposeDelegate>();
 
         IDiContainer container = new DiContainerBindings().Install(b =>
         {
@@ -126,19 +126,19 @@ public class TestDiContainerDispose
             {
                 _ = c.Resolve<IB>();
                 return Substitute.For<IA>();
-            }).SkipDisposable().Dispose((o, c) => dispose1.Invoke(instance1, c));
+            }).SkipDisposable().Dispose(_ => dispose1.Invoke(instance1));
 
             b.Bind<IB>().FromInstance(Substitute.For<IB>())
                 .SkipDisposable()
-                .Dispose((o, c) => dispose2.Invoke(instance2, c));
+                .Dispose(_ => dispose2.Invoke(instance2));
         }).Build();
 
         container.Dispose();
 
         Received.InOrder(() =>
         {
-            dispose1.Invoke(instance1, container);
-            dispose2.Invoke(instance2, container);
+            dispose1.Invoke(instance1);
+            dispose2.Invoke(instance2);
         });
     }
         
@@ -146,7 +146,7 @@ public class TestDiContainerDispose
     public void TestDisposeCustom()
     {
         var instance = new object();
-        var disposeAction = Substitute.For<InstanceContainerDelegate>();
+        var disposeAction = Substitute.For<DisposeDelegate>();
 
         IDiContainer container = new DiContainerBindings().Install(b =>
         {
@@ -157,16 +157,16 @@ public class TestDiContainerDispose
 
         _ = container.Resolve<object>();
 
-        disposeAction.DidNotReceive().Invoke(Arg.Any<object>(), Arg.Any<IDiContainer>());
+        disposeAction.DidNotReceive().Invoke(Arg.Any<object>());
 
         container.Dispose();
 
-        disposeAction.Received(1).Invoke(Arg.Is<object>(instance), Arg.Is<IDiContainer>(container));
+        disposeAction.Received(1).Invoke(Arg.Is<object>(instance));
         disposeAction.ClearReceivedCalls();
 
         container.Dispose();
 
-        disposeAction.DidNotReceive().Invoke(Arg.Any<object>(), Arg.Any<IDiContainer>());
+        disposeAction.DidNotReceive().Invoke(Arg.Any<object>());
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -686,7 +686,7 @@ public class TestDiContainerDispose
         {
             b.Bind<NonDisposableA>()
                 .FromInstance(a)
-                .Dispose((_, _) => events.Add("A.customDispose"));
+                .Dispose(_ => events.Add("A.customDispose"));
 
             b.Bind<IB>().FromMethod(c =>
             {
@@ -718,7 +718,7 @@ public class TestDiContainerDispose
                     _ = c.Resolve<IA>();
                     return bInstance;
                 })
-                .Dispose((_, _) => events.Add("B.customDispose"));
+                .Dispose(_ => events.Add("B.customDispose"));
         }).Build();
 
         container.Dispose();

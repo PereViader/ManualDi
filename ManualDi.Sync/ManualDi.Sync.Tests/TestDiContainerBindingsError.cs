@@ -102,7 +102,7 @@ public class TestDiContainerBindingsError
                 b.QueueDispose(() => events.Add("queue_dispose"));
                 b.Bind<TrackingDisposable>()
                     .FromMethod(_ => new TrackingDisposable("b1_dispose", events))
-                    .Dispose((_, _) => events.Add("b1_custom_dispose"));
+                    .Dispose(_ => events.Add("b1_custom_dispose"));
                 b.Bind<string>().FromMethod(_ => throw buildException);
                 b.Bind<object>().FromMethod(_ =>
                 {
@@ -162,11 +162,11 @@ public class TestDiContainerBindingsError
                     .FromMethod(_ => new TrackingDisposable("b1", events));
                 var second = b.Bind<string>()
                     .FromMethod(_ => "b2_instance")
-                    .Dispose((_, _) => events.Add("b2_custom"));
+                    .Dispose(_ => events.Add("b2_custom"));
 
                 if (failPhase == "binding_initialize")
                 {
-                    second.Initialize((_, _) => throw buildException);
+                    second.Initialize(_ => throw buildException);
                 }
                 else if (failPhase == "queue_injection")
                 {

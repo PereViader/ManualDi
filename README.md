@@ -530,8 +530,8 @@ As stated on the `Default` section, calling that source generated method will ha
 ```csharp
 b.Bind<object>()
     .FromInstance(new object())
-    .Initialize((o, c) => Console.WriteLine("1"))  // When object is resolved this is called first
-    .Initialize((o, c) => Console.WriteLine("2")); // And then this is called
+    .Initialize(o => Console.WriteLine("1"))  // When object is resolved this is called first
+    .Initialize(o => Console.WriteLine("2")); // And then this is called
 ```
 
 In the example below, `A.Initialize` will be invoked first and then `B.Initialize` given `B` depends on `A`
@@ -551,8 +551,8 @@ class B(A a)
 }
 
 //This is the manual implementation without Default
-b.Bind<A>().FromConstructor().Initialize((o, c) => o.Initialize());
-b.Bind<B>().FromConstructor().Initialize((o, c) => o.Initialize());
+b.Bind<A>().FromConstructor().Initialize(o => o.Initialize());
+b.Bind<B>().FromConstructor().Initialize(o => o.Initialize());
 
 //And this is the equivalent and simpler implementation with Default
 b.Bind<A>().Default().FromConstructor();
@@ -605,7 +605,7 @@ class B(A a)
 }
 
 b.Bind<A>().Default().FromConstructor(); // No need to call Dispose because the object is IDisposable
-b.Bind<B>().Default().FromConstructor().Dispose((o,c) => o.DoCleanup());
+b.Bind<B>().Default().FromConstructor().Dispose(o => o.DoCleanup());
 
 c.Dispose(); // B is the first object disposed, then A
 ```

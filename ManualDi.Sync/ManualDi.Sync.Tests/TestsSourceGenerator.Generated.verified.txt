@@ -360,7 +360,7 @@ namespace ManualDi.Sync
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.InternalInitialize
         {
             return binding
-                .Initialize(static (o, c) => ((global::SomeNamespace.Subnamespace.InternalInitialize)o).Initialize());
+                .Initialize(static o => ((global::SomeNamespace.Subnamespace.InternalInitialize)o).Initialize());
         }
     }
 }
@@ -695,7 +695,7 @@ namespace ManualDi.Sync
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.Obsolete
         {
             return binding
-                .Initialize(static (o, c) => ((global::SomeNamespace.Subnamespace.Obsolete)o).Initialize())
+                .Initialize(static o => ((global::SomeNamespace.Subnamespace.Obsolete)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::SomeNamespace.Subnamespace.Obsolete to = (global::SomeNamespace.Subnamespace.Obsolete)o;
@@ -732,7 +732,7 @@ namespace ManualDi.Sync
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.NullableDependency
         {
             return binding
-                .Initialize(static (o, c) => ((global::SomeNamespace.Subnamespace.NullableDependency)o).Initialize())
+                .Initialize(static o => ((global::SomeNamespace.Subnamespace.NullableDependency)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::SomeNamespace.Subnamespace.NullableDependency to = (global::SomeNamespace.Subnamespace.NullableDependency)o;
@@ -771,7 +771,7 @@ namespace ManualDi.Sync
         public static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency
         {
             return binding
-                .Initialize(static (o, c) => ((global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency)o).Initialize())
+                .Initialize(static o => ((global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency to = (global::SomeNamespace.Subnamespace.ArrayOfNullablesDependency)o;
@@ -882,7 +882,7 @@ namespace ManualDi.Sync
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::SomeNamespace.Subnamespace.ListInject
         {
             return binding
-                .Initialize(static (o, c) => ((global::SomeNamespace.Subnamespace.ListInject)o).Initialize())
+                .Initialize(static o => ((global::SomeNamespace.Subnamespace.ListInject)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::SomeNamespace.Subnamespace.ListInject to = (global::SomeNamespace.Subnamespace.ListInject)o;
@@ -948,7 +948,7 @@ namespace ManualDi.Sync
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::MultipleOfEach
         {
             return binding
-                .Initialize(static (o, c) => ((global::MultipleOfEach)o).Initialize())
+                .Initialize(static o => ((global::MultipleOfEach)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::MultipleOfEach to = (global::MultipleOfEach)o;
@@ -1015,7 +1015,7 @@ namespace ManualDi.Sync
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::InjectKeyedAttribute
         {
             return binding
-                .Initialize(static (o, c) => ((global::InjectKeyedAttribute)o).Initialize())
+                .Initialize(static o => ((global::InjectKeyedAttribute)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::InjectKeyedAttribute to = (global::InjectKeyedAttribute)o;
@@ -1053,7 +1053,7 @@ namespace ManualDi.Sync
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::Partial
         {
             return binding
-                .Initialize(static (o, c) => ((global::Partial)o).Initialize());
+                .Initialize(static o => ((global::Partial)o).Initialize());
         }
     }
 }
@@ -1084,7 +1084,7 @@ namespace ManualDi.Sync
         internal static global::ManualDi.Sync.Binding<TDefaultImpl> DefaultImpl<TDefaultImpl>(global::ManualDi.Sync.Binding<TDefaultImpl> binding) where TDefaultImpl : global::PartialAttributeOnSecond
         {
             return binding
-                .Initialize(static (o, c) => ((global::PartialAttributeOnSecond)o).Initialize());
+                .Initialize(static o => ((global::PartialAttributeOnSecond)o).Initialize());
         }
     }
 }
@@ -1203,7 +1203,7 @@ namespace ManualDi.Sync
         {
             global::ManualDi.Sync.ManualDi_UnityEngine_MonoBeheviour_Extensions.DefaultImpl<TDefaultImpl>(binding);
             return binding
-                .Initialize(static (o, c) => ((global::UnityEngine.SomeMonoBehaviour)o).Initialize())
+                .Initialize(static o => ((global::UnityEngine.SomeMonoBehaviour)o).Initialize())
                 .Inject(static (o, c) =>
                 {
                     global::UnityEngine.SomeMonoBehaviour to = (global::UnityEngine.SomeMonoBehaviour)o;

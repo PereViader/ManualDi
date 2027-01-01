@@ -111,7 +111,7 @@ namespace ManualDi.Sync
             injectedBinding = previousInjectedBinding;
             if (injectedBinding is null)
             {
-                diContainerInitializer.InitializeCurrentLevelQueued(this);
+                diContainerInitializer.InitializeCurrentLevelQueued();
             }
 
             return instance;

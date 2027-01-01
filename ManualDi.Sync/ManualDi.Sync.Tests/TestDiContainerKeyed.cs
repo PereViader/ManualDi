@@ -495,7 +495,7 @@ namespace ManualDi.Sync.Tests
                         return new LifecycleTrackingStorage("Primary");
                     })
                     .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
-                    .Initialize((o, _) => ((LifecycleTrackingStorage)o).InitializeCount++);
+                    .Initialize(o => ((LifecycleTrackingStorage)o).InitializeCount++);
 
                 b.BindKeyed<IStorage, LifecycleTrackingStorage, SecondaryKey>()
                     .FromMethod(_ =>
@@ -504,7 +504,7 @@ namespace ManualDi.Sync.Tests
                         return new LifecycleTrackingStorage("Secondary");
                     })
                     .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
-                    .Initialize((o, _) => ((LifecycleTrackingStorage)o).InitializeCount++)
+                    .Initialize(o => ((LifecycleTrackingStorage)o).InitializeCount++)
                     .SkipDisposable();
             }).Build())
             {

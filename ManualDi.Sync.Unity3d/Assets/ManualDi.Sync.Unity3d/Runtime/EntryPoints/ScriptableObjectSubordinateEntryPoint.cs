@@ -9,6 +9,8 @@ namespace ManualDi.Sync.Unity3d
         public IDiContainer? Container { get; private set; }
         public TData? Data { get; private set; }
 
+        private bool _isDisposing;
+
         public void Initiate(TData data)
         {
             if (IsInitialized)
@@ -56,16 +58,23 @@ namespace ManualDi.Sync.Unity3d
 
         public void Dispose()
         {
-            if (Container is null)
+            if (_isDisposing || Container is null)
             {
                 return;
             }
 
-            Container.Dispose();
-            Container = null;
-
-            Data = default;
-            OnDisposed();
+            _isDisposing = true;
+            try
+            {
+                Container.Dispose();
+            }
+            finally
+            {
+                Container = null;
+                Data = default;
+                OnDisposed();
+                _isDisposing = false;
+            }
         }
 
         private protected virtual void OnInitiated(IDiContainer container)

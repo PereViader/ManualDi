@@ -10,7 +10,7 @@ public class TestDiContainerInitialize
     public void TestInitialize()
     {
         var instance = new object();
-        var initializationDelegate = Substitute.For<InstanceContainerDelegate>();
+        var initializationDelegate = Substitute.For<InitializeDelegate>();
 
         var container = new DiContainerBindings().Install(b =>
         {
@@ -21,7 +21,7 @@ public class TestDiContainerInitialize
 
         _ = container.Resolve<object>();
 
-        initializationDelegate.Received(1).Invoke(Arg.Is(instance), Arg.Is(container));
+        initializationDelegate.Received(1).Invoke(Arg.Is(instance));
     }
 
     [Test]

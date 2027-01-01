@@ -29,42 +29,22 @@ namespace ManualDi.Async
             }
         }
         
-        public static TBinding Dispose<TBinding>(this TBinding binding, DisposeObjectDelegate disposeObjectDelegate) 
+        public static TBinding Dispose<TBinding>(this TBinding binding, DisposeDelegate disposeDelegate) 
             where TBinding : Binding
         {
             AddDisposeDelegate(binding, (o, c) =>
             {
-                c.QueueDispose(() => disposeObjectDelegate.Invoke(o));
+                c.QueueDispose(() => disposeDelegate.Invoke(o));
             });
             return binding;
         }
         
-        public static TBinding Dispose<TBinding>(this TBinding binding, DisposeObjectContextDelegate disposeObjectContextDelegate)
+        public static TBinding DisposeAsync<TBinding>(this TBinding binding, DisposeAsyncDelegate disposeAsyncDelegate)
             where TBinding : Binding
         {
             AddDisposeDelegate(binding, (o, c) =>
             {
-                c.QueueDispose(disposeObjectContextDelegate.Invoke(o, c));
-            });
-            return binding;
-        }
-        
-        public static TBinding DisposeAsync<TBinding>(this TBinding binding, AsyncDisposeObjectDelegate asyncDisposeObjectDelegate)
-            where TBinding : Binding
-        {
-            AddDisposeDelegate(binding, (o, c) =>
-            {
-                c.QueueAsyncDispose(() => asyncDisposeObjectDelegate.Invoke(o));
-            });
-            return binding;
-        }
-        
-        public static TBinding DisposeAsync<TBinding>(this TBinding binding, AsyncDisposeObjectContextDelegate asyncDisposeObjectContextDelegate)
-            where TBinding : Binding
-        {
-            AddDisposeDelegate(binding, (o, c) =>
-            {
-                c.QueueAsyncDispose(asyncDisposeObjectContextDelegate.Invoke(o, c));
+                c.QueueAsyncDispose(() => disposeAsyncDelegate.Invoke(o));
             });
             return binding;
         }

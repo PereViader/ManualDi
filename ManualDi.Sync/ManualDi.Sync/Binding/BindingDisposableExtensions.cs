@@ -14,11 +14,11 @@ namespace ManualDi.Sync
 
         public static TBinding Dispose<TBinding>(
             this TBinding binding,
-            InstanceContainerDelegate disposeDelegate
+            DisposeDelegate disposeDelegate
             )
             where TBinding : Binding
         {
-            binding.Inject((o, c) => c.QueueDispose(() => disposeDelegate.Invoke(o, c)));
+            binding.Inject((o, c) => c.QueueDispose(() => disposeDelegate.Invoke(o)));
             return binding;
         }
     }

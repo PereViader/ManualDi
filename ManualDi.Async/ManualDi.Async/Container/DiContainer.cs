@@ -134,6 +134,13 @@ namespace ManualDi.Async
                             break;
                     }
                 }
+
+                if (injectedBinding.DisposeDelegate is not null)
+                {
+                    var disposeDelegate = injectedBinding.DisposeDelegate;
+                    injectedBinding.DisposeDelegate = null;
+                    disposeDelegate.Invoke(instance, this);
+                }
             }
         }
 

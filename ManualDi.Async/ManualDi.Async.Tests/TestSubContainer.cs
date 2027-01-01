@@ -1088,4 +1088,102 @@ public class TestSubContainer
         Assert.That(resolverRef.IsAlive, Is.False);
         GC.KeepAlive(gatherDependencies);
     }
+
+    [Test]
+    public async Task BindSubContainer_DisposesCustomAndStandardDisposablesInStrictReverseOrder()
+    {
+        var events = new List<string>();
+        var parentDep = new ParentService();
+        var innerDisposable = Substitute.For<IDisposable>();
+        innerDisposable.When(x => x.Dispose()).Do(_ => events.Add("sub.innerDisposable"));
+        var parentConsumer = Substitute.For<IAsyncDisposable>();
+        parentConsumer.DisposeAsync().Returns(_ =>
+        {
+            events.Add("parent.consumer");
+            return default;
+        });
+
+        await using (var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>()
+                .FromInstance(parentDep)
+                .Dispose(_ => events.Add("parent.depCustomDispose"));
+
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.Bind<IDisposable>().FromInstance(innerDisposable);
+                sub.Bind<SubConfig>()
+                    .FromInstance(new SubConfig { Enabled = true })
+                    .DependsOn(d => d.ConstructorDependency<IDisposable>())
+                    .Dispose(_ => events.Add("sub.innerCustomDispose"));
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethod(c =>
+                    {
+                        _ = c.Resolve<IDisposable>();
+                        _ = c.Resolve<SubConfig>();
+                        return new ChildDependingOnParent(c.Resolve<IParentService>());
+                    })
+                    .DependsOn(d =>
+                    {
+                        d.ConstructorDependency<IParentService>();
+                        d.ConstructorDependency<IDisposable>();
+                        d.ConstructorDependency<SubConfig>();
+                    });
+            });
+
+            b.Bind<IAsyncDisposable>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<ChildDependingOnParent>();
+                    return parentConsumer;
+                })
+                .DependsOn(d => d.ConstructorDependency<ChildDependingOnParent>());
+        }).Build(CancellationToken.None))
+        {
+            Assert.That(container.Resolve<ChildDependingOnParent>().ParentService, Is.SameAs(parentDep));
+        }
+
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "parent.consumer",
+            "sub.innerCustomDispose",
+            "sub.innerDisposable",
+            "parent.depCustomDispose",
+        }));
+    }
+
+    [Test]
+    public void BindSubContainer_WhenPartialInitializeCreateFails_InvokesInnerCustomDisposers()
+    {
+        var events = new List<string>();
+        var expected = new InvalidOperationException("sub create failed");
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.Bind<SubConfig>()
+                    .FromInstance(new SubConfig { Enabled = true })
+                    .Dispose(_ => events.Add("sub.customDispose"))
+                    .DisposeAsync(async _ =>
+                    {
+                        await Task.Yield();
+                        events.Add("sub.customDisposeAsync");
+                    });
+
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethodAsync(async (c, ct) =>
+                    {
+                        _ = c.Resolve<SubConfig>();
+                        await Task.Yield();
+                        throw expected;
+                    })
+                    .DependsOn(d => d.ConstructorDependency<SubConfig>());
+            });
+        });
+
+        var thrown = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(thrown, Is.SameAs(expected));
+        Assert.That(events, Is.EqualTo(new[] { "sub.customDisposeAsync", "sub.customDispose" }));
+    }
 }

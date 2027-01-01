@@ -596,4 +596,330 @@ public class TestDiContainerDispose
             action.Invoke();
         });
     }
+
+    private sealed class NonDisposableA { }
+    private sealed class NonDisposableB { }
+
+    [Test]
+    public async Task TestDisposeOrder_IDisposableDependsOnCustomDispose()
+    {
+        var events = new List<string>();
+        var a = new NonDisposableA();
+        var bDisposable = Substitute.For<IB>();
+        bDisposable.When(x => x.Dispose()).Do(_ => events.Add("B.Dispose"));
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .FromInstance(a)
+                .Dispose(_ => events.Add("A.customDispose"));
+
+            b.Bind<IB>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<NonDisposableA>();
+                    return bDisposable;
+                })
+                .DependsOn(d => d.ConstructorDependency<NonDisposableA>());
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[] { "B.Dispose", "A.customDispose" }));
+    }
+
+    [Test]
+    public async Task TestDisposeOrder_IAsyncDisposableDependsOnCustomDisposeAsync()
+    {
+        var events = new List<string>();
+        var a = new NonDisposableA();
+        var bDisposable = Substitute.For<IAsyncB>();
+        bDisposable.DisposeAsync().Returns(_ =>
+        {
+            events.Add("B.DisposeAsync");
+            return default;
+        });
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .FromInstance(a)
+                .DisposeAsync(async _ =>
+                {
+                    await Task.Yield();
+                    events.Add("A.customDisposeAsync");
+                });
+
+            b.Bind<IAsyncB>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<NonDisposableA>();
+                    return bDisposable;
+                })
+                .DependsOn(d => d.ConstructorDependency<NonDisposableA>());
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[] { "B.DisposeAsync", "A.customDisposeAsync" }));
+    }
+
+    [Test]
+    public async Task TestDisposeOrder_CustomDisposeDependsOnIDisposableAndIAsyncDisposable()
+    {
+        var events = new List<string>();
+        var aSync = Substitute.For<IA>();
+        aSync.When(x => x.Dispose()).Do(_ => events.Add("A.Dispose"));
+        var aAsync = Substitute.For<IAsyncA>();
+        aAsync.DisposeAsync().Returns(_ =>
+        {
+            events.Add("A.DisposeAsync");
+            return default;
+        });
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IA>().FromInstance(aSync);
+            b.Bind<IAsyncA>().FromInstance(aAsync);
+
+            b.Bind<NonDisposableA>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<IA>();
+                    return new NonDisposableA();
+                })
+                .DependsOn(d => d.ConstructorDependency<IA>())
+                .Dispose(_ => events.Add("B1.customDispose"));
+
+            b.Bind<NonDisposableB>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<IAsyncA>();
+                    return new NonDisposableB();
+                })
+                .DependsOn(d => d.ConstructorDependency<IAsyncA>())
+                .DisposeAsync(_ =>
+                {
+                    events.Add("B2.customDisposeAsync");
+                    return default;
+                });
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(events.IndexOf("B1.customDispose"), Is.LessThan(events.IndexOf("A.Dispose")));
+        Assert.That(events.IndexOf("B2.customDisposeAsync"), Is.LessThan(events.IndexOf("A.DisposeAsync")));
+    }
+
+    [Test]
+    public async Task TestDisposeOrder_SameBindingWithIDisposableAndMultipleCustomDisposers()
+    {
+        var events = new List<string>();
+        var a = Substitute.For<IA>();
+        a.When(x => x.Dispose()).Do(_ => events.Add("A.Dispose"));
+        var bAsync = Substitute.For<IAsyncB>();
+        bAsync.DisposeAsync().Returns(_ =>
+        {
+            events.Add("B.DisposeAsync");
+            return default;
+        });
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IA>()
+                .FromInstance(a)
+                .Dispose(_ => events.Add("A.custom1"))
+                .DisposeAsync(_ =>
+                {
+                    events.Add("A.custom2");
+                    return default;
+                });
+
+            b.Bind<IAsyncB>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<IA>();
+                    return bAsync;
+                })
+                .DependsOn(d => d.ConstructorDependency<IA>())
+                .Dispose(_ => events.Add("B.custom1"))
+                .DisposeAsync(_ =>
+                {
+                    events.Add("B.custom2");
+                    return default;
+                });
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "B.custom2",
+            "B.custom1",
+            "B.DisposeAsync",
+            "A.custom2",
+            "A.custom1",
+            "A.Dispose",
+        }));
+    }
+
+    [Test]
+    public async Task TestDisposeOrder_FluentOrderIndependent_BeforeFromAndInject()
+    {
+        var events = new List<string>();
+        var a = new NonDisposableA();
+        var bDisposable = Substitute.For<IB>();
+        bDisposable.When(x => x.Dispose()).Do(_ => events.Add("B.Dispose"));
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .Dispose(_ => events.Add("A.customDispose"))
+                .Inject((_, _) => events.Add("A.inject"))
+                .FromInstance(a);
+
+            b.Bind<IB>()
+                .DependsOn(d => d.ConstructorDependency<NonDisposableA>())
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<NonDisposableA>();
+                    return bDisposable;
+                });
+        }).Build(CancellationToken.None);
+
+        Assert.That(events, Is.EqualTo(new[] { "A.inject" }));
+        events.Clear();
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[] { "B.Dispose", "A.customDispose" }));
+    }
+
+    [Test]
+    public void TestPartialInitializeCreateFailure_InvokesCustomDisposersForAlreadyCreatedBindings()
+    {
+        var events = new List<string>();
+        var expected = new InvalidOperationException("create failed");
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .FromInstance(new NonDisposableA())
+                .Dispose(_ => events.Add("A.customDispose"))
+                .DisposeAsync(async _ =>
+                {
+                    await Task.Yield();
+                    events.Add("A.customDisposeAsync");
+                });
+
+            b.Bind<NonDisposableB>()
+                .FromMethodAsync(async (c, ct) =>
+                {
+                    _ = c.Resolve<NonDisposableA>();
+                    await Task.Yield();
+                    throw expected;
+                })
+                .DependsOn(d => d.ConstructorDependency<NonDisposableA>())
+                .Dispose(_ => events.Add("B.customDispose"));
+        });
+
+        var thrown = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(thrown, Is.SameAs(expected));
+        Assert.That(events, Is.EqualTo(new[] { "A.customDisposeAsync", "A.customDispose" }));
+    }
+
+    [Test]
+    public async Task TestDisposeContextDelegates_ResolveConstructorDependencies()
+    {
+        var events = new List<string>();
+        var a = new NonDisposableA();
+        var bInstance = new NonDisposableB();
+        NonDisposableA? resolvedInSyncDispose = null;
+        NonDisposableA? resolvedInAsyncDispose = null;
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .FromInstance(a)
+                .Dispose(_ => events.Add("A.customDispose"));
+
+            b.Bind<NonDisposableB>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<NonDisposableA>();
+                    return bInstance;
+                })
+                .DependsOn(d => d.ConstructorDependency<NonDisposableA>())
+                .Dispose((_, c) =>
+                {
+                    var dep = c.Resolve<NonDisposableA>();
+                    return () =>
+                    {
+                        resolvedInSyncDispose = dep;
+                        events.Add("B.contextDispose");
+                    };
+                })
+                .DisposeAsync((_, c) =>
+                {
+                    var dep = c.Resolve<NonDisposableA>();
+                    return async () =>
+                    {
+                        await Task.Yield();
+                        resolvedInAsyncDispose = dep;
+                        events.Add("B.contextDisposeAsync");
+                    };
+                });
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(resolvedInSyncDispose, Is.SameAs(a));
+        Assert.That(resolvedInAsyncDispose, Is.SameAs(a));
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "B.contextDisposeAsync",
+            "B.contextDispose",
+            "A.customDispose",
+        }));
+    }
+
+    [Test]
+    public async Task TestUncreatedBindingWithCustomDispose_ResolveThrowsAndResolveAllReturnsNull()
+    {
+        Exception? resolveException = null;
+        IReadOnlyList<NonDisposableB>? resolvedAll = null;
+
+        await using var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .FromMethod(c =>
+                {
+                    try
+                    {
+                        _ = c.Resolve<NonDisposableB>();
+                    }
+                    catch (Exception ex)
+                    {
+                        resolveException = ex;
+                    }
+
+                    resolvedAll = c.ResolveAll<NonDisposableB>();
+                    return new NonDisposableA();
+                });
+
+            b.Bind<NonDisposableB>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<NonDisposableA>();
+                    return new NonDisposableB();
+                })
+                .DependsOn(d => d.ConstructorDependency<NonDisposableA>())
+                .Dispose(_ => { });
+        }).Build(CancellationToken.None);
+
+        Assert.That(resolveException, Is.TypeOf<InvalidOperationException>());
+        Assert.That(resolvedAll, Is.Not.Null);
+        Assert.That(resolvedAll, Has.Count.EqualTo(1));
+        Assert.That(resolvedAll![0], Is.Null);
+    }
 }

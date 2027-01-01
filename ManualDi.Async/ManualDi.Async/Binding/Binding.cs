@@ -69,6 +69,7 @@ namespace ManualDi.Async
         internal object? FromDelegate; //Contains either FromDelegate or FromAsyncDelegate or an instance of type TConcrete
         internal InjectDelegate? InjectionDelegate;
         internal object? InitializationDelegate;
+        internal InjectDelegate? DisposeDelegate;
         
         internal WireState WireState;
         internal bool DependenciesVisited;

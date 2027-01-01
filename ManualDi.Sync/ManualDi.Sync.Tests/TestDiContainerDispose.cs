@@ -671,4 +671,58 @@ public class TestDiContainerDispose
 
         Assert.Throws<SwitchExpressionException>(() => container.Dispose());
     }
+
+    private sealed class NonDisposableA { }
+
+    [Test]
+    public void TestDisposeOrder_IDisposableDependsOnCustomDispose()
+    {
+        var events = new List<string>();
+        var a = new NonDisposableA();
+        var bDisposable = Substitute.For<IB>();
+        bDisposable.When(x => x.Dispose()).Do(_ => events.Add("B.Dispose"));
+
+        IDiContainer container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<NonDisposableA>()
+                .FromInstance(a)
+                .Dispose((_, _) => events.Add("A.customDispose"));
+
+            b.Bind<IB>().FromMethod(c =>
+            {
+                _ = c.Resolve<NonDisposableA>();
+                return bDisposable;
+            });
+        }).Build();
+
+        container.Dispose();
+
+        Assert.That(events, Is.EqualTo(new[] { "B.Dispose", "A.customDispose" }));
+    }
+
+    [Test]
+    public void TestDisposeOrder_CustomDisposeDependsOnIDisposable()
+    {
+        var events = new List<string>();
+        var aDisposable = Substitute.For<IA>();
+        aDisposable.When(x => x.Dispose()).Do(_ => events.Add("A.Dispose"));
+        var bInstance = new NonDisposableA();
+
+        IDiContainer container = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IA>().FromInstance(aDisposable);
+
+            b.Bind<NonDisposableA>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<IA>();
+                    return bInstance;
+                })
+                .Dispose((_, _) => events.Add("B.customDispose"));
+        }).Build();
+
+        container.Dispose();
+
+        Assert.That(events, Is.EqualTo(new[] { "B.customDispose", "A.Dispose" }));
+    }
 }

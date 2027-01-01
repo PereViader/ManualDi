@@ -407,4 +407,126 @@ public class TestDiContainerBindingsError
         Assert.That(cts.IsCancellationRequested, Is.True);
         Assert.Throws<ObjectDisposedException>(() => _ = cts.Token);
     }
+
+    [Test]
+    public async Task TestBuild_CalledTwice_ThrowsInvalidOperationException()
+    {
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<string>().FromInstance("value");
+        });
+
+        await using var container = await bindings.Build(CancellationToken.None);
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(container.Resolve<string>(), Is.EqualTo("value"));
+    }
+
+    [Test]
+    public async Task TestBuild_CalledTwiceAfterBuildFailure_ThrowsInvalidOperationException()
+    {
+        var buildException = new BuildException();
+        var initializeCalls = 0;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.QueueInitialize(_ =>
+            {
+                initializeCalls++;
+                throw buildException;
+            });
+        });
+
+        var firstException = Assert.ThrowsAsync<BuildException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(firstException, Is.SameAs(buildException));
+        Assert.That(initializeCalls, Is.EqualTo(1));
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(initializeCalls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task TestBuild_CalledWhileFirstBuildInFlight_ThrowsInvalidOperationException()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<string>().FromMethodAsync(async (_, _) =>
+            {
+                started.SetResult();
+                await release.Task;
+                return "value";
+            });
+        });
+
+        var firstBuildTask = bindings.Build(CancellationToken.None).AsTask();
+        await started.Task;
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+
+        release.SetResult();
+        await using var container = await firstBuildTask;
+        Assert.That(container.Resolve<string>(), Is.EqualTo("value"));
+    }
+
+    [Test]
+    public async Task TestBindSubContainer_CallingBuildInsideInstall_ThrowsInvalidOperationException()
+    {
+        IDiContainer? manuallyBuiltSubContainer = null;
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                new DiContainerBindings().Install(b =>
+                {
+                    b.BindSubContainer<object>(sub =>
+                    {
+                        sub.Bind<object>().FromInstance(new object());
+                        manuallyBuiltSubContainer = sub.Build(CancellationToken.None).GetAwaiter().GetResult();
+                    });
+                });
+            });
+        }
+        finally
+        {
+            if (manuallyBuiltSubContainer is not null)
+            {
+                await manuallyBuiltSubContainer.DisposeAsync();
+            }
+        }
+    }
+
+    [Test]
+    public async Task TestBindSubContainer_CallingBuildOnCapturedSubBindings_ThrowsInvalidOperationException()
+    {
+        DiContainerBindings? capturedSub = null;
+        DiContainerBindings? capturedIsolatedSub = null;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<string>(sub =>
+            {
+                capturedSub = sub;
+                sub.Bind<string>().FromInstance("sub");
+            });
+            b.BindIsolatedSubContainer<object>(sub =>
+            {
+                capturedIsolatedSub = sub;
+                sub.Bind<object>().FromInstance(new object());
+            });
+        });
+
+        Assert.That(capturedSub, Is.Not.Null);
+        Assert.That(capturedIsolatedSub, Is.Not.Null);
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await capturedSub!.Build(CancellationToken.None));
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await capturedIsolatedSub!.Build(CancellationToken.None));
+
+        await using var container = await bindings.Build(CancellationToken.None);
+        Assert.That(container.Resolve<string>(), Is.EqualTo("sub"));
+        Assert.That(container.Resolve<object>(), Is.Not.Null);
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await capturedSub!.Build(CancellationToken.None));
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await capturedIsolatedSub!.Build(CancellationToken.None));
+    }
 }

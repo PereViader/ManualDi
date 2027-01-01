@@ -22,6 +22,7 @@ namespace ManualDi.Async
         internal DiContainerBindings? parentDiContainerBindings;
         private CancellationTokenSource? cancellationTokenSource;
         private CancellationToken externalCancellationToken;
+        private bool isBuilt;
         
 
         public DiContainerBindings(
@@ -278,9 +279,19 @@ namespace ManualDi.Async
             }
         }
 
+        private void MarkAsBuilt()
+        {
+            if (isBuilt)
+            {
+                throw new InvalidOperationException("DiContainerBindings can only be built once.");
+            }
+            isBuilt = true;
+        }
+
         internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
             where TConcrete : class
         {
+            MarkAsBuilt();
             parentDiContainerBindings = null;
             if (withParent)
             {
@@ -361,6 +372,7 @@ namespace ManualDi.Async
         
         public async ValueTask<IDiContainer> Build(CancellationToken ct)
         {
+            MarkAsBuilt();
             var cts = cancellationTokenSource ?? new CancellationTokenSource();
             var diContainer = new DiContainer(
                 bindingsByType,

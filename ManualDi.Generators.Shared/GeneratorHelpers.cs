@@ -46,12 +46,18 @@ namespace ManualDi.Generators
     {
         public static bool IsValidClassSyntax(SyntaxNode node, CancellationToken ct)
         {
-            if (node is not ClassDeclarationSyntax classDeclarationSyntax)
+            if (node is not TypeDeclarationSyntax typeDeclarationSyntax)
             {
                 return false;
             }
 
-            if (classDeclarationSyntax.Modifiers.Any(SyntaxKind.StaticKeyword))
+            var kind = typeDeclarationSyntax.Kind();
+            if (kind != SyntaxKind.ClassDeclaration && kind != SyntaxKind.RecordDeclaration)
+            {
+                return false;
+            }
+
+            if (typeDeclarationSyntax.Modifiers.Any(SyntaxKind.StaticKeyword))
             {
                 return false;
             }
@@ -105,7 +111,9 @@ namespace ManualDi.Generators
             CancellationToken ct,
             out TargetClassHeader header)
         {
-            if (context.TargetSymbol is not INamedTypeSymbol symbol || symbol.IsStatic)
+            if (context.TargetSymbol is not INamedTypeSymbol symbol ||
+                symbol.TypeKind != TypeKind.Class ||
+                symbol.IsStatic)
             {
                 header = default;
                 return false;

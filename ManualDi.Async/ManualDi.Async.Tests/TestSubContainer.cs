@@ -1088,4 +1088,100 @@ public class TestSubContainer
         Assert.That(resolverRef.IsAlive, Is.False);
         GC.KeepAlive(gatherDependencies);
     }
+
+    [Test]
+    public async Task BindSubContainer_CustomDisposeAcrossParentAndSubContainer_PreservesReverseOrder()
+    {
+        var events = new List<string>();
+        var parentConsumer = Substitute.For<IDisposable>();
+        parentConsumer.When(x => x.Dispose()).Do(_ => events.Add("ParentConsumer.Dispose"));
+        var subInnerDisposable = Substitute.For<IDisposable>();
+        subInnerDisposable.When(x => x.Dispose()).Do(_ => events.Add("SubInner.Dispose"));
+
+        var container = await new DiContainerBindings().Install(b =>
+        {
+            b.Bind<IParentService>()
+                .FromInstance(new ParentService())
+                .Dispose(_ => events.Add("ParentDep.customDispose"));
+
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.Bind<IFoo>()
+                    .FromInstance(new ChildFoo())
+                    .Dispose(_ => events.Add("SubCustom.customDispose"));
+
+                sub.Bind<IDisposable>()
+                    .FromMethod(c =>
+                    {
+                        _ = c.Resolve<IFoo>();
+                        return subInnerDisposable;
+                    })
+                    .DependsOn(d => d.ConstructorDependency<IFoo>());
+
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethod(c =>
+                    {
+                        _ = c.Resolve<IDisposable>();
+                        return new ChildDependingOnParent(c.Resolve<IParentService>());
+                    })
+                    .DependsOn(d =>
+                    {
+                        d.ConstructorDependency<IDisposable>();
+                        d.ConstructorDependency<IParentService>();
+                    });
+            });
+
+            b.Bind<object>()
+                .FromMethod(c =>
+                {
+                    _ = c.Resolve<ChildDependingOnParent>();
+                    return parentConsumer;
+                })
+                .DependsOn(d => d.ConstructorDependency<ChildDependingOnParent>());
+        }).Build(CancellationToken.None);
+
+        await container.DisposeAsync();
+
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "ParentConsumer.Dispose",
+            "SubInner.Dispose",
+            "SubCustom.customDispose",
+            "ParentDep.customDispose",
+        }));
+    }
+
+    [Test]
+    public void BindSubContainer_WhenInnerCreateThrows_InvokesInnerCustomDisposers()
+    {
+        var events = new List<string>();
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<ChildDependingOnParent>(sub =>
+            {
+                sub.Bind<IFoo>()
+                    .FromInstance(new ChildFoo())
+                    .Dispose(_ => events.Add("SubInner.customSync"))
+                    .DisposeAsync(_ =>
+                    {
+                        events.Add("SubInner.customAsync");
+                        return default;
+                    });
+
+                sub.Bind<ChildDependingOnParent>()
+                    .FromMethodAsync(async (c, ct) =>
+                    {
+                        _ = c.Resolve<IFoo>();
+                        await Task.Yield();
+                        throw new InvalidOperationException("sub create boom");
+                    })
+                    .DependsOn(d => d.ConstructorDependency<IFoo>());
+            });
+        });
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await bindings.Build(CancellationToken.None));
+        Assert.That(ex!.Message, Is.EqualTo("sub create boom"));
+        Assert.That(events, Is.EqualTo(new[] { "SubInner.customAsync", "SubInner.customSync" }));
+    }
 }

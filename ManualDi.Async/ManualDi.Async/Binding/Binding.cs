@@ -57,7 +57,8 @@ namespace ManualDi.Async
     {
         Unwired,
         Wiring,
-        Wired
+        Wired,
+        Created
     }
 
     public abstract class Binding
@@ -72,7 +73,7 @@ namespace ManualDi.Async
         
         internal WireState WireState;
         internal bool DependenciesVisited;
-        internal object? Instance;
+        internal object? Instance; // Before WireState.Created, may hold an InjectDelegate for custom .Dispose() / .DisposeAsync() registration
     }
 
     public sealed class Binding<TConcrete> : Binding

@@ -120,11 +120,13 @@ namespace ManualDi.Async
                     instance = injectedBinding.FromDelegate;
                 }
 
+                var disposeDelegate = (InjectDelegate?)injectedBinding.Instance;
                 injectedBinding.Instance = instance;
+                injectedBinding.WireState = WireState.Created;
                 
                 if (injectedBinding.TryToDispose)
                 {
-                    switch (injectedBinding.Instance)
+                    switch (instance)
                     {
                         case IAsyncDisposable asyncDisposable:
                             QueueAsyncDispose(asyncDisposable);
@@ -134,6 +136,8 @@ namespace ManualDi.Async
                             break;
                     }
                 }
+
+                disposeDelegate?.Invoke(instance, this);
             }
         }
 
@@ -308,7 +312,7 @@ namespace ManualDi.Async
             var binding = GetBinding(type);
             if (binding is not null)
             {
-                return binding.Instance;
+                return binding.WireState == WireState.Created ? binding.Instance : null;
             }
 
             return parentDiContainer?.ResolveContainer(type);
@@ -329,12 +333,12 @@ namespace ManualDi.Async
         {
             if (bindingsByType.TryGetValue(type.TypeHandle.Value, out var node))
             {
-                resolutions.Add(node.Binding.Instance);
+                resolutions.Add(node.Binding.WireState == WireState.Created ? node.Binding.Instance : null);
 
                 BindingChainNode? current = node.Next;
                 while (current is not null)
                 {
-                    resolutions.Add(current.Binding.Instance);
+                    resolutions.Add(current.Binding.WireState == WireState.Created ? current.Binding.Instance : null);
                     current = current.Next;
                 }
             }

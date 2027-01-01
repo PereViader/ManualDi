@@ -817,5 +817,94 @@ namespace ManualDi.Sync.Unity3d.Tests.PlayMode
                 Object.DestroyImmediate(soData);
             }
         }
+
+        [Test]
+        public void MonoBehaviourSubordinateEntryPoint_TData_BuildThrows_ResetsDataAndAllowsReInitiate()
+        {
+            var go = new GameObject("SubordinateBuildThrows");
+            try
+            {
+                var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataEntryPoint>();
+                var shouldThrow = true;
+                var disposed = false;
+
+                entryPoint.OnInstall = (data, b) =>
+                {
+                    b.Bind<string>().FromMethod(_ =>
+                    {
+                        if (shouldThrow)
+                        {
+                            throw new InvalidOperationException("build failed");
+                        }
+                        return data!.Value;
+                    });
+                    b.QueueDispose(() => disposed = true);
+                };
+
+                Assert.Throws<InvalidOperationException>(() => entryPoint.Initiate(new TestData("failed")));
+
+                Assert.That(entryPoint.IsInitialized, Is.False);
+                Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
+
+                shouldThrow = false;
+                entryPoint.Initiate(new TestData("recovered"));
+                Assert.That(entryPoint.IsInitialized, Is.True);
+                Assert.That(entryPoint.Container!.Resolve<string>(), Is.EqualTo("recovered"));
+
+                entryPoint.Dispose();
+                Assert.That(disposed, Is.True);
+                Assert.That(entryPoint.Data, Is.Null);
+                Assert.That(entryPoint.Container, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ScriptableObjectSubordinateEntryPoint_TData_BuildThrows_ResetsDataAndAllowsReInitiate()
+        {
+            var so = ScriptableObject.CreateInstance<TestScriptableObjectSubordinateDataEntryPoint>();
+            try
+            {
+                var shouldThrow = true;
+                var disposed = false;
+
+                so.OnInstall = (data, b) =>
+                {
+                    b.Bind<string>().FromMethod(_ =>
+                    {
+                        if (shouldThrow)
+                        {
+                            throw new InvalidOperationException("build failed");
+                        }
+                        return data!.Value;
+                    });
+                    b.QueueDispose(() => disposed = true);
+                };
+
+                Assert.Throws<InvalidOperationException>(() => so.Initiate(new TestData("failed")));
+
+                Assert.That(so.IsInitialized, Is.False);
+                Assert.That(so.Container, Is.Null);
+                Assert.That(so.Data, Is.Null);
+
+                shouldThrow = false;
+                so.Initiate(new TestData("recovered"));
+                Assert.That(so.IsInitialized, Is.True);
+                Assert.That(so.Container!.Resolve<string>(), Is.EqualTo("recovered"));
+
+                so.Dispose();
+                Assert.That(disposed, Is.True);
+                Assert.That(so.Data, Is.Null);
+                Assert.That(so.Container, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(so);
+            }
+        }
     }
 }

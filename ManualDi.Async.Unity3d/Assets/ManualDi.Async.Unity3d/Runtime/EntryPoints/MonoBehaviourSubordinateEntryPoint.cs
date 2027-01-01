@@ -23,45 +23,49 @@ namespace ManualDi.Async.Unity3d
             var destroyCt = destroyCancellationToken;
             Data = data;
 
-            var bindings = new DiContainerBindings();
-            if (Data is IInstaller dataInstaller)
-            {
-                bindings.Install(dataInstaller);
-            }
-            bindings.Install(this);
-
-            var container = await InitiateWrapper(bindings
-                .WithCancellationToken(destroyCt)
-                .Build(ct));
-            // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
-            if (destroyCt.IsCancellationRequested)
-            {
-                await container.DisposeAsync();
-                throw new OperationCanceledException(destroyCt);
-            }
-
             try
             {
-                OnInitiated(container);
-            }
-            catch (Exception resolveException)
-            {
-                try
+                var bindings = new DiContainerBindings();
+                if (Data is IInstaller dataInstaller)
+                {
+                    bindings.Install(dataInstaller);
+                }
+                bindings.Install(this);
+
+                var container = await InitiateWrapper(bindings
+                    .WithCancellationToken(destroyCt)
+                    .Build(ct));
+                // If destroyed while Build was awaiting, OnDestroy already ran while Container was null and won't run again
+                if (destroyCt.IsCancellationRequested)
                 {
                     await container.DisposeAsync();
+                    throw new OperationCanceledException(destroyCt);
                 }
-                catch (Exception disposeException)
+
+                try
                 {
-                    throw new AggregateException(resolveException, disposeException);
+                    OnInitiated(container);
                 }
-                finally
+                catch (Exception resolveException)
                 {
-                    Data = default;
+                    try
+                    {
+                        await container.DisposeAsync();
+                    }
+                    catch (Exception disposeException)
+                    {
+                        throw new AggregateException(resolveException, disposeException);
+                    }
+                    throw;
                 }
+
+                Container = container;
+            }
+            catch
+            {
+                Data = default;
                 throw;
             }
-
-            Container = container;
         }
 
         /// <summary>

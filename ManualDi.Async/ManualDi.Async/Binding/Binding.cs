@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -60,19 +61,46 @@ namespace ManualDi.Async
         Wired
     }
 
+    internal sealed class FromWithDispose
+    {
+        public object? From;
+        public InjectDelegate? DisposeDelegate;
+    }
+
     public abstract class Binding
     {
         public abstract Type ConcreteType { get; }
         
-        internal bool TryToDispose = true;
         internal Action<IDependencyResolver>? Dependencies;
-        internal object? FromDelegate; //Contains either FromDelegate or FromAsyncDelegate or an instance of type TConcrete
+        internal object? FromDelegate; // Contains FromDelegate, FromAsyncDelegate, an instance of type TConcrete, or FromWithDispose
         internal InjectDelegate? InjectionDelegate;
         internal object? InitializationDelegate;
+        internal object? Instance;
         
+        internal bool TryToDispose = true;
         internal WireState WireState;
         internal bool DependenciesVisited;
-        internal object? Instance;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void SetFrom(object? from)
+        {
+            if (FromDelegate is FromWithDispose fromWithDispose)
+            {
+                fromWithDispose.From = from;
+            }
+            else
+            {
+                FromDelegate = from;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal object? GetFrom()
+        {
+            return FromDelegate is FromWithDispose fromWithDispose
+                ? fromWithDispose.From
+                : FromDelegate;
+        }
     }
 
     public sealed class Binding<TConcrete> : Binding

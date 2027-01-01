@@ -621,6 +621,10 @@ Delegates registered using the `Dispose`/`QueueDispose` methods will still be in
 
 `BindKeyed` allows registering services associated with strongly-typed marker `struct` keys. This enables registering and resolving multiple implementations of the same service type without relying on string keys or runtime filters, keeping resolution fast and allocation-free.
 
+Keyed bindings are isolated from unkeyed bindings: `BindKeyed` registers **only** `Keyed<TApparent, TKey>` (and never unkeyed `TApparent` or `TConcrete`), so keyed registrations never leak into or shadow unkeyed `Resolve`, `ResolveNullable`, `TryResolve`, `WouldResolve`, `ResolveAll`, or `ResolveInstance*` calls.
+
+Multi-apparent overloads are available for up to 4 apparent types, sharing a single instance and lifecycle across all registered apparent keys:
+
 ```csharp
 public struct PrimaryKey { }
 public struct SecondaryKey { }
@@ -628,9 +632,30 @@ public struct SecondaryKey { }
 b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
 b.BindKeyed<IStorage, CloudStorage, SecondaryKey>().Default().FromConstructor();
 
+// Multi-apparent keyed bindings (2..4 apparent types)
+b.BindKeyed<IReader, IWriter, FileStore, PrimaryKey>().Default().FromConstructor();
+
 // Remove or replace keyed bindings during installation
 b.UnbindKeyed<IStorage, SecondaryKey>();
 b.RebindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+b.RebindKeyed<IReader, IWriter, FileStore, PrimaryKey>().Default().FromConstructor();
+```
+
+If you explicitly want the same instance to be resolvable both keyed and unkeyed, forward the unkeyed binding to the keyed one:
+
+```csharp
+// ManualDi.Sync
+b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+b.Bind<IStorage>()
+    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
+    .SkipDisposable();
+
+// ManualDi.Async (add DependsOn so the keyed binding is created first)
+b.BindKeyed<IStorage, SqlStorage, PrimaryKey>().Default().FromConstructor();
+b.Bind<IStorage>()
+    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
+    .DependsOn(static d => d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>())
+    .SkipDisposable();
 ```
 
 ### Source generator
@@ -700,6 +725,23 @@ foreach(var enemy in enemiesInScene)
         sub.Bind<SubDependency>().Default().FromConstructor();
     });
 }
+```
+
+### BindSubContainerKeyed and BindIsolatedSubContainerKeyed
+
+Use `BindSubContainerKeyed<TApparent, TKey>` and `BindIsolatedSubContainerKeyed<TApparent, TKey>` to register subcontainer-backed services under a marker `struct` key. Inside the subcontainer installer, bind the root service as unkeyed `TApparent` so installers stay key-agnostic and reusable across keys:
+
+```csharp
+public struct PrimaryKey { }
+public struct SecondaryKey { }
+
+static void InstallStorage(DiContainerBindings sub)
+{
+    sub.Bind<IStorage, SqlStorage>().Default().FromConstructor();
+}
+
+b.BindSubContainerKeyed<IStorage, PrimaryKey>(InstallStorage);
+b.BindIsolatedSubContainerKeyed<IStorage, SecondaryKey>(InstallStorage);
 ```
 
 # Installers
@@ -772,9 +814,11 @@ This however requires adding parameters on installers which is not possible in a
 Another way to do this is by resolving instances during the binding process of the container.
 
 The available resolution methods available on `DiContainerBindings` are:
-- ResolveInstance
-- TryResolveInstance
-- ResolveInstanceNullable
+- `ResolveInstance` / `ResolveInstanceKeyed`
+- `TryResolveInstance` / `TryResolveInstanceKeyed`
+- `ResolveInstanceNullable` / `ResolveInstanceKeyedNullable`
+
+Keyed variants resolve only `FromInstance` bindings registered with `BindKeyed` (including parent bindings and parent containers) and stay isolated from unkeyed registrations and other keys.
 
 Bindings that are created using `FromInstance` can be resolved from `DiContainerBindings` after they have been bound. Keep in mind that instances are provided 'as is,' without any initialization or callbacks performed, because at the time of installation nothing will have been triggered yet.
 

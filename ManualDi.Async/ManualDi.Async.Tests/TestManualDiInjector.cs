@@ -351,10 +351,10 @@ namespace ManualDi.Async.Tests
             Assert.That(target.KeyedB, Is.Null);
             Assert.That(target.NullableIntBox, Is.EqualTo(new IntBox(1)));
             Assert.That(target.NullableDoubleBox, Is.Null);
-            Assert.That(target.NullableString, Is.EqualTo("keyed_a_value"));
+            Assert.That(target.NullableString, Is.EqualTo("str1"));
             Assert.That(target.NullableUnbound, Is.Null);
             Assert.That(target.IntBoxList, Is.EquivalentTo(new[] { new IntBox(1), new IntBox(2) }));
-            Assert.That(target.StringArray, Is.EquivalentTo(new[] { "keyed_a_value", "str1", "str2" }));
+            Assert.That(target.StringArray, Is.EquivalentTo(new[] { "str1", "str2" }));
         }
 
         // --- Exception handling and CanInject ---

@@ -438,10 +438,10 @@ namespace ManualDi.Async.Tests
 
             var instance1 = container.ResolveKeyed<IStorage, PrimaryKey>();
             var instance2 = container.ResolveKeyed<IStorage, PrimaryKey>();
-            var instanceDirect = container.Resolve<IStorage>();
 
             Assert.That(instance1, Is.SameAs(instance2));
-            Assert.That(instance1, Is.SameAs(instanceDirect));
+            Assert.That(container.WouldResolve<IStorage>(), Is.False);
+            Assert.Throws<InvalidOperationException>(() => container.Resolve<IStorage>());
         }
 
         [Test]
@@ -1002,7 +1002,7 @@ namespace ManualDi.Async.Tests
             Assert.That(primary1, Is.SameAs(primary2));
             Assert.That(secondary1, Is.SameAs(secondary2));
             Assert.That(primary1, Is.Not.SameAs(secondary1));
-            Assert.That(all, Is.EqualTo(new[] { primary1, secondary1 }));
+            Assert.That(all, Is.Empty);
         }
 
         [Test]
@@ -1028,8 +1028,8 @@ namespace ManualDi.Async.Tests
             Assert.That(primary1, Is.SameAs(primary2));
             Assert.That(secondary1, Is.SameAs(secondary2));
             Assert.That(primary1, Is.Not.SameAs(secondary1));
-            Assert.That(allByApparent, Is.EqualTo(new IStorage[] { primary1, secondary1 }));
-            Assert.That(allByConcrete, Is.EqualTo(new[] { primary1, secondary1 }));
+            Assert.That(allByApparent, Is.Empty);
+            Assert.That(allByConcrete, Is.Empty);
         }
 
         [Test]
@@ -1069,7 +1069,7 @@ namespace ManualDi.Async.Tests
             Assert.That(direct, Is.TypeOf<CloudStorage>());
             Assert.That(primary.Name, Is.EqualTo("Primary"));
             Assert.That(secondary.Name, Is.EqualTo("Secondary"));
-            Assert.That(all, Has.Count.EqualTo(3));
+            Assert.That(all, Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -1911,8 +1911,8 @@ namespace ManualDi.Async.Tests
             Assert.That(container1.WouldResolveKeyed<IStorage, PrimaryKey>(), Is.False);
             Assert.That(container1.WouldResolveKeyed<IStorage, TertiaryKey>(), Is.False);
             Assert.That(container1.ResolveKeyed<IStorage, SecondaryKey>(), Is.SameAs(s2));
-            Assert.That(container1.ResolveAll<IStorage>(), Is.EqualTo(new IStorage[] { s2, s0 }));
-            Assert.That(container1.ResolveAll<ConfigurableStorage>(), Is.EqualTo(new[] { s2, s0 }));
+            Assert.That(container1.ResolveAll<IStorage>(), Is.EqualTo(new IStorage[] { s0 }));
+            Assert.That(container1.ResolveAll<ConfigurableStorage>(), Is.EqualTo(new[] { s0 }));
 
             // Remove middle element when chain has 3+ elements
             await using var container2 = await new DiContainerBindings().Install(b =>
@@ -1926,8 +1926,10 @@ namespace ManualDi.Async.Tests
             }).Build(CancellationToken.None);
 
             Assert.That(container2.WouldResolveKeyed<IStorage, SecondaryKey>(), Is.False);
-            Assert.That(container2.ResolveAll<IStorage>(), Is.EqualTo(new IStorage[] { s0, s1, s3 }));
-            Assert.That(container2.ResolveAll<ConfigurableStorage>(), Is.EqualTo(new[] { s0, s1, s3 }));
+            Assert.That(container2.ResolveKeyed<IStorage, PrimaryKey>(), Is.SameAs(s1));
+            Assert.That(container2.ResolveKeyed<IStorage, TertiaryKey>(), Is.SameAs(s3));
+            Assert.That(container2.ResolveAll<IStorage>(), Is.EqualTo(new IStorage[] { s0 }));
+            Assert.That(container2.ResolveAll<ConfigurableStorage>(), Is.EqualTo(new[] { s0 }));
         }
 
         [Test]
@@ -1981,9 +1983,9 @@ namespace ManualDi.Async.Tests
             Assert.That(container.ResolveKeyed<IStorage, PrimaryKey>(), Is.TypeOf<CloudStorage>());
             Assert.That(container.ResolveKeyed<IStorage, SecondaryKey>().Name, Is.EqualTo("Secondary"));
             Assert.That(container.WouldResolve<SqlStorage>(), Is.False);
-            Assert.That(container.ResolveAll<IStorage>().Select(s => s.Name), Is.EqualTo(new[] { "Secondary", "Cloud" }));
+            Assert.That(container.ResolveAll<IStorage>(), Is.Empty);
             Assert.That(container.ResolveKeyed<ConfigurableStorage, PrimaryKey>().Name, Is.EqualTo("NewConcrete"));
-            Assert.That(container.ResolveAll<ConfigurableStorage>().Select(s => s.Name), Is.EqualTo(new[] { "Secondary", "NewConcrete" }));
+            Assert.That(container.ResolveAll<ConfigurableStorage>(), Is.Empty);
             Assert.That(container.ResolveKeyed<string, TertiaryKey>(), Is.EqualTo("FreshRebind"));
         }
 
@@ -2021,11 +2023,10 @@ namespace ManualDi.Async.Tests
             }).Build(CancellationToken.None);
 
             var byKey = container.ResolveKeyed<IStorage, PrimaryKey>();
-            var byInterface = container.Resolve<IStorage>();
-            var byConcrete = container.Resolve<SqlStorage>();
 
-            Assert.That(byInterface, Is.SameAs(byKey));
-            Assert.That(byConcrete, Is.SameAs(byKey));
+            Assert.That(byKey, Is.TypeOf<SqlStorage>());
+            Assert.That(container.WouldResolve<IStorage>(), Is.False);
+            Assert.That(container.WouldResolve<SqlStorage>(), Is.False);
             Assert.Throws<InvalidOperationException>(() => container.ResolveKeyed<SqlStorage, PrimaryKey>());
             Assert.That(container.ResolveKeyedNullable<SqlStorage, PrimaryKey>(), Is.Null);
         }
@@ -2048,7 +2049,7 @@ namespace ManualDi.Async.Tests
             Assert.That(unkeyed.Name, Is.EqualTo("Unkeyed"));
             Assert.That(primary.Name, Is.EqualTo("Primary"));
             Assert.That(secondary.Name, Is.EqualTo("Secondary"));
-            Assert.That(all, Is.EqualTo(new[] { unkeyed, primary, secondary }));
+            Assert.That(all, Is.EqualTo(new[] { unkeyed }));
         }
 
         [Test]
@@ -2061,12 +2062,14 @@ namespace ManualDi.Async.Tests
             }).Build(CancellationToken.None);
 
             var resolved = container.ResolveKeyed<ConfigurableStorage, PrimaryKey>();
+            var allKeyed = container.ResolveAllKeyed<ConfigurableStorage, PrimaryKey>();
             var all = container.ResolveAll<ConfigurableStorage>();
 
             Assert.That(resolved.Name, Is.EqualTo("First"));
-            Assert.That(all, Has.Count.EqualTo(2));
-            Assert.That(all[0].Name, Is.EqualTo("First"));
-            Assert.That(all[1].Name, Is.EqualTo("Second"));
+            Assert.That(allKeyed, Has.Count.EqualTo(2));
+            Assert.That(allKeyed[0].Name, Is.EqualTo("First"));
+            Assert.That(allKeyed[1].Name, Is.EqualTo("Second"));
+            Assert.That(all, Is.Empty);
         }
 
         [Test]
@@ -2085,6 +2088,296 @@ namespace ManualDi.Async.Tests
             });
             var nullEx = Assert.ThrowsAsync<InvalidOperationException>(async () => await nullFactory.Build(CancellationToken.None));
             Assert.That(nullEx!.Message, Is.EqualTo($"Could not create object for Binding with Concrete type {typeof(ConfigurableStorage)}"));
+        }
+
+        private interface IApparent1 { }
+        private interface IApparent2 { }
+        private interface IApparent3 { }
+        private interface IApparent4 { }
+
+        private sealed class MultiApparentService : IApparent1, IApparent2, IApparent3, IApparent4, IAsyncDisposable
+        {
+            public string Name { get; }
+            public int InjectCount { get; set; }
+            public int InitializeCount { get; set; }
+            public int DisposeCount { get; private set; }
+
+            public MultiApparentService(string name)
+            {
+                Name = name;
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                DisposeCount++;
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        private sealed class FeatureConfig
+        {
+            public string Name { get; init; } = "";
+        }
+
+        [Test]
+        public async Task TestBindKeyed_IsIsolatedFromUnkeyedLookupsAndDoesNotShadowLaterUnkeyedBind()
+        {
+            var keyedTwoArg = new ConfigurableStorage("KeyedTwoArg");
+            var keyedThreeArg = new ConfigurableStorage("KeyedThreeArg");
+            var unkeyed = new ConfigurableStorage("Unkeyed");
+            var keyedConfig = new FeatureConfig { Name = "Keyed" };
+
+            await using var keyedOnlyContainer = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromInstance(keyedTwoArg);
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(keyedThreeArg);
+                b.BindKeyed<FeatureConfig, PrimaryKey>().FromInstance(keyedConfig);
+
+                Assert.That(b.TryResolveInstance<FeatureConfig>(out _), Is.False);
+                Assert.That(b.ResolveInstanceNullable<FeatureConfig>(), Is.Null);
+                Assert.Throws<InvalidOperationException>(() => b.ResolveInstance<FeatureConfig>());
+                Assert.That(b.ResolveInstanceKeyed<FeatureConfig, PrimaryKey>(), Is.SameAs(keyedConfig));
+            }).Build(CancellationToken.None);
+
+            Assert.That(keyedOnlyContainer.WouldResolve<ConfigurableStorage>(), Is.False);
+            Assert.That(keyedOnlyContainer.TryResolve<ConfigurableStorage>(out var outConcrete), Is.False);
+            Assert.That(outConcrete, Is.Null);
+            Assert.That(keyedOnlyContainer.ResolveNullable<ConfigurableStorage>(), Is.Null);
+            Assert.That(keyedOnlyContainer.ResolveAll<ConfigurableStorage>(), Is.Empty);
+            Assert.Throws<InvalidOperationException>(() => keyedOnlyContainer.Resolve<ConfigurableStorage>());
+
+            Assert.That(keyedOnlyContainer.WouldResolve<IStorage>(), Is.False);
+            Assert.That(keyedOnlyContainer.TryResolve<IStorage>(out var outInterface), Is.False);
+            Assert.That(outInterface, Is.Null);
+            Assert.That(keyedOnlyContainer.ResolveNullable<IStorage>(), Is.Null);
+            Assert.That(keyedOnlyContainer.ResolveAll<IStorage>(), Is.Empty);
+            Assert.Throws<InvalidOperationException>(() => keyedOnlyContainer.Resolve<IStorage>());
+
+            await using var nonShadowingContainer = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<ConfigurableStorage, PrimaryKey>().FromInstance(keyedTwoArg);
+                b.BindKeyed<IStorage, ConfigurableStorage, SecondaryKey>().FromInstance(keyedThreeArg);
+                b.Bind<ConfigurableStorage>().FromInstance(unkeyed);
+                b.Bind<IStorage, ConfigurableStorage>().FromInstance(unkeyed);
+            }).Build(CancellationToken.None);
+
+            Assert.That(nonShadowingContainer.Resolve<ConfigurableStorage>(), Is.SameAs(unkeyed));
+            Assert.That(nonShadowingContainer.Resolve<IStorage>(), Is.SameAs(unkeyed));
+            Assert.That(nonShadowingContainer.ResolveKeyed<ConfigurableStorage, PrimaryKey>(), Is.SameAs(keyedTwoArg));
+            Assert.That(nonShadowingContainer.ResolveKeyed<IStorage, SecondaryKey>(), Is.SameAs(keyedThreeArg));
+        }
+
+        [Test]
+        public async Task TestBindKeyed_ExplicitForwardingToUnkeyed_SharesInstanceAndDisposesOnce()
+        {
+            LifecycleTrackingStorage instance;
+
+            var container = await new DiContainerBindings().Install(b =>
+            {
+                b.Bind<IStorage>()
+                    .FromMethod(static c => c.ResolveKeyed<IStorage, PrimaryKey>())
+                    .DependsOn(static d => d.ConstructorDependency<Keyed<IStorage, PrimaryKey>>())
+                    .SkipDisposable();
+                b.BindKeyed<IStorage, LifecycleTrackingStorage, PrimaryKey>()
+                    .FromMethodAsync(async (_, _) =>
+                    {
+                        await Task.Yield();
+                        return new LifecycleTrackingStorage("Forwarded");
+                    });
+            }).Build(CancellationToken.None);
+
+            var keyed = container.ResolveKeyed<IStorage, PrimaryKey>();
+            var unkeyed = container.Resolve<IStorage>();
+            instance = (LifecycleTrackingStorage)keyed;
+
+            Assert.That(unkeyed, Is.SameAs(keyed));
+            Assert.That(instance.DisposeCount, Is.EqualTo(0));
+
+            await container.DisposeAsync();
+            Assert.That(instance.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task TestBindKeyed_MultiApparent_SharesSingleInstanceAndLifecycle()
+        {
+            int createCount2 = 0, createCount3 = 0, createCount4 = 0;
+            MultiApparentService svc2, svc3, svc4;
+
+            var container = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IApparent1, IApparent2, MultiApparentService, PrimaryKey>()
+                    .FromMethod(_ =>
+                    {
+                        createCount2++;
+                        return new MultiApparentService("Two");
+                    })
+                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
+                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+
+                b.BindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, SecondaryKey>()
+                    .FromMethod(_ =>
+                    {
+                        createCount3++;
+                        return new MultiApparentService("Three");
+                    })
+                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
+                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+
+                b.BindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, TertiaryKey>()
+                    .FromMethod(_ =>
+                    {
+                        createCount4++;
+                        return new MultiApparentService("Four");
+                    })
+                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
+                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+            }).Build(CancellationToken.None);
+
+            svc2 = (MultiApparentService)container.ResolveKeyed<IApparent1, PrimaryKey>();
+            Assert.That(container.ResolveKeyed<IApparent2, PrimaryKey>(), Is.SameAs(svc2));
+            Assert.That(container.WouldResolveKeyed<IApparent3, PrimaryKey>(), Is.False);
+            Assert.That(container.WouldResolve<IApparent1>(), Is.False);
+            Assert.That(container.WouldResolve<MultiApparentService>(), Is.False);
+
+            svc3 = (MultiApparentService)container.ResolveKeyed<IApparent1, SecondaryKey>();
+            Assert.That(container.ResolveKeyed<IApparent2, SecondaryKey>(), Is.SameAs(svc3));
+            Assert.That(container.ResolveKeyed<IApparent3, SecondaryKey>(), Is.SameAs(svc3));
+            Assert.That(container.WouldResolveKeyed<IApparent4, SecondaryKey>(), Is.False);
+
+            svc4 = (MultiApparentService)container.ResolveKeyed<IApparent1, TertiaryKey>();
+            Assert.That(container.ResolveKeyed<IApparent2, TertiaryKey>(), Is.SameAs(svc4));
+            Assert.That(container.ResolveKeyed<IApparent3, TertiaryKey>(), Is.SameAs(svc4));
+            Assert.That(container.ResolveKeyed<IApparent4, TertiaryKey>(), Is.SameAs(svc4));
+
+            Assert.That(createCount2, Is.EqualTo(1));
+            Assert.That(createCount3, Is.EqualTo(1));
+            Assert.That(createCount4, Is.EqualTo(1));
+            Assert.That(svc2.InjectCount, Is.EqualTo(1));
+            Assert.That(svc2.InitializeCount, Is.EqualTo(1));
+            Assert.That(svc3.InjectCount, Is.EqualTo(1));
+            Assert.That(svc3.InitializeCount, Is.EqualTo(1));
+            Assert.That(svc4.InjectCount, Is.EqualTo(1));
+            Assert.That(svc4.InitializeCount, Is.EqualTo(1));
+
+            await container.DisposeAsync();
+
+            Assert.That(svc2.DisposeCount, Is.EqualTo(1));
+            Assert.That(svc3.DisposeCount, Is.EqualTo(1));
+            Assert.That(svc4.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task TestRebindKeyed_MultiApparent_ReplacesAllApparentKeysAndPreservesOtherKeys()
+        {
+            var oldFactoryCalled = false;
+            var otherKeySvc = new MultiApparentService("OtherKey");
+            var new2 = new MultiApparentService("New2");
+            var new3 = new MultiApparentService("New3");
+            var new4 = new MultiApparentService("New4");
+
+            await using var container2 = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IApparent1, IApparent2, MultiApparentService, PrimaryKey>()
+                    .FromMethod(_ => { oldFactoryCalled = true; throw new InvalidOperationException("Old 2"); });
+                b.BindKeyed<IApparent1, IApparent2, MultiApparentService, SecondaryKey>().FromInstance(otherKeySvc);
+                b.RebindKeyed<IApparent1, IApparent2, MultiApparentService, PrimaryKey>().FromInstance(new2);
+            }).Build(CancellationToken.None);
+
+            Assert.That(oldFactoryCalled, Is.False);
+            Assert.That(container2.ResolveKeyed<IApparent1, PrimaryKey>(), Is.SameAs(new2));
+            Assert.That(container2.ResolveKeyed<IApparent2, PrimaryKey>(), Is.SameAs(new2));
+            Assert.That(container2.ResolveKeyed<IApparent1, SecondaryKey>(), Is.SameAs(otherKeySvc));
+
+            await using var container3 = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, PrimaryKey>()
+                    .FromMethod(_ => { oldFactoryCalled = true; throw new InvalidOperationException("Old 3"); });
+                b.BindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, SecondaryKey>().FromInstance(otherKeySvc);
+                b.RebindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, PrimaryKey>().FromInstance(new3);
+            }).Build(CancellationToken.None);
+
+            Assert.That(oldFactoryCalled, Is.False);
+            Assert.That(container3.ResolveKeyed<IApparent1, PrimaryKey>(), Is.SameAs(new3));
+            Assert.That(container3.ResolveKeyed<IApparent2, PrimaryKey>(), Is.SameAs(new3));
+            Assert.That(container3.ResolveKeyed<IApparent3, PrimaryKey>(), Is.SameAs(new3));
+            Assert.That(container3.ResolveKeyed<IApparent3, SecondaryKey>(), Is.SameAs(otherKeySvc));
+
+            await using var container4 = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, PrimaryKey>()
+                    .FromMethod(_ => { oldFactoryCalled = true; throw new InvalidOperationException("Old 4"); });
+                b.BindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, SecondaryKey>().FromInstance(otherKeySvc);
+                b.RebindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, PrimaryKey>().FromInstance(new4);
+            }).Build(CancellationToken.None);
+
+            Assert.That(oldFactoryCalled, Is.False);
+            Assert.That(container4.ResolveKeyed<IApparent1, PrimaryKey>(), Is.SameAs(new4));
+            Assert.That(container4.ResolveKeyed<IApparent2, PrimaryKey>(), Is.SameAs(new4));
+            Assert.That(container4.ResolveKeyed<IApparent3, PrimaryKey>(), Is.SameAs(new4));
+            Assert.That(container4.ResolveKeyed<IApparent4, PrimaryKey>(), Is.SameAs(new4));
+            Assert.That(container4.ResolveKeyed<IApparent4, SecondaryKey>(), Is.SameAs(otherKeySvc));
+        }
+
+        [Test]
+        public async Task TestResolveInstanceKeyed_LocalDisposeWrapperFromMethodParentBindingsParentContainerAndIsolation()
+        {
+            var localConfig = new FeatureConfig { Name = "Local" };
+            var disposedConfig = new FeatureConfig { Name = "Disposed" };
+            var unkeyedConfig = new FeatureConfig { Name = "Unkeyed" };
+            var parentContainerConfig = new FeatureConfig { Name = "ParentContainer" };
+            var disposedCount = 0;
+
+            await using var parentContainer = await new DiContainerBindings().Install(b =>
+            {
+                b.BindKeyed<FeatureConfig, TertiaryKey>().FromInstance(parentContainerConfig);
+            }).Build(CancellationToken.None);
+
+            var rootBindings = new DiContainerBindings().WithParentContainer(parentContainer);
+            rootBindings.Bind<FeatureConfig>().FromInstance(unkeyedConfig);
+            rootBindings.BindKeyed<FeatureConfig, PrimaryKey>().FromInstance(localConfig);
+            rootBindings.BindKeyed<FeatureConfig, SecondaryKey>()
+                .FromInstance(disposedConfig)
+                .Dispose(_ => disposedCount++);
+
+            Assert.That(rootBindings.ResolveInstanceKeyed<FeatureConfig, PrimaryKey>(), Is.SameAs(localConfig));
+            Assert.That(rootBindings.TryResolveInstanceKeyed<FeatureConfig, PrimaryKey>(out var resolvedPrimary), Is.True);
+            Assert.That(resolvedPrimary, Is.SameAs(localConfig));
+            Assert.That(rootBindings.ResolveInstanceKeyedNullable<FeatureConfig, PrimaryKey>(), Is.SameAs(localConfig));
+
+            // FromInstance wrapped with Dispose (FromWithDispose) must still unwrap in Async
+            Assert.That(rootBindings.ResolveInstanceKeyed<FeatureConfig, SecondaryKey>(), Is.SameAs(disposedConfig));
+            Assert.That(rootBindings.TryResolveInstanceKeyed<FeatureConfig, SecondaryKey>(out var resolvedSecondary), Is.True);
+            Assert.That(resolvedSecondary, Is.SameAs(disposedConfig));
+
+            // Cross-key and unkeyed isolation
+            Assert.That(rootBindings.ResolveInstance<FeatureConfig>(), Is.SameAs(unkeyedConfig));
+            rootBindings.BindKeyed<ConfigurableStorage, PrimaryKey>().FromMethod(_ => new ConfigurableStorage("Factory"));
+            Assert.That(rootBindings.TryResolveInstanceKeyed<ConfigurableStorage, PrimaryKey>(out var factoryOut), Is.False);
+            Assert.That(factoryOut, Is.Null);
+            Assert.That(rootBindings.ResolveInstanceKeyedNullable<ConfigurableStorage, PrimaryKey>(), Is.Null);
+
+            // Missing key throws with Keyed<TConfig, TKey> type name
+            var missingEx = Assert.Throws<InvalidOperationException>(() => rootBindings.ResolveInstanceKeyed<ConfigurableStorage, SecondaryKey>());
+            Assert.That(missingEx!.Message, Does.Contain(typeof(Keyed<ConfigurableStorage, SecondaryKey>).FullName!));
+
+            // Fallback to parentContainer
+            Assert.That(rootBindings.ResolveInstanceKeyed<FeatureConfig, TertiaryKey>(), Is.SameAs(parentContainerConfig));
+
+            // Multi-level WithParentBindings shadowing and fallback
+            var shadowConfig = new FeatureConfig { Name = "Shadow" };
+            var middleBindings = new DiContainerBindings().WithParentBindings(rootBindings);
+            middleBindings.BindKeyed<FeatureConfig, PrimaryKey>().FromInstance(shadowConfig);
+
+            var leafBindings = new DiContainerBindings().WithParentBindings(middleBindings);
+            Assert.That(leafBindings.ResolveInstanceKeyed<FeatureConfig, PrimaryKey>(), Is.SameAs(shadowConfig));
+            Assert.That(leafBindings.ResolveInstanceKeyed<FeatureConfig, SecondaryKey>(), Is.SameAs(disposedConfig));
+            Assert.That(leafBindings.ResolveInstanceKeyed<FeatureConfig, TertiaryKey>(), Is.SameAs(parentContainerConfig));
+            Assert.That(leafBindings.ResolveInstance<FeatureConfig>(), Is.SameAs(unkeyedConfig));
+
+            await using var builtRoot = await rootBindings.Build(CancellationToken.None);
+            Assert.That(disposedCount, Is.EqualTo(0));
+            await builtRoot.DisposeAsync();
+            Assert.That(disposedCount, Is.EqualTo(1));
         }
     }
 }

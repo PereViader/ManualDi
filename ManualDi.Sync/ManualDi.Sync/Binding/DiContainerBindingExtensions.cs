@@ -121,7 +121,7 @@ namespace ManualDi.Sync
             where TConcrete : class
             where TKey : struct
         {
-            var binding = diContainerBindings.Bind<TConcrete>();
+            Binding<TConcrete> binding = new();
             diContainerBindings.AddBinding(binding, typeof(Keyed<TConcrete, TKey>));
             return binding;
         }
@@ -132,8 +132,50 @@ namespace ManualDi.Sync
             where TConcrete : class, TApparent
             where TKey : struct
         {
-            var binding = diContainerBindings.BindAll<TApparent, TConcrete>();
+            Binding<TConcrete> binding = new();
             diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent, TKey>));
+            return binding;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Binding<TConcrete> BindKeyed<TApparent1, TApparent2, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent1 : class
+            where TApparent2 : class
+            where TConcrete : class, TApparent1, TApparent2
+            where TKey : struct
+        {
+            var binding = diContainerBindings.BindKeyed<TApparent1, TConcrete, TKey>();
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent2, TKey>));
+            return binding;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Binding<TConcrete> BindKeyed<TApparent1, TApparent2, TApparent3, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent1 : class
+            where TApparent2 : class
+            where TApparent3 : class
+            where TConcrete : class, TApparent1, TApparent2, TApparent3
+            where TKey : struct
+        {
+            var binding = diContainerBindings.BindKeyed<TApparent1, TConcrete, TKey>();
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent2, TKey>));
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent3, TKey>));
+            return binding;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static Binding<TConcrete> BindKeyed<TApparent1, TApparent2, TApparent3, TApparent4, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent1 : class
+            where TApparent2 : class
+            where TApparent3 : class
+            where TApparent4 : class
+            where TConcrete : class, TApparent1, TApparent2, TApparent3, TApparent4
+            where TKey : struct
+        {
+            var binding = diContainerBindings.BindKeyed<TApparent1, TConcrete, TKey>();
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent2, TKey>));
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent3, TKey>));
+            diContainerBindings.AddBinding(binding, typeof(Keyed<TApparent4, TKey>));
             return binding;
         }
         
@@ -182,43 +224,71 @@ namespace ManualDi.Sync
         public static bool TryResolveInstance<TConfig>(this DiContainerBindings bindings, [NotNullWhen(true)] out TConfig? config)
             where TConfig : class
         {
-            var binding = bindings.GetBinding(typeof(TConfig));
-            if (binding is { FromDelegate: TConfig instance })
-            {
-                config = instance;
-                return true;
-            }
-            
-            if(bindings.parentDiContainerBindings is not null && bindings.parentDiContainerBindings.TryResolveInstance<TConfig>(out config))
-            {
-                return true;
-            }
-
-            if (bindings.parentDiContainer is null)
-            {
-                config = default;
-                return false;
-            }
-            
-            return bindings.parentDiContainer.TryResolve<TConfig>(out config);
+            return bindings.TryResolveInstanceByType(typeof(TConfig), out config);
         }
         
         /// <inheritdoc cref="ResolveInstance{TConfig}(DiContainerBindings)"/>
         public static TConfig? ResolveInstanceNullable<TConfig>(this DiContainerBindings bindings)
             where TConfig : class
         {
-            var binding = bindings.GetBinding(typeof(TConfig));
-            if (binding is { FromDelegate: TConfig instance })
+            return bindings.TryResolveInstanceByType<TConfig>(typeof(TConfig), out var config) ? config : null;
+        }
+
+        /// <inheritdoc cref="ResolveInstance{TConfig}(DiContainerBindings)"/>
+        public static TConfig ResolveInstanceKeyed<TConfig, TKey>(this DiContainerBindings bindings)
+            where TConfig : class
+            where TKey : struct
+        {
+            if (!bindings.TryResolveInstanceKeyed<TConfig, TKey>(out var config))
             {
-                return instance;
-            }
-            
-            if(bindings.parentDiContainerBindings is not null && bindings.parentDiContainerBindings.TryResolveInstance<TConfig>(out var parentInstance))
-            {
-                return parentInstance;
+                ThrowHelper.ThrowCouldNotResolveInstance(typeof(Keyed<TConfig, TKey>), null);
             }
 
-            return bindings.parentDiContainer?.ResolveNullable<TConfig>();
+            return config;
+        }
+
+        /// <inheritdoc cref="ResolveInstance{TConfig}(DiContainerBindings)"/>
+        public static bool TryResolveInstanceKeyed<TConfig, TKey>(this DiContainerBindings bindings, [NotNullWhen(true)] out TConfig? config)
+            where TConfig : class
+            where TKey : struct
+        {
+            return bindings.TryResolveInstanceByType(typeof(Keyed<TConfig, TKey>), out config);
+        }
+
+        /// <inheritdoc cref="ResolveInstance{TConfig}(DiContainerBindings)"/>
+        public static TConfig? ResolveInstanceKeyedNullable<TConfig, TKey>(this DiContainerBindings bindings)
+            where TConfig : class
+            where TKey : struct
+        {
+            return bindings.TryResolveInstanceByType<TConfig>(typeof(Keyed<TConfig, TKey>), out var config) ? config : null;
+        }
+
+        private static bool TryResolveInstanceByType<TConfig>(
+            this DiContainerBindings bindings,
+            Type lookupType,
+            [NotNullWhen(true)] out TConfig? config)
+            where TConfig : class
+        {
+            var binding = bindings.GetBinding(lookupType);
+            if (binding is { FromDelegate: TConfig instance })
+            {
+                config = instance;
+                return true;
+            }
+
+            if (bindings.parentDiContainerBindings is not null && bindings.parentDiContainerBindings.TryResolveInstanceByType(lookupType, out config))
+            {
+                return true;
+            }
+
+            if (bindings.parentDiContainer is not null && bindings.parentDiContainer.ResolveContainer(lookupType) is TConfig parentInstance)
+            {
+                config = parentInstance;
+                return true;
+            }
+
+            config = default;
+            return false;
         }
         
         public static Binding<TApparent> BindSubContainer<TApparent>(
@@ -245,6 +315,33 @@ namespace ManualDi.Sync
                 .Install(installDelegate)
                 .BindAsSubContainer(binding, withParent: false);
         }
+
+        public static Binding<TApparent> BindSubContainerKeyed<TApparent, TKey>(
+            this DiContainerBindings bindings,
+            InstallDelegate installDelegate
+        )
+            where TApparent : class
+            where TKey : struct
+        {
+            var binding = bindings.BindKeyed<TApparent, TKey>();
+            return new DiContainerBindings()
+                .WithParentBindings(bindings)
+                .Install(installDelegate)
+                .BindAsSubContainer(binding, withParent: true);
+        }
+
+        public static Binding<TApparent> BindIsolatedSubContainerKeyed<TApparent, TKey>(
+            this DiContainerBindings bindings,
+            InstallDelegate installDelegate
+        )
+            where TApparent : class
+            where TKey : struct
+        {
+            var binding = bindings.BindKeyed<TApparent, TKey>();
+            return new DiContainerBindings()
+                .Install(installDelegate)
+                .BindAsSubContainer(binding, withParent: false);
+        }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static DiContainerBindings Unbind<TApparent>(this DiContainerBindings diContainerBindings)
@@ -259,7 +356,7 @@ namespace ManualDi.Sync
             where TApparent : class
             where TKey : struct
         {
-            diContainerBindings.RemoveKeyedBindings(typeof(Keyed<TApparent, TKey>), typeof(TApparent));
+            diContainerBindings.RemoveBinding(typeof(Keyed<TApparent, TKey>));
             return diContainerBindings;
         }
 
@@ -280,6 +377,48 @@ namespace ManualDi.Sync
             return diContainerBindings
                 .UnbindKeyed<TApparent, TKey>()
                 .BindKeyed<TApparent, TConcrete, TKey>();
+        }
+
+        public static Binding<TConcrete> RebindKeyed<TApparent1, TApparent2, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent1 : class
+            where TApparent2 : class
+            where TConcrete : class, TApparent1, TApparent2
+            where TKey : struct
+        {
+            return diContainerBindings
+                .UnbindKeyed<TApparent1, TKey>()
+                .UnbindKeyed<TApparent2, TKey>()
+                .BindKeyed<TApparent1, TApparent2, TConcrete, TKey>();
+        }
+
+        public static Binding<TConcrete> RebindKeyed<TApparent1, TApparent2, TApparent3, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent1 : class
+            where TApparent2 : class
+            where TApparent3 : class
+            where TConcrete : class, TApparent1, TApparent2, TApparent3
+            where TKey : struct
+        {
+            return diContainerBindings
+                .UnbindKeyed<TApparent1, TKey>()
+                .UnbindKeyed<TApparent2, TKey>()
+                .UnbindKeyed<TApparent3, TKey>()
+                .BindKeyed<TApparent1, TApparent2, TApparent3, TConcrete, TKey>();
+        }
+
+        public static Binding<TConcrete> RebindKeyed<TApparent1, TApparent2, TApparent3, TApparent4, TConcrete, TKey>(this DiContainerBindings diContainerBindings)
+            where TApparent1 : class
+            where TApparent2 : class
+            where TApparent3 : class
+            where TApparent4 : class
+            where TConcrete : class, TApparent1, TApparent2, TApparent3, TApparent4
+            where TKey : struct
+        {
+            return diContainerBindings
+                .UnbindKeyed<TApparent1, TKey>()
+                .UnbindKeyed<TApparent2, TKey>()
+                .UnbindKeyed<TApparent3, TKey>()
+                .UnbindKeyed<TApparent4, TKey>()
+                .BindKeyed<TApparent1, TApparent2, TApparent3, TApparent4, TConcrete, TKey>();
         }
         
         public static Binding<TConcrete> Rebind<TConcrete>(this DiContainerBindings diContainerBindings)

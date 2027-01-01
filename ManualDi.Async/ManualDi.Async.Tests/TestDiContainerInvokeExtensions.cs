@@ -23,17 +23,6 @@ namespace ManualDi.Async.Tests
         public struct PrimaryKey { }
         public struct SecondaryKey { }
 
-        public enum SampleEnum
-        {
-            First = 0,
-            Second = 2
-        }
-
-        public struct SampleStruct
-        {
-            public int Number;
-        }
-
         public sealed class CustomTestException : Exception
         {
             public CustomTestException(string message) : base(message) { }
@@ -708,87 +697,76 @@ namespace ManualDi.Async.Tests
         }
 
         [Test]
-        public async Task TestInvoke_DefaultParameterValues_WhenUnbound_UsesDefaultValues()
+        public async Task TestInvoke_ValueTypeWithDefaultValue_Throws()
         {
-            await using var container = await new DiContainerBindings().Install(b =>
-            {
-                b.Bind<string>().FromInstance("unkeyed_string");
-            }).Build(CancellationToken.None);
+            await using var container = await new DiContainerBindings().Build(CancellationToken.None);
 
-            (int a, string s, string? ns, int? ni, int? niNull, SampleEnum e, SampleEnum? ne, SampleStruct st, Guid g, DateTime dt, decimal dec, string keyedFallback) captured = default;
+            Assert.Throws<InvalidOperationException>(() =>
+                container.InvokeDelegateUsingReflection((int a = 10) => { }));
 
-            void Target(
-                int a = 10,
-                string s = "default_str",
-                string? ns = "non_null_default",
-                int? ni = 25,
-                int? niNull = null,
-                SampleEnum e = SampleEnum.Second,
-                SampleEnum? ne = SampleEnum.Second,
-                SampleStruct st = default,
-                Guid g = default,
-                DateTime dt = default,
-                decimal dec = 12.5m,
-                [Keyed(typeof(PrimaryKey))] string keyedFallback = "keyed_default")
-            {
-                captured = (a, s, ns, ni, niNull, e, ne, st, g, dt, dec, keyedFallback);
-            }
+            Assert.Throws<InvalidOperationException>(() =>
+                container.InvokeDelegateUsingReflection((int? a = 25) => { }));
 
-            container.InvokeDelegateUsingReflection(Target);
+            Assert.Throws<InvalidOperationException>(() =>
+                container.InvokeDelegateUsingReflection((int? a = null) => { }));
 
-            Assert.That(captured.a, Is.EqualTo(10));
-            Assert.That(captured.s, Is.EqualTo("unkeyed_string"));
-            Assert.That(captured.ns, Is.EqualTo("unkeyed_string"));
-            Assert.That(captured.ni, Is.EqualTo(25));
-            Assert.That(captured.niNull, Is.Null);
-            Assert.That(captured.e, Is.EqualTo(SampleEnum.Second));
-            Assert.That(captured.ne, Is.EqualTo(SampleEnum.Second));
-            Assert.That(captured.st, Is.EqualTo(default(SampleStruct)));
-            Assert.That(captured.g, Is.EqualTo(Guid.Empty));
-            Assert.That(captured.dt, Is.EqualTo(default(DateTime)));
-            Assert.That(captured.dec, Is.EqualTo(12.5m));
-            Assert.That(captured.keyedFallback, Is.EqualTo("keyed_default"));
+            Assert.Throws<InvalidOperationException>(() =>
+                container.InvokeDelegateUsingReflection((Guid g = default) => { }));
         }
 
         [Test]
-        public async Task TestInvoke_DefaultParameterValues_WhenContainerHasBinding_ContainerOverridesDefault()
+        public async Task TestInvoke_ReferenceTypeWithDefaultValue_IgnoresDefaultAndFollowsNullability()
         {
+            await using var unboundContainer = await new DiContainerBindings().Build(CancellationToken.None);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                unboundContainer.InvokeDelegateUsingReflection((string s = "default") => { }));
+
+            Assert.Throws<InvalidOperationException>(() =>
+                unboundContainer.InvokeDelegateUsingReflection(([Keyed(typeof(PrimaryKey))] string s = "keyed_default") => { }));
+
+            string? resNullableStr = "initial";
+            string? resKeyedNullableStr = "initial";
+            CancellationToken resCt = CancellationToken.None;
+            IDiContainer? resContainer = null;
+
+            unboundContainer.InvokeDelegateUsingReflection((
+                string? s = "non_null_default",
+                [Keyed(typeof(PrimaryKey))] string? ks = "keyed_default",
+                CancellationToken ct = default,
+                IDiContainer? c = null) =>
+            {
+                resNullableStr = s;
+                resKeyedNullableStr = ks;
+                resCt = ct;
+                resContainer = c;
+            });
+
+            Assert.That(resNullableStr, Is.Null);
+            Assert.That(resKeyedNullableStr, Is.Null);
+            Assert.That(resCt, Is.EqualTo(unboundContainer.CancellationToken));
+            Assert.That(resContainer, Is.SameAs(unboundContainer));
+
             var boundObj = new object();
-            await using var container = await new DiContainerBindings().Install(b =>
+            await using var boundContainer = await new DiContainerBindings().Install(b =>
             {
                 b.Bind<object>().FromInstance(boundObj);
                 b.BindKeyed<IKeyedService, PrimaryService, PrimaryKey>().Default().FromConstructor();
             }).Build(CancellationToken.None);
 
             object? resObj = null;
-            int resInt = 0;
-            string? resNullableStr = null;
             IKeyedService? resKeyedSvc = null;
-            CancellationToken resCt = CancellationToken.None;
-            IDiContainer? resContainer = null;
 
-            container.InvokeDelegateUsingReflection((
+            boundContainer.InvokeDelegateUsingReflection((
                 object? obj = null,
-                int a = 10,
-                string? s = "str_default",
-                [Keyed(typeof(PrimaryKey))] IKeyedService? ks = null,
-                CancellationToken ct = default,
-                IDiContainer? c = null) =>
+                [Keyed(typeof(PrimaryKey))] IKeyedService? ks = null) =>
             {
                 resObj = obj;
-                resInt = a;
-                resNullableStr = s;
                 resKeyedSvc = ks;
-                resCt = ct;
-                resContainer = c;
             });
 
             Assert.That(resObj, Is.SameAs(boundObj));
-            Assert.That(resInt, Is.EqualTo(10));
-            Assert.That(resNullableStr, Is.EqualTo("str_default"));
             Assert.That(resKeyedSvc?.Name, Is.EqualTo("primary"));
-            Assert.That(resCt, Is.EqualTo(container.CancellationToken));
-            Assert.That(resContainer, Is.SameAs(container));
         }
 
         [Test]
@@ -808,17 +786,6 @@ namespace ManualDi.Async.Tests
 
             Assert.That(target.ObjectValue, Is.SameAs(expectedObj));
             Assert.That(target.StringValue, Is.EqualTo("keyed_ext"));
-        }
-
-        [Test]
-        public async Task TestInvoke_LambdaWithDefaultParameter_UsesDefaultValue()
-        {
-            await using var container = await new DiContainerBindings().Build(CancellationToken.None);
-
-            var lambda = (int a = 99, string s = "lambda_default") => $"{a}:{s}";
-            var result = container.InvokeDelegateUsingReflection(lambda);
-
-            Assert.That(result, Is.EqualTo("99:lambda_default"));
         }
 
         [Test]

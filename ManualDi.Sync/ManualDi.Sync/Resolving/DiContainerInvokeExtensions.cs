@@ -152,12 +152,6 @@ namespace ManualDi.Sync
 
                 if (type.IsValueType)
                 {
-                    if (parameter.HasDefaultValue)
-                    {
-                        resolvedParameters[argIndex] = GetDefaultValue(parameter, Nullable.GetUnderlyingType(type));
-                        continue;
-                    }
-
                     ThrowHelper.ThrowCouldNotResolveParameter(parameter, type, diContainer);
                 }
 
@@ -167,12 +161,6 @@ namespace ManualDi.Sync
                 if (resolution is not null)
                 {
                     resolvedParameters[argIndex] = resolution;
-                    continue;
-                }
-
-                if (parameter.HasDefaultValue)
-                {
-                    resolvedParameters[argIndex] = GetDefaultValue(parameter, null);
                     continue;
                 }
 
@@ -196,24 +184,6 @@ namespace ManualDi.Sync
                 : resolutionType;
         }
 
-        private static object? GetDefaultValue(ParameterInfo parameter, Type? underlyingType)
-        {
-            var defaultValue = parameter.DefaultValue;
-            if (defaultValue is null || defaultValue == DBNull.Value || defaultValue == Missing.Value)
-            {
-                return parameter.ParameterType.IsValueType && underlyingType is null
-                    ? Activator.CreateInstance(parameter.ParameterType)
-                    : null;
-            }
-
-            var targetType = underlyingType ?? parameter.ParameterType;
-            if (targetType.IsEnum && !defaultValue.GetType().IsEnum)
-            {
-                return Enum.ToObject(targetType, defaultValue);
-            }
-
-            return defaultValue;
-        }
         private static bool IsNullableReferenceType(ParameterInfo parameter)
         {
             if (TryGetNullableFlags(parameter.GetCustomAttributes(false), out var flags) && flags is not null)

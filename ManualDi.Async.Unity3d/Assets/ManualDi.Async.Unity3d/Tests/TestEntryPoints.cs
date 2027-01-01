@@ -227,6 +227,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
 
                 Assert.That(disposed, Is.True);
                 Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
                 Assert.That(entryPoint.IsInitialized, Is.False);
             });
         }
@@ -278,6 +279,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 Assert.That(subsequentBindingRan, Is.False);
                 Assert.That(disposed, Is.True);
                 Assert.That(entryPoint.Container, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
                 Assert.That(entryPoint.IsInitialized, Is.False);
                 Assert.That(externalCts.IsCancellationRequested, Is.False);
             });
@@ -983,6 +985,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 Assert.That(disposed, Is.True);
                 Assert.That(entryPoint.Container, Is.Null);
                 Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
                 Assert.That(entryPoint.IsInitialized, Is.False);
             });
         }
@@ -1035,6 +1038,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 Assert.That(disposed, Is.True);
                 Assert.That(entryPoint.Container, Is.Null);
                 Assert.That(entryPoint.Context, Is.Null);
+                Assert.That(entryPoint.Data, Is.Null);
                 Assert.That(entryPoint.IsInitialized, Is.False);
                 Assert.That(externalCts.IsCancellationRequested, Is.False);
             });
@@ -1216,6 +1220,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                     Assert.That(cancelDisposed, Is.True);
                     Assert.That(soData.IsInitialized, Is.False);
                     Assert.That(soData.Container, Is.Null);
+                    Assert.That(soData.Data, Is.Null);
                 }
                 finally
                 {
@@ -1329,6 +1334,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                     Assert.That(cancelDisposed, Is.True);
                     Assert.That(soData.IsInitialized, Is.False);
                     Assert.That(soData.Container, Is.Null);
+                    Assert.That(soData.Data, Is.Null);
                 }
                 finally
                 {
@@ -1584,6 +1590,177 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 finally
                 {
                     Object.DestroyImmediate(soData);
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator MonoBehaviourSubordinateEntryPoint_TData_BuildThrows_ResetsDataAndAllowsReInitiate()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                var go = new GameObject("SubordinateBuildThrows");
+                try
+                {
+                    var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataEntryPoint>();
+                    var shouldThrow = true;
+                    var disposed = false;
+
+                    entryPoint.OnInstall = (data, b) =>
+                    {
+                        b.Bind<string>().FromMethodAsync(async (_, _) =>
+                        {
+                            await Task.Yield();
+                            if (shouldThrow)
+                            {
+                                throw new InvalidOperationException("build failed");
+                            }
+                            return data!.Value;
+                        });
+                        b.QueueDispose(() => disposed = true);
+                    };
+
+                    try
+                    {
+                        await entryPoint.Initiate(new TestData("failed"), ct);
+                        Assert.Fail("Expected InvalidOperationException");
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+
+                    Assert.That(entryPoint.IsInitialized, Is.False);
+                    Assert.That(entryPoint.Container, Is.Null);
+                    Assert.That(entryPoint.Data, Is.Null);
+
+                    shouldThrow = false;
+                    await entryPoint.Initiate(new TestData("recovered"), ct);
+                    Assert.That(entryPoint.IsInitialized, Is.True);
+                    Assert.That(entryPoint.Container!.Resolve<string>(), Is.EqualTo("recovered"));
+
+                    await entryPoint.DisposeAsync();
+                    Assert.That(disposed, Is.True);
+                    Assert.That(entryPoint.Data, Is.Null);
+                    Assert.That(entryPoint.Container, Is.Null);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(go);
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator MonoBehaviourSubordinateEntryPoint_TData_ExternalCancellationDuringBuild_ResetsDataAndAllowsReInitiate()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                var go = new GameObject("SubordinateExternalCancelDuringBuild");
+                try
+                {
+                    var entryPoint = go.AddComponent<TestMonoBehaviourSubordinateDataEntryPoint>();
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    var shouldCancel = true;
+                    var disposed = false;
+
+                    entryPoint.OnInstall = (data, b) =>
+                    {
+                        b.QueueDispose(() => disposed = true);
+                        b.Bind<string>().FromMethodAsync(async (_, token) =>
+                        {
+                            if (shouldCancel)
+                            {
+                                cts.Cancel();
+                                await Task.Delay(Timeout.Infinite, token);
+                            }
+                            await Task.Yield();
+                            return data!.Value;
+                        });
+                    };
+
+                    try
+                    {
+                        await entryPoint.Initiate(new TestData("cancelled"), cts.Token);
+                        Assert.Fail("Expected OperationCanceledException");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+
+                    Assert.That(disposed, Is.True);
+                    Assert.That(entryPoint.IsInitialized, Is.False);
+                    Assert.That(entryPoint.Container, Is.Null);
+                    Assert.That(entryPoint.Data, Is.Null);
+
+                    shouldCancel = false;
+                    disposed = false;
+                    await entryPoint.Initiate(new TestData("recovered"), ct);
+                    Assert.That(entryPoint.IsInitialized, Is.True);
+                    Assert.That(entryPoint.Container!.Resolve<string>(), Is.EqualTo("recovered"));
+
+                    await entryPoint.DisposeAsync();
+                    Assert.That(disposed, Is.True);
+                    Assert.That(entryPoint.Data, Is.Null);
+                    Assert.That(entryPoint.Container, Is.Null);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(go);
+                }
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator ScriptableObjectSubordinateEntryPoint_TData_BuildThrows_ResetsDataAndAllowsReInitiate()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                var so = ScriptableObject.CreateInstance<TestScriptableObjectSubordinateDataEntryPoint>();
+                try
+                {
+                    var shouldThrow = true;
+                    var disposed = false;
+
+                    so.OnInstall = (data, b) =>
+                    {
+                        b.Bind<string>().FromMethodAsync(async (_, _) =>
+                        {
+                            await Task.Yield();
+                            if (shouldThrow)
+                            {
+                                throw new InvalidOperationException("build failed");
+                            }
+                            return data!.Value;
+                        });
+                        b.QueueDispose(() => disposed = true);
+                    };
+
+                    try
+                    {
+                        await so.Initiate(new TestData("failed"), ct);
+                        Assert.Fail("Expected InvalidOperationException");
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+
+                    Assert.That(so.IsInitialized, Is.False);
+                    Assert.That(so.Container, Is.Null);
+                    Assert.That(so.Data, Is.Null);
+
+                    shouldThrow = false;
+                    await so.Initiate(new TestData("recovered"), ct);
+                    Assert.That(so.IsInitialized, Is.True);
+                    Assert.That(so.Container!.Resolve<string>(), Is.EqualTo("recovered"));
+
+                    await so.DisposeAsync();
+                    Assert.That(disposed, Is.True);
+                    Assert.That(so.Data, Is.Null);
+                    Assert.That(so.Container, Is.Null);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(so);
                 }
             });
         }

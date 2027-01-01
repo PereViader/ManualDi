@@ -18,36 +18,40 @@ namespace ManualDi.Sync.Unity3d
 
             Data = data;
 
-            var bindings = new DiContainerBindings();
-            if (Data is IInstaller dataInstaller)
-            {
-                bindings.Install(dataInstaller);
-            }
-            bindings.Install(this);
-
-            var container = bindings.Build();
             try
             {
-                OnInitiated(container);
-            }
-            catch (Exception resolveException)
-            {
+                var bindings = new DiContainerBindings();
+                if (Data is IInstaller dataInstaller)
+                {
+                    bindings.Install(dataInstaller);
+                }
+                bindings.Install(this);
+
+                var container = bindings.Build();
                 try
                 {
-                    container.Dispose();
+                    OnInitiated(container);
                 }
-                catch (Exception disposeException)
+                catch (Exception resolveException)
                 {
-                    throw new AggregateException(resolveException, disposeException);
+                    try
+                    {
+                        container.Dispose();
+                    }
+                    catch (Exception disposeException)
+                    {
+                        throw new AggregateException(resolveException, disposeException);
+                    }
+                    throw;
                 }
-                finally
-                {
-                    Data = default;
-                }
+
+                Container = container;
+            }
+            catch
+            {
+                Data = default;
                 throw;
             }
-
-            Container = container;
         }
 
         public virtual void OnDestroy()

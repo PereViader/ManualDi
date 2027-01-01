@@ -22,36 +22,40 @@ namespace ManualDi.Async.Unity3d
 
             Data = data;
 
-            var bindings = new DiContainerBindings();
-            if (Data is IInstaller dataInstaller)
-            {
-                bindings.Install(dataInstaller);
-            }
-            bindings.Install(this);
-
-            var container = await InitiateWrapper(bindings.Build(ct));
             try
             {
-                OnInitiated(container);
-            }
-            catch (Exception resolveException)
-            {
+                var bindings = new DiContainerBindings();
+                if (Data is IInstaller dataInstaller)
+                {
+                    bindings.Install(dataInstaller);
+                }
+                bindings.Install(this);
+
+                var container = await InitiateWrapper(bindings.Build(ct));
                 try
                 {
-                    await container.DisposeAsync();
+                    OnInitiated(container);
                 }
-                catch (Exception disposeException)
+                catch (Exception resolveException)
                 {
-                    throw new AggregateException(resolveException, disposeException);
+                    try
+                    {
+                        await container.DisposeAsync();
+                    }
+                    catch (Exception disposeException)
+                    {
+                        throw new AggregateException(resolveException, disposeException);
+                    }
+                    throw;
                 }
-                finally
-                {
-                    Data = default;
-                }
+
+                Container = container;
+            }
+            catch
+            {
+                Data = default;
                 throw;
             }
-
-            Container = container;
         }
 
         /// <summary>

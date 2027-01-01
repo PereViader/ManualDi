@@ -236,4 +236,97 @@ public class TestDiContainerBindingsError
         Assert.That(aggregate.InnerExceptions[0], Is.SameAs(buildException));
         Assert.That(aggregate.InnerExceptions[1], Is.SameAs(disposeException));
     }
+
+    [Test]
+    public void TestBuild_CalledTwice_ThrowsInvalidOperationException()
+    {
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.Bind<string>().FromInstance("value");
+        });
+
+        using var container = bindings.Build();
+        Assert.Throws<InvalidOperationException>(() => bindings.Build());
+        Assert.That(container.Resolve<string>(), Is.EqualTo("value"));
+    }
+
+    [Test]
+    public void TestBuild_CalledTwiceAfterBuildFailure_ThrowsInvalidOperationException()
+    {
+        var buildException = new BuildException();
+        var initializeCalls = 0;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.QueueInitialize(_ =>
+            {
+                initializeCalls++;
+                throw buildException;
+            });
+        });
+
+        var firstException = Assert.Throws<BuildException>(() => bindings.Build());
+        Assert.That(firstException, Is.SameAs(buildException));
+        Assert.That(initializeCalls, Is.EqualTo(1));
+
+        Assert.Throws<InvalidOperationException>(() => bindings.Build());
+        Assert.That(initializeCalls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestBindSubContainer_CallingBuildInsideInstall_ThrowsInvalidOperationException()
+    {
+        IDiContainer? manuallyBuiltSubContainer = null;
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+            {
+                new DiContainerBindings().Install(b =>
+                {
+                    b.BindSubContainer<object>(sub =>
+                    {
+                        sub.Bind<object>().FromInstance(new object());
+                        manuallyBuiltSubContainer = sub.Build();
+                    });
+                });
+            });
+        }
+        finally
+        {
+            manuallyBuiltSubContainer?.Dispose();
+        }
+    }
+
+    [Test]
+    public void TestBindSubContainer_CallingBuildOnCapturedSubBindings_ThrowsInvalidOperationException()
+    {
+        DiContainerBindings? capturedSub = null;
+        DiContainerBindings? capturedIsolatedSub = null;
+
+        var bindings = new DiContainerBindings().Install(b =>
+        {
+            b.BindSubContainer<string>(sub =>
+            {
+                capturedSub = sub;
+                sub.Bind<string>().FromInstance("sub");
+            });
+            b.BindIsolatedSubContainer<object>(sub =>
+            {
+                capturedIsolatedSub = sub;
+                sub.Bind<object>().FromInstance(new object());
+            });
+        });
+
+        Assert.That(capturedSub, Is.Not.Null);
+        Assert.That(capturedIsolatedSub, Is.Not.Null);
+        Assert.Throws<InvalidOperationException>(() => capturedSub!.Build());
+        Assert.Throws<InvalidOperationException>(() => capturedIsolatedSub!.Build());
+
+        using var container = bindings.Build();
+        Assert.That(container.Resolve<string>(), Is.EqualTo("sub"));
+        Assert.That(container.Resolve<object>(), Is.Not.Null);
+
+        Assert.Throws<InvalidOperationException>(() => capturedSub!.Build());
+        Assert.Throws<InvalidOperationException>(() => capturedIsolatedSub!.Build());
+    }
 }

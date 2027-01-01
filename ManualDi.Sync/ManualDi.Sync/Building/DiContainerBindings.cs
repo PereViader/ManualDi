@@ -19,6 +19,7 @@ namespace ManualDi.Sync
         internal IDiContainer? parentDiContainer;
         internal DiContainerBindings? parentDiContainerBindings;
         private CancellationTokenSource? cancellationTokenSource;
+        private bool isBuilt;
 
         public DiContainerBindings(
             int? bindingsCapacity = null, 
@@ -225,14 +226,24 @@ namespace ManualDi.Sync
             return this;
         }
         
+        private void MarkAsBuilt()
+        {
+            if (isBuilt)
+            {
+                throw new InvalidOperationException("DiContainerBindings can only be built once.");
+            }
+            isBuilt = true;
+        }
+
         internal Binding<TConcrete> BindAsSubContainer<TConcrete>(Binding<TConcrete> binding, bool withParent)
             where TConcrete : class
         {
+            MarkAsBuilt();
             parentDiContainerBindings = null;
             binding.TryToDispose = false;
             binding.FromDelegate = (FromDelegate)(c =>
             {
-                var subContainer = Build(withParent ? c : null);
+                var subContainer = BuildInternal(withParent ? c : null);
                 try
                 {
                     var resolved = subContainer.Resolve<TConcrete>();
@@ -257,10 +268,11 @@ namespace ManualDi.Sync
 
         public IDiContainer Build()
         {
-            return Build(parentDiContainer);
+            MarkAsBuilt();
+            return BuildInternal(parentDiContainer);
         }
 
-        private DiContainer Build(IDiContainer? runtimeParentDiContainer)
+        private DiContainer BuildInternal(IDiContainer? runtimeParentDiContainer)
         {
             var diContainer = new DiContainer(
                 bindingsByType,

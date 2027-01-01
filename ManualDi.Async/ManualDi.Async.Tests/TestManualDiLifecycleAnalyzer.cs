@@ -389,8 +389,7 @@ public class TestManualDiLifecycleAnalyzer
         Assert.That(ids, Is.EqualTo(new[]
         {
             "MDI001", "MDI002", "MDI003", "MDI004", "MDI005",
-            "MDI006", "MDI007", "MDI008", "MDI009", "MDI010",
-            "MDI011"
+            "MDI006", "MDI007", "MDI008", "MDI009", "MDI010"
         }));
     }
 
@@ -1099,18 +1098,6 @@ public class TestManualDiLifecycleAnalyzer
                     public static void B([Keyed(typeof(RefKey))] Dep d) { }
                 }
 
-                // record class is ignored by generator (ClassDeclarationSyntax only)
-                [ManualDi]
-                public record SkippedRecord
-                {
-                    public SkippedRecord([Keyed(typeof(KeyA))] Dep dep) { }
-                    public SkippedRecord() { }
-                    public void Inject([CyclicDependency] Dep dep) { }
-
-                    [Keyed(typeof(KeyA))]
-                    public required Dep Prop { get; init; }
-                }
-
                 public record UnsealedRecordBase
                 {
                     [Keyed(typeof(KeyA))]
@@ -1149,27 +1136,14 @@ public class TestManualDiLifecycleAnalyzer
         Assert.That(diagnostics.Where(d => d.Id == "MDI004"), Is.Empty);
         Assert.That(diagnostics.Where(d => d.Id == "MDI005"), Is.Empty);
         Assert.That(diagnostics.Where(d => d.Id == "MDI006"), Is.Empty);
-        Assert.That(diagnostics.Count(d => d.Id == "MDI007"), Is.EqualTo(4));
-        Assert.That(
-            diagnostics.Where(d => d.Id == "MDI007").Select(d => d.GetMessage()),
-            Has.Some.Contain("record type 'SkippedRecord' is skipped by ManualDi source generation"));
-        Assert.That(
-            diagnostics.Where(d => d.Id == "MDI007").Select(d => d.GetMessage()),
-            Has.None.Contain("'SkippedRecord' is not marked with [ManualDi]"));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI007"), Is.EqualTo(1));
         Assert.That(diagnostics.Count(d => d.Id == "MDI008"), Is.EqualTo(2));
         Assert.That(diagnostics.Where(d => d.Id == "MDI009"), Is.Empty);
-        Assert.That(diagnostics.Count(d => d.Id == "MDI010"), Is.EqualTo(2));
-        Assert.That(
-            diagnostics.Where(d => d.Id == "MDI010").Select(d => d.GetMessage()),
-            Has.Some.Contain("record type 'SkippedRecord' is skipped by ManualDi source generation"));
-        Assert.That(diagnostics.Count(d => d.Id == "MDI011"), Is.EqualTo(1));
-        Assert.That(
-            diagnostics.Single(d => d.Id == "MDI011").GetMessage(),
-            Does.Contain("'SkippedRecord'"));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI010"), Is.EqualTo(1));
     }
 
     [Test]
-    public async Task Analyzer_RecordTypesWithManualDiAttributes_ReportsMdi011AndGeneratorsSkipEmission()
+    public async Task Analyzer_ValidRecordTypes_EmitNoDiagnosticsAndExcludeCopyConstructors()
     {
         const string code = """
             using System.Threading;
@@ -1178,6 +1152,7 @@ public class TestManualDiLifecycleAnalyzer
 
             namespace TestNs
             {
+                public struct KeyA { }
                 public class Dep { }
 
                 [ManualDi]
@@ -1194,7 +1169,22 @@ public class TestManualDiLifecycleAnalyzer
                 public record class ExplicitRecordClass { }
 
                 [ManualDi]
-                public record PositionalRecord(Dep Dep);
+                public record PositionalRecord([Keyed(typeof(KeyA))] Dep Dep);
+
+                [ManualDi]
+                public sealed record SealedPositionalRecord(Dep Dep);
+
+                [ManualDi]
+                public abstract record AbstractRecord
+                {
+                    public void Inject(Dep dep) { }
+                }
+
+                [ManualDi]
+                public record DerivedRecord : AbstractRecord
+                {
+                    public Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
+                }
 
                 [ManualDiInjectable]
                 public partial record PartialRecord(Dep Dep);
@@ -1205,15 +1195,62 @@ public class TestManualDiLifecycleAnalyzer
                 }
 
                 [ManualDi]
-                public record RecordWithLifecycleMembers
+                public record GenericRecord<T>(T Value) where T : class;
+
+                public record UnattributedUnsealedBaseRecord
                 {
-                    public RecordWithLifecycleMembers() { }
-                    public RecordWithLifecycleMembers(Dep dep) { }
+                    [Keyed(typeof(KeyA))]
+                    public required Dep BaseProp { get; init; }
+                }
+
+                [ManualDi]
+                public record DerivedFromUnattributedBaseRecord : UnattributedUnsealedBaseRecord { }
+
+                public record PlainRecord(Dep Dep);
+                public record struct PlainRecordStruct(Dep Dep);
+            }
+            """;
+
+        var diagnostics = await AnalyzeAsync(code, LanguageVersion.Preview);
+        Assert.That(diagnostics, Is.Empty);
+    }
+
+    [Test]
+    public async Task Analyzer_InvalidRecordPatterns_ReportsStandardDiagnostics()
+    {
+        const string code = """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using ManualDi.Async;
+
+            namespace TestNs
+            {
+                public struct KeyA { }
+                public class Dep { }
+
+                [ManualDi]
+                public record RecordWithInvalidLifecycle
+                {
+                    public RecordWithInvalidLifecycle() { }
+                    public RecordWithInvalidLifecycle(Dep dep) { }
                     public virtual void Inject(Dep dep) { }
                     public void Inject() { }
                     public virtual void Initialize() { }
                     public virtual Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
                     public int Initialize(int x) => x;
+                }
+
+                [ManualDi]
+                public record RecordWithMultipleInjects
+                {
+                    public void Inject(Dep dep) { }
+                    public void Inject() { }
+                }
+
+                [ManualDi]
+                public record RecordWithPrimaryAndExtraCtor(Dep Dep)
+                {
+                    public RecordWithPrimaryAndExtraCtor() : this(new Dep()) { }
                 }
 
                 public class Outer
@@ -1222,26 +1259,46 @@ public class TestManualDiLifecycleAnalyzer
                     private record PrivateNestedRecord { }
                 }
 
-                public record PlainRecord(Dep Dep);
+                [ManualDi]
+                public record RecordWithPropertyKeyed([property: Keyed(typeof(KeyA))] Dep Dep);
 
-                public record struct PlainRecordStruct(Dep Dep);
+                public sealed record UnattributedSealedRecordWithKeyedRequired
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep Prop { get; init; }
+                }
+
+                public record struct RecordStructWithKeyedRequired
+                {
+                    [Keyed(typeof(KeyA))]
+                    public required Dep Prop { get; init; }
+                }
+
+                [ManualDi]
+                public record RecordWithInvalidKeyType([Keyed(typeof(string))] Dep Dep);
+
+                [ManualDi]
+                public record RecordWithUnresolvableRequired
+                {
+                    public required Dep HiddenSetter { private init; get; }
+                }
+
+                [ManualDi]
+                public record RecordWithCyclicCtorParam([CyclicDependency] Dep Dep);
             }
             """;
 
         var diagnostics = await AnalyzeAsync(code, LanguageVersion.Preview);
-        var mdi011 = diagnostics.Where(d => d.Id == "MDI011").ToList();
-        Assert.That(mdi011, Has.Count.EqualTo(8));
-        Assert.That(mdi011, Is.All.Matches<Diagnostic>(d => d.Severity == DiagnosticSeverity.Warning));
-        Assert.That(mdi011, Is.All.Matches<Diagnostic>(d => d.Location != Location.None));
-        Assert.That(diagnostics.Where(d => d.Id != "MDI011"), Is.Empty);
 
-        var (diCode, diDiag) = GeneratorTestHelper.Generate(code);
-        Assert.That(diDiag.Where(d => d.Severity == DiagnosticSeverity.Error), Is.Empty);
-        Assert.That(diCode, Is.Empty);
-
-        var (injCode, injDiag) = GeneratorTestHelper.GenerateInjectable(code);
-        Assert.That(injDiag.Where(d => d.Severity == DiagnosticSeverity.Error), Is.Empty);
-        Assert.That(injCode, Is.Empty);
+        Assert.That(diagnostics.Count(d => d.Id == "MDI001"), Is.EqualTo(3));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI003"), Is.EqualTo(1));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI004"), Is.EqualTo(1));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI005"), Is.EqualTo(2));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI006"), Is.EqualTo(1));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI007"), Is.EqualTo(3));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI008"), Is.EqualTo(1));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI009"), Is.EqualTo(1));
+        Assert.That(diagnostics.Count(d => d.Id == "MDI010"), Is.EqualTo(1));
     }
 
     [Test]

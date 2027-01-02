@@ -1289,6 +1289,7 @@ When using the container in the Unity3d game engine the library provides special
 - `FromInstantiateGameObjectAddComponent`: Instantiates a GameObject and adds a new component to it.
 - `FromAsyncInstantiateOperation`**: Binds using a user-supplied asynchronous component instantiation operation.
 - `FromAsyncInstantiateOperationGetComponent`**: Asynchronously instantiates a GameObject and retrieves a specific component from it.
+- `FromAsyncInstantiateOperationGetComponentInChildren`**: Asynchronously instantiates a GameObject and retrieves a specific component from one of its children.
 - `FromLoadSceneAsyncGetComponent`**: Loads a scene additively and retrieves a specific component from the root GameObjects of the scene.
 - `FromLoadSceneAsyncGetComponentInChildren`**: Loads a scene additively and retrieves a specific component from any children in the root GameObjects of the scene.
 - `FromAddressablesLoadAssetAsync`**: Asynchronously loads an asset from the Addressables system using a key.
@@ -1330,6 +1331,7 @@ UnityEngine.Object dependencies should be serialized on installers and bound dur
 Most of the From methods that do instantiation, have several optional parameters. For instance:
 - `Transform? parent = null` defines the parent transform used when instantiating new instances.
 - `bool destroyOnDispose = true` will cleanup instantiated instances upon disposal of the container
+- `bool includeInactive = false` includes inactive GameObjects when searching children or parents in `*GetComponentInChildren` and `*GetComponentInParent` methods.
 
 ## EntryPoints
 

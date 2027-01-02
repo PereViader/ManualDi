@@ -460,6 +460,10 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
         {
         }
 
+        private sealed class TestInactiveChildComponent : MonoBehaviour
+        {
+        }
+
         #region BindingLinkExtensions (LinkDontDestroyOnLoad)
 
         [UnityTest]
@@ -1191,6 +1195,279 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
 
             Object.Destroy(kept.gameObject);
             Object.Destroy(parent);
+        }
+
+        [Test]
+        public async Task FromGameObjectGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            var parent = new GameObject("Parent");
+            var child = new GameObject("Child");
+            child.transform.SetParent(parent.transform);
+            child.SetActive(false);
+            var childImage = child.AddComponent<Image>();
+
+            try
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromGameObjectGetComponentInChildren(parent);
+                    }).Build(CancellationToken.None);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromGameObjectGetComponentInChildren(parent, includeInactive: false);
+                    }).Build(CancellationToken.None);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is false");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromGameObjectGetComponentInChildren(parent, includeInactive: true);
+                }).Build(CancellationToken.None);
+
+                Assert.That(container.Resolve<Image>(), Is.SameAs(childImage));
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+            }
+        }
+
+        [Test]
+        public async Task FromGameObjectGetComponentInParent_WhenParentInactive_RespectsIncludeInactive()
+        {
+            var parent = new GameObject("Parent");
+            parent.SetActive(false);
+            var parentImage = parent.AddComponent<Image>();
+            var child = new GameObject("Child");
+            child.transform.SetParent(parent.transform);
+
+            try
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromGameObjectGetComponentInParent(child);
+                    }).Build(CancellationToken.None);
+
+                    Assert.Fail("Expected InvalidOperationException when parent is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromGameObjectGetComponentInParent(child, includeInactive: false);
+                    }).Build(CancellationToken.None);
+
+                    Assert.Fail("Expected InvalidOperationException when parent is inactive and includeInactive is false");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromGameObjectGetComponentInParent(child, includeInactive: true);
+                }).Build(CancellationToken.None);
+
+                Assert.That(container.Resolve<Image>(), Is.SameAs(parentImage));
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FromInstantiateGameObjectGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            var prefab = new GameObject("PrefabRoot");
+            var child = new GameObject("InactiveChild");
+            child.transform.SetParent(prefab.transform);
+            child.SetActive(false);
+            var prefabChildComponent = child.AddComponent<TestInactiveChildComponent>();
+
+            try
+            {
+                yield return TestExtensions.Async(async ct =>
+                {
+                    try
+                    {
+                        await using var _ = await new DiContainerBindings().Install(b =>
+                        {
+                            b.Bind<TestInactiveChildComponent>().FromInstantiateGameObjectGetComponentInChildren(prefab);
+                        }).Build(ct);
+
+                        Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+                });
+
+                yield return null;
+
+                var remaining = Object.FindObjectsByType<TestInactiveChildComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Assert.That(remaining, Has.Length.EqualTo(1));
+                Assert.That(remaining[0], Is.SameAs(prefabChildComponent));
+
+                GameObject resolvedRoot = null!;
+                yield return TestExtensions.Async(async ct =>
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<TestInactiveChildComponent>().FromInstantiateGameObjectGetComponentInChildren(prefab, includeInactive: true);
+                    }).Build(ct);
+
+                    var resolved = container.Resolve<TestInactiveChildComponent>();
+                    resolvedRoot = resolved.transform.parent.gameObject;
+                    Assert.That(resolved, Is.Not.Null);
+                    Assert.That(resolved, Is.Not.SameAs(prefabChildComponent));
+                    Assert.That(resolved.gameObject.activeSelf, Is.False);
+                });
+
+                yield return null;
+
+                Assert.That(resolvedRoot == null, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(prefab);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FromInstantiateGameObjectResourceGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<CanvasGroup>().FromInstantiateGameObjectResourceGetComponentInChildren("ResourceGetComponentInChildrenPrefab");
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            });
+
+            yield return null;
+
+            Assert.That(Object.FindObjectsByType<CanvasGroup>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+
+            GameObject root = null!;
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<CanvasGroup>().FromInstantiateGameObjectResourceGetComponentInChildren("ResourceGetComponentInChildrenPrefab", includeInactive: true);
+                }).Build(ct);
+
+                var canvasGroup = container.Resolve<CanvasGroup>();
+                root = canvasGroup.transform.parent.gameObject;
+                Assert.That(canvasGroup, Is.Not.Null);
+                Assert.That(canvasGroup.gameObject.activeSelf, Is.False);
+            });
+
+            yield return null;
+
+            Assert.That(root == null, Is.True);
+        }
+
+        [Test]
+        public async Task FromObjectResource_WhenResourceMissing_ThrowsInvalidOperationExceptionWithPathAndType()
+        {
+            try
+            {
+                await using var _ = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<TextAsset>().FromObjectResource("NonExistentResourcePath");
+                }).Build(CancellationToken.None);
+
+                Assert.Fail("Expected InvalidOperationException when resource is missing");
+            }
+            catch (InvalidOperationException ex)
+            {
+                Assert.That(ex.Message, Does.Contain("NonExistentResourcePath"));
+                Assert.That(ex.Message, Does.Contain(typeof(TextAsset).FullName));
+            }
+        }
+
+        [Test]
+        public async Task FromInstantiateGameObjectResourceGetComponent_WhenResourceMissing_ThrowsInvalidOperationExceptionWithPath()
+        {
+            try
+            {
+                await using var _ = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromInstantiateGameObjectResourceGetComponent("NonExistentPrefabPath");
+                }).Build(CancellationToken.None);
+
+                Assert.Fail("Expected InvalidOperationException when resource is missing");
+            }
+            catch (InvalidOperationException ex)
+            {
+                Assert.That(ex.Message, Does.Contain("NonExistentPrefabPath"));
+            }
+        }
+
+        [Test]
+        public async Task FromInstantiateGameObjectResourceGetComponentInChildren_WhenResourceMissing_ThrowsInvalidOperationExceptionWithPath()
+        {
+            try
+            {
+                await using var _ = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromInstantiateGameObjectResourceGetComponentInChildren("NonExistentPrefabPath");
+                }).Build(CancellationToken.None);
+
+                Assert.Fail("Expected InvalidOperationException when resource is missing");
+            }
+            catch (InvalidOperationException ex)
+            {
+                Assert.That(ex.Message, Does.Contain("NonExistentPrefabPath"));
+            }
+        }
+
+        [Test]
+        public async Task FromInstantiateGameObjectResourceAddComponent_WhenResourceMissing_ThrowsInvalidOperationExceptionWithPath()
+        {
+            try
+            {
+                await using var _ = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<TestAddedComponent>().FromInstantiateGameObjectResourceAddComponent("NonExistentPrefabPath");
+                }).Build(CancellationToken.None);
+
+                Assert.Fail("Expected InvalidOperationException when resource is missing");
+            }
+            catch (InvalidOperationException ex)
+            {
+                Assert.That(ex.Message, Does.Contain("NonExistentPrefabPath"));
+            }
         }
 
         #endregion

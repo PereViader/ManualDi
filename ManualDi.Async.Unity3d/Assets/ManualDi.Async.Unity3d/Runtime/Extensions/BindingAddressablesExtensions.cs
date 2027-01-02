@@ -40,14 +40,15 @@ namespace ManualDi.Async.Unity3d
         
         public static Binding<TConcrete> FromAddressablesLoadAssetAsyncGetComponentInChildren<TConcrete>(
             this Binding<TConcrete> binding,
-            object key
+            object key,
+            bool includeInactive = false
         )
             where TConcrete : UnityEngine.Component
         {
             binding.FromMethodAsync(async (c, ct) =>
             {
                 var gameObject = await InternalAddressablesLoadAssetAsync<GameObject>(key, c, ct);
-                return gameObject.GetComponentInChildren<TConcrete>();
+                return gameObject.GetComponentInChildren<TConcrete>(includeInactive);
             });
             return binding;
         }
@@ -105,7 +106,8 @@ namespace ManualDi.Async.Unity3d
         
         public static Binding<TConcrete> FromAddressablesLoadSceneAsyncGetComponentInChildren<TConcrete>(
             this Binding<TConcrete> binding,
-            object key
+            object key,
+            bool includeInactive = false
         )
             where TConcrete : UnityEngine.Component
         {
@@ -115,7 +117,12 @@ namespace ManualDi.Async.Unity3d
                 
                 foreach (var gameObject in sceneInstance.Scene.GetRootGameObjects())
                 {
-                    var component = gameObject.GetComponentInChildren<TConcrete>();
+                    if (!includeInactive && !gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+
+                    var component = gameObject.GetComponentInChildren<TConcrete>(includeInactive);
                     if (component != null)
                     {
                         return component;

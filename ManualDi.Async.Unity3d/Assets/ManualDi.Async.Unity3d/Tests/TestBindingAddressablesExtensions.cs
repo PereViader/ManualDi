@@ -486,5 +486,112 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
             });
         }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadAssetAsyncGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<CanvasGroup>().FromAddressablesLoadAssetAsyncGetComponentInChildren(TestAssetReferences.Instance.GetComponentInChildrenAssetReference);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<CanvasGroup>().FromAddressablesLoadAssetAsyncGetComponentInChildren(
+                        TestAssetReferences.Instance.GetComponentInChildrenAssetReference,
+                        includeInactive: true);
+                }).Build(ct);
+
+                var canvasGroup = container.Resolve<CanvasGroup>();
+                Assert.IsNotNull(canvasGroup);
+                Assert.That(canvasGroup.gameObject.activeSelf, Is.False);
+                Assert.IsNotNull(canvasGroup.transform.parent);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<MeshFilter>().FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<MeshFilter>().FromAddressablesLoadSceneAsyncGetComponentInChildren(
+                        TestAssetReferences.Instance.SceneAssetReference,
+                        includeInactive: true);
+                }).Build(ct))
+                {
+                    var meshFilter = container.Resolve<MeshFilter>();
+                    Assert.IsNotNull(meshFilter);
+                    Assert.That(meshFilter.gameObject.activeSelf, Is.False);
+                    Assert.IsNotNull(meshFilter.transform.parent);
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAddressablesLoadSceneAsyncGetComponentInChildren_WhenChildUnderInactiveRoot_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<BoxCollider>().FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is under an inactive root and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<BoxCollider>().FromAddressablesLoadSceneAsyncGetComponentInChildren(
+                        TestAssetReferences.Instance.SceneAssetReference,
+                        includeInactive: true);
+                }).Build(ct))
+                {
+                    var boxCollider = container.Resolve<BoxCollider>();
+                    Assert.IsNotNull(boxCollider);
+                    Assert.That(boxCollider.gameObject.activeInHierarchy, Is.False);
+                    Assert.IsNotNull(boxCollider.transform.parent);
+                    Assert.That(boxCollider.transform.parent.gameObject.activeSelf, Is.False);
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
     }
 }

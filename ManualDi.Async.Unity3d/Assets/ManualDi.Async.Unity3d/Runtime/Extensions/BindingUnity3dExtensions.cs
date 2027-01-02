@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace ManualDi.Async.Unity3d
@@ -20,21 +21,23 @@ namespace ManualDi.Async.Unity3d
         
         public static Binding<TConcrete> FromGameObjectGetComponentInChildren<TConcrete>(
             this Binding<TConcrete> binding,
-            GameObject gameObject
+            GameObject gameObject,
+            bool includeInactive = false
         )
             where TConcrete : Component
         {
-            binding.FromMethod(_ => gameObject.GetComponentInChildren<TConcrete>());
+            binding.FromMethod(_ => gameObject.GetComponentInChildren<TConcrete>(includeInactive));
             return binding;
         }
         
         public static Binding<TConcrete> FromGameObjectGetComponentInParent<TConcrete>(
             this Binding<TConcrete> binding,
-            GameObject gameObject
+            GameObject gameObject,
+            bool includeInactive = false
         )
             where TConcrete : Component
         {
-            binding.FromMethod(_ => gameObject.GetComponentInParent<TConcrete>());
+            binding.FromMethod(_ => gameObject.GetComponentInParent<TConcrete>(includeInactive));
             return binding;
         }
         
@@ -122,14 +125,15 @@ namespace ManualDi.Async.Unity3d
             GameObject gameObject,
             Transform? parent = null,
             bool worldPositionStays = false,
-            bool destroyOnDispose = true
+            bool destroyOnDispose = true,
+            bool includeInactive = false
         )
             where TConcrete : Component
         {
             binding.FromMethod(c =>
             {
                 var instance = Object.Instantiate(gameObject, parent, worldPositionStays);
-                var o = instance.GetComponentInChildren<TConcrete>();
+                var o = instance.GetComponentInChildren<TConcrete>(includeInactive);
                 if (destroyOnDispose)
                 {
                     c.QueueDispose(() =>
@@ -177,7 +181,16 @@ namespace ManualDi.Async.Unity3d
         )
             where TConcrete : UnityEngine.Object
         {
-            binding.FromMethod(_ => Resources.Load<TConcrete>(path));
+            binding.FromMethod(_ =>
+            {
+                var resource = Resources.Load<TConcrete>(path);
+                if (resource == null)
+                {
+                    throw new InvalidOperationException($"Could not load resource of type '{typeof(TConcrete).FullName}' at path '{path}'");
+                }
+
+                return resource;
+            });
             return binding;
         }
 
@@ -196,7 +209,7 @@ namespace ManualDi.Async.Unity3d
         {
             binding.FromMethod(c =>
             {
-                var gameObject = Resources.Load<GameObject>(path);
+                var gameObject = LoadGameObjectResource(path);
                 var instance = Object.Instantiate(gameObject, parent, worldPositionStays);
                 
                 if (destroyOnDispose)
@@ -218,22 +231,22 @@ namespace ManualDi.Async.Unity3d
             string path,
             Transform? parent = null,
             bool worldPositionStays = false,
-            bool destroyOnDispose = true
+            bool destroyOnDispose = true,
+            bool includeInactive = false
         )
             where TConcrete : Component
         {
-            GameObject? instance = null;
             binding.FromMethod(c =>
             {
-                var gameObject = Resources.Load<GameObject>(path);
-                instance = Object.Instantiate(gameObject, parent, worldPositionStays);
+                var gameObject = LoadGameObjectResource(path);
+                var instance = Object.Instantiate(gameObject, parent, worldPositionStays);
                 
                 if (destroyOnDispose)
                 {
                     c.QueueDispose(() => Object.Destroy(instance));
                 }
                 
-                return instance.GetComponentInChildren<TConcrete>();
+                return instance.GetComponentInChildren<TConcrete>(includeInactive);
             });
             return binding;
         }
@@ -249,7 +262,7 @@ namespace ManualDi.Async.Unity3d
         {
             binding.FromMethod(c =>
             {
-                var gameObject = Resources.Load<GameObject>(path);
+                var gameObject = LoadGameObjectResource(path);
                 var instance = Object.Instantiate(gameObject, parent, worldPositionStays);
 
                 if (destroyOnDispose)
@@ -260,6 +273,17 @@ namespace ManualDi.Async.Unity3d
                 return instance.AddComponent<TConcrete>();
             });
             return binding;
+        }
+
+        private static GameObject LoadGameObjectResource(string path)
+        {
+            var gameObject = Resources.Load<GameObject>(path);
+            if (gameObject == null)
+            {
+                throw new InvalidOperationException($"Could not load GameObject resource at path '{path}'");
+            }
+
+            return gameObject;
         }
         
         #endregion

@@ -103,7 +103,7 @@ namespace ManualDi.Async
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void InvokeDependencies(Binding binding, ref bool anyVisited)
         {
-            var dependencies = binding.Dependencies;
+            var dependencies = binding.GetDependencies();
             if (dependencies is null || binding.DependenciesVisited)
             {
                 return;

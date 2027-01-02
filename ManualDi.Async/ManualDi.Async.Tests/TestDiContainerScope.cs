@@ -10,8 +10,8 @@ namespace ManualDi.Async.Tests
         [Test]
         public async Task TestMultipleResolutionsReturnsSame()
         {
-            var factoryMethodDelegate = Substitute.For<FromDelegate>();
-            var injectionDelegate = Substitute.For<InjectDelegate>();
+            var factoryMethodDelegate = Substitute.For<FromDelegate<object>>();
+            var injectionDelegate = Substitute.For<InjectDelegate<object>>();
 
             factoryMethodDelegate.Invoke(Arg.Any<IDiContainer>()).Returns(c => new object());
 

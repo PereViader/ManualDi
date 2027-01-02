@@ -8,8 +8,8 @@ namespace ManualDi.Sync.Tests
         [Test]
         public void TestSingle()
         {
-            var factoryMethodDelegate = Substitute.For<FromDelegate>();
-            var injectionDelegate = Substitute.For<InjectDelegate>();
+            var factoryMethodDelegate = Substitute.For<FromDelegate<object>>();
+            var injectionDelegate = Substitute.For<InjectDelegate<object>>();
 
             factoryMethodDelegate.Invoke(Arg.Any<IDiContainer>()).Returns(c => new object());
 

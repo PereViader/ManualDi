@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace ManualDi.Sync
@@ -9,30 +10,19 @@ namespace ManualDi.Sync
             )
             where TConcrete : class
         {
-            FromDelegate fromDelegate = static c => c.Resolve<TConcrete>();
-            binding.FromDelegate = fromDelegate;
-            return binding;
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Binding<TConcrete> FromInstance<TConcrete>(
-            this Binding<TConcrete> binding,
-            TConcrete instance
-            )
-            where TConcrete : class
-        {
-            binding.FromDelegate = instance;
-            return binding;
+            return FromMethod(binding, static c => c.Resolve<TConcrete>());
         }
 
+        [EditorBrowsable(EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> FromMethod<TConcrete>(
-            this Binding<TConcrete> binding,
-            FromDelegate fromDelegate
+            Binding<TConcrete> binding,
+            FromDelegate<TConcrete> fromDelegate
             )
             where TConcrete : class
         {
             binding.FromDelegate = fromDelegate;
+            binding.Instance = null;
             return binding;
         }
     }

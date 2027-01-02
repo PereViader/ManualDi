@@ -494,8 +494,8 @@ namespace ManualDi.Sync.Tests
                         createCountA++;
                         return new LifecycleTrackingStorage("Primary");
                     })
-                    .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
-                    .Initialize(o => ((LifecycleTrackingStorage)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
 
                 b.BindKeyed<IStorage, LifecycleTrackingStorage, SecondaryKey>()
                     .FromMethod(_ =>
@@ -503,8 +503,8 @@ namespace ManualDi.Sync.Tests
                         createCountB++;
                         return new LifecycleTrackingStorage("Secondary");
                     })
-                    .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
-                    .Initialize(o => ((LifecycleTrackingStorage)o).InitializeCount++)
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++)
                     .SkipDisposable();
             }).Build())
             {
@@ -1265,8 +1265,8 @@ namespace ManualDi.Sync.Tests
                         createCount2++;
                         return new MultiApparentService("Two");
                     })
-                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
 
                 b.BindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, SecondaryKey>()
                     .FromMethod(_ =>
@@ -1274,8 +1274,8 @@ namespace ManualDi.Sync.Tests
                         createCount3++;
                         return new MultiApparentService("Three");
                     })
-                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
 
                 b.BindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, TertiaryKey>()
                     .FromMethod(_ =>
@@ -1283,8 +1283,8 @@ namespace ManualDi.Sync.Tests
                         createCount4++;
                         return new MultiApparentService("Four");
                     })
-                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
             }).Build())
             {
                 svc2 = (MultiApparentService)container.ResolveKeyed<IApparent1, PrimaryKey>();

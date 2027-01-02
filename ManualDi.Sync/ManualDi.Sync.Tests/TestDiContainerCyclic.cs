@@ -97,7 +97,7 @@ public class TestDiContainerCyclic
         {
             b.Bind<ClassA>()
                 .FromMethod(_ => new ClassA())
-                .Inject((o, c) => ((ClassA)o).B = c.Resolve<ClassB>());
+                .Inject((o, c) => o.B = c.Resolve<ClassB>());
             b.Bind<ClassB>()
                 .FromMethod(c => new ClassB(c.Resolve<ClassA>()));
         }).Build();

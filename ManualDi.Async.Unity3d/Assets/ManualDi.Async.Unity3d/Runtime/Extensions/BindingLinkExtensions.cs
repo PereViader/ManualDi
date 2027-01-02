@@ -12,20 +12,19 @@ namespace ManualDi.Async.Unity3d
         {
             binding.Inject((o, c) =>
             {
-                var to = (UnityEngine.Component)o;
-                var transform = to.transform;
+                var transform = o.transform;
                 var previousParent = transform.parent;
                 if (setAsRootTransform)
                 {
                     transform.parent = null;
                 }
-                UnityEngine.Object.DontDestroyOnLoad(to);
+                UnityEngine.Object.DontDestroyOnLoad(o);
 
                 if (keepPreviousParent && previousParent != null)
                 {
                     c.QueueDispose(() =>
                     {
-                        if (to == null)
+                        if (o == null)
                         {
                             return;
                         }
@@ -34,13 +33,13 @@ namespace ManualDi.Async.Unity3d
                         {
                             if (destroyIfPreviousParentDestroyed)
                             {
-                                UnityEngine.Object.Destroy(to.gameObject);
+                                UnityEngine.Object.Destroy(o.gameObject);
                             }
 
                             return;
                         }
 
-                        to.transform.parent = previousParent;
+                        o.transform.parent = previousParent;
                     });
                 }
             });

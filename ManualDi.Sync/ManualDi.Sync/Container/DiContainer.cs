@@ -60,56 +60,67 @@ namespace ManualDi.Sync
             return parentDiContainer?.ResolveContainer(type);
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal object ResolveBinding(Binding binding)
         {
-            if (binding.Instance is not null)
+            if (binding.ResolutionState == ResolutionState.Resolved)
             {
-                return binding.Instance;
+                return binding.Instance!;
             }
 
-            if (binding.isResolving)
+            return ResolveBindingSlow(binding);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private object ResolveBindingSlow(Binding binding)
+        {
+            if (binding.ResolutionState == ResolutionState.Resolving)
             {
                 ThrowHelper.ThrowCircularDependency(binding.ConcreteType, this);
             }
-            binding.isResolving = true;
-            
+            binding.ResolutionState = ResolutionState.Resolving;
+
             var previousInjectedBinding = injectedBinding;
             injectedBinding = binding;
 
-            if (injectedBinding.FromDelegate is null)
+            var fromDelegate = binding.FromDelegate;
+            object instance;
+            if (fromDelegate is not null)
             {
-                ThrowHelper.ThrowFromDelegateIsNull(injectedBinding);
-            }
-
-            object? instance;
-            if (injectedBinding.FromDelegate is FromDelegate fromDelegate)
-            {
-                instance = fromDelegate.Invoke(this);
-                if (instance is null)
+                var created = fromDelegate.Invoke(this);
+                if (created is null)
                 {
-                    ThrowHelper.ThrowCouldNotCreateObject(injectedBinding);
+                    ThrowHelper.ThrowCouldNotCreateObject(binding);
                 }
+                instance = created;
+                binding.Instance = instance;
             }
             else
             {
-                instance = injectedBinding.FromDelegate;
+                if (binding.Instance is null)
+                {
+                    ThrowHelper.ThrowFromDelegateIsNull(binding);
+                }
+                instance = binding.Instance;
+            }
+            binding.ResolutionState = ResolutionState.Resolved;
+
+            if (binding.HasInjection)
+            {
+                binding.InvokeInject(this);
+            }
+            if (binding.HasInitialization)
+            {
+                diContainerInitializer.QueueInitialize(binding);
             }
 
-            binding.Instance = instance;
-            
-            binding.InjectionDelegate?.Invoke(instance, this);
-            if (binding.InitializationDelegate is not null)
-            {
-                diContainerInitializer.QueueInitialize(binding.InitializationDelegate, instance);
-            }
-            
             if (binding.TryToDispose && instance is IDisposable disposable)
             {
                 QueueDispose(disposable);
             }
 
             injectedBinding = previousInjectedBinding;
-            if (injectedBinding is null)
+            if (injectedBinding is null && diContainerInitializer.CurrentDepthInitializations > 0)
             {
                 diContainerInitializer.InitializeCurrentLevelQueued();
             }

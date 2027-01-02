@@ -16,8 +16,7 @@ namespace ManualDi.Sync.Unity3d
         {
             binding.Inject((o, c) =>
             {
-                var to = (TConcrete)o;
-                UnityAction action = () => onClick.Invoke(to, c);
+                UnityAction action = () => onClick.Invoke(o, c);
                 (button.onClick ??= new Button.ButtonClickedEvent()).AddListener(action);
                 
                 c.QueueDispose(() =>
@@ -40,8 +39,7 @@ namespace ManualDi.Sync.Unity3d
         {
             binding.Inject((o, c) =>
             {
-                var to = (TConcrete)o;
-                UnityAction<bool> action = v => onValueChanged.Invoke(to, c, v);
+                UnityAction<bool> action = v => onValueChanged.Invoke(o, c, v);
                 (toggle.onValueChanged ??= new Toggle.ToggleEvent()).AddListener(action);
                 
                 c.QueueDispose(() =>
@@ -64,8 +62,7 @@ namespace ManualDi.Sync.Unity3d
         {
             binding.Inject((o, c) =>
             {
-                var to = (TConcrete)o;
-                UnityAction<float> action = v => onValueChanged.Invoke(to, c, v);
+                UnityAction<float> action = v => onValueChanged.Invoke(o, c, v);
                 (slider.onValueChanged ??= new Slider.SliderEvent()).AddListener(action);
                 
                 c.QueueDispose(() =>

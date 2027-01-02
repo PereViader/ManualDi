@@ -39,7 +39,7 @@ public class TestDiContainerInitialize
     public async Task TestInitialize()
     {
         var instance = new object();
-        var initializationDelegate = Substitute.For<InitializeDelegate>();
+        var initializationDelegate = Substitute.For<InitializeDelegate<object>>();
 
         await using var container = await new DiContainerBindings().Install(b =>
         {

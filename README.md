@@ -560,7 +560,7 @@ The initialization can be used to hook into the object creation lifecycle and ru
 
 The initialization will not happen more than once for any instance.
 
-Both `ManualDi.Sync` and `ManualDi.Async` provide `.Initialize(InitializeDelegate)` (`void (object o)`). `ManualDi.Async` also provides `.InitializeAsync(InitializeAsyncDelegate)` (`Task (object o, CancellationToken ct)`), which receives the container's `CancellationToken` and can be chained freely alongside `.Initialize(...)` (running in the order added).
+Both `ManualDi.Sync` and `ManualDi.Async` provide `.Initialize(InitializeDelegate<TConcrete>)` (`void (TConcrete o)`). `ManualDi.Async` also provides `.InitializeAsync(InitializeAsyncDelegate<TConcrete>)` (`Task (TConcrete o, CancellationToken ct)`), which receives the container's `CancellationToken` and can be chained freely alongside `.Initialize(...)` (running in the order added).
 
 As stated on the `Default` section, calling that source generated method will handle the registration of the `Initialize` (and, in `ManualDi.Async`, `InitializeAsync`) method automatically.
 
@@ -574,7 +574,7 @@ b.Bind<object>()
 // ManualDi.Async only
 b.Bind<SomeAsyncService>()
     .FromConstructor()
-    .InitializeAsync((o, ct) => ((SomeAsyncService)o).InitializeAsync(ct));
+    .InitializeAsync((o, ct) => o.InitializeAsync(ct));
 ```
 
 In the example below, `A.Initialize` will be invoked first and then `B.Initialize` given `B` depends on `A`
@@ -594,8 +594,8 @@ class B(A a)
 }
 
 //This is the manual implementation without Default
-b.Bind<A>().FromConstructor().Initialize(o => ((A)o).Initialize());
-b.Bind<B>().FromConstructor().Initialize(o => ((B)o).Initialize());
+b.Bind<A>().FromConstructor().Initialize(o => o.Initialize());
+b.Bind<B>().FromConstructor().Initialize(o => o.Initialize());
 
 //And this is the equivalent and simpler implementation with Default
 b.Bind<A>().Default().FromConstructor();
@@ -626,7 +626,7 @@ When an object implements the `IDisposable` or `IAsyncDisposable`** interface, i
 
 Using the source-generated `FromConstructor` method provides a slight optimization by automatically calling `SkipDisposable()` when `TConcrete` does not implement `IDisposable` (or `IAsyncDisposable`**), skipping the runtime interface check.
 
-The `Dispose` extension method (`DisposeDelegate`, `void (object o)`) and, in `ManualDi.Async`, `DisposeAsync`** (`DisposeAsyncDelegate`, `ValueTask (object o)`) allow defining behavior that will run when the object is disposed.
+The `Dispose` method (`DisposeDelegate<TConcrete>`, `void (TConcrete o)`) and, in `ManualDi.Async`, `DisposeAsync`** (`DisposeAsyncDelegate<TConcrete>`, `ValueTask (TConcrete o)`) allow defining behavior that will run when the object is disposed.
 The container will dispose of the objects when itself is disposed.
 The objects will be disposed in reverse creation order (dependents before their dependencies).
 
@@ -650,9 +650,9 @@ class B(A a)
 }
 
 b.Bind<A>().Default().FromConstructor(); // No need to call Dispose because the object is IDisposable
-b.Bind<B>().Default().FromConstructor().Dispose(o => ((B)o).DoCleanup());
+b.Bind<B>().Default().FromConstructor().Dispose(o => o.DoCleanup());
 // ManualDi.Async only:
-// b.Bind<B>().Default().FromConstructor().DisposeAsync(o => ((B)o).DoCleanupAsync());
+// b.Bind<B>().Default().FromConstructor().DisposeAsync(o => o.DoCleanupAsync());
 
 c.Dispose(); // B is the first object disposed, then A (in ManualDi.Async: await c.DisposeAsync())
 ```

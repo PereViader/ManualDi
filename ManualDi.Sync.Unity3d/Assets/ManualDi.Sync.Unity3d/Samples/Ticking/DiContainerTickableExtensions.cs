@@ -10,11 +10,11 @@
             return binding.Inject((o, c) =>
             {
                 var tickableService = c.Resolve<ITickableService>();
-                tickableService.Add((ITickable)o, TickType.Update);
+                tickableService.Add(o, TickType.Update);
 
                 c.QueueDispose(() =>
                 {
-                    tickableService.Remove((ITickable)o, TickType.Update);
+                    tickableService.Remove(o, TickType.Update);
                 });
             });
         }
@@ -28,10 +28,10 @@
             return binding.Inject((o, c) =>
             {
                 var tickableService = c.Resolve<ITickableService>();
-                tickableService.Add((ITickable)o, tickType);
+                tickableService.Add(o, tickType);
                 c.QueueDispose(() =>
                 {
-                    tickableService.Remove((ITickable)o, tickType);
+                    tickableService.Remove(o, tickType);
                 });
             });
         }

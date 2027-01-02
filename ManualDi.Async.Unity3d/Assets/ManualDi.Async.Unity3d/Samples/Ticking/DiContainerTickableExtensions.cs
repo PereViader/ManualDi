@@ -10,13 +10,12 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
         {
             return binding.Inject((o, c) =>
             {
-                var to = (ITickable)o;
                 var tickableService = c.Resolve<ITickableService>();
-                tickableService.Add(to, TickType.Update);
+                tickableService.Add(o, TickType.Update);
 
                 c.QueueDispose(() =>
                 {
-                    tickableService.Remove(to, TickType.Update);
+                    tickableService.Remove(o, TickType.Update);
                 });
             });
         }
@@ -29,14 +28,12 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
         {
             return binding.Inject((o, c) =>
             {
-                var to = (ITickable)o;
-
                 var tickableService = c.Resolve<ITickableService>();
-                tickableService.Add(to, tickType);
+                tickableService.Add(o, tickType);
 
                 c.QueueDispose(() =>
                 {
-                    tickableService.Remove(to, tickType);
+                    tickableService.Remove(o, tickType);
                 });
             });
         }

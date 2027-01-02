@@ -27,7 +27,7 @@ public class TestDiContainerFromMethods
     public async Task TestFromMethod()
     {
         var instance = new object();
-        var fromDelegate = Substitute.For<FromDelegate>();
+        var fromDelegate = Substitute.For<FromDelegate<object>>();
         fromDelegate.Invoke(Arg.Any<IDiContainer>()).Returns(instance);
 
         await using var container = await new DiContainerBindings().Install(b =>
@@ -310,12 +310,12 @@ public class TestDiContainerFromMethods
         Assert.That(unsetBinding.GetFromDelegateNullable(), Is.Null);
         Assert.That(unsetBinding.GetFromAsyncDelegateNullable(), Is.Null);
 
-        FromDelegate syncDelegate = _ => "sync";
+        FromDelegate<object> syncDelegate = _ => "sync";
         var syncBinding = bindings.Bind<object>().FromMethod(syncDelegate);
         Assert.That(syncBinding.GetFromDelegateNullable(), Is.SameAs(syncDelegate));
         Assert.That(syncBinding.GetFromAsyncDelegateNullable(), Is.Null);
 
-        FromAsyncDelegate asyncDelegate = (_, _) => Task.FromResult<object?>("async");
+        FromAsyncDelegate<IDisposable> asyncDelegate = (_, _) => Task.FromResult(Substitute.For<IDisposable>());
         var asyncBinding = bindings.Bind<IDisposable>().FromMethodAsync(asyncDelegate);
         Assert.That(asyncBinding.GetFromAsyncDelegateNullable(), Is.SameAs(asyncDelegate));
         Assert.That(asyncBinding.GetFromDelegateNullable(), Is.Null);

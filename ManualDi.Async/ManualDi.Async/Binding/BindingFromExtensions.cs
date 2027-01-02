@@ -1,67 +1,53 @@
 using System;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace ManualDi.Async
 {
     public static class BindingFromExtensions
     {
+        [EditorBrowsable(EditorBrowsableState.Never)]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Binding<TConcrete> FromMethod<TConcrete>(
-            this Binding<TConcrete> binding,
-            FromDelegate fromDelegate
+            Binding<TConcrete> binding,
+            FromDelegate<TConcrete> fromDelegate
         )
             where TConcrete : class
         {
-            binding.SetFrom(fromDelegate);
+            binding.FromDelegate = fromDelegate;
+            if (binding.FromKind != FromKind.None)
+            {
+                binding.ClearNonSyncFrom();
+            }
             return binding;
         }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Binding<TConcrete> FromMethodAsync<TConcrete>(
-            this Binding<TConcrete> binding,
-            FromAsyncDelegate fromAsyncDelegate
-        )
-            where TConcrete : class
-        {
-            binding.SetFrom(fromAsyncDelegate);
-            return binding;
-        }
-        
-        public static FromAsyncDelegate? GetFromAsyncDelegateNullable<TConcrete>(
+
+        public static FromAsyncDelegate<TConcrete>? GetFromAsyncDelegateNullable<TConcrete>(
             this Binding<TConcrete> binding
         )
             where TConcrete : class
         {
-            return binding.GetFrom() as FromAsyncDelegate;
+            return binding.FromKind == FromKind.Async
+                ? (FromAsyncDelegate<TConcrete>?)binding.GetNonSyncFrom()
+                : null;
         }
         
-        public static FromDelegate? GetFromDelegateNullable<TConcrete>(
+        public static FromDelegate<TConcrete>? GetFromDelegateNullable<TConcrete>(
             this Binding<TConcrete> binding
         )
             where TConcrete : class
         {
-            return binding.GetFrom() as FromDelegate;
+            return (FromDelegate<TConcrete>?)binding.FromDelegate;
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Binding<TConcrete> DependsOn<TConcrete>(
-            this Binding<TConcrete> binding,
+        public static TBinding DependsOn<TBinding>(
+            this TBinding binding,
             Action<IDependencyResolver> action
         )
-            where TConcrete : class
+            where TBinding : Binding
         {
-            binding.Dependencies += action;
-            return binding;
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Binding<TConcrete> FromInstance<TConcrete>(
-            this Binding<TConcrete> binding,
-            TConcrete instance
-        )
-            where TConcrete : class
-        {
-            binding.SetFrom(instance);
+            binding.AddDependencies(action);
             return binding;
         }
         
@@ -70,8 +56,7 @@ namespace ManualDi.Async
         )
             where TConcrete : class
         {
-            return binding
-                .FromMethod(static c => c.Resolve<TConcrete>())
+            return FromMethod(binding, static c => c.Resolve<TConcrete>())
                 .DependsOn(static d => d.ConstructorDependency<TConcrete>());
         }
     }

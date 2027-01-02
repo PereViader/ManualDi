@@ -305,8 +305,8 @@ Bind<(TApparent,)* TConcrete>()
     .From[Constructor*|Instance|Method|MethodAsync**|...]  //There are many more
     .DependsOn**
     .Inject
-    .Initialize
-    .Dispose
+    .Initialize   // or .InitializeAsync**
+    .Dispose      // or .DisposeAsync**
     .[Any other custom extension method your project implements]
 ```
 
@@ -322,19 +322,47 @@ Resolving a type on the container will return the first registered binding for t
 b.Bind<SomeClass>().Default().FromConstructor(); // When calling c.Resolve<SomeClass>() this one is returned
 b.Bind<SomeClass>().Default().FromConstructor();
 ```
+
+## BindAll
+
+`BindAll<TApparent1[, ...TApparent4], TConcrete>()` (1 to 4 apparent types) registers a single shared `Binding<TConcrete>` under both `TConcrete` itself and each specified `TApparent` type, sharing one instance and one lifecycle across all of them.
+
+```csharp
+interface IFirst;
+interface ISecond;
+[ManualDi]
+class Implementation : IFirst, ISecond;
+
+// Resolvable as Implementation, IFirst, and ISecond (single shared instance)
+b.BindAll<IFirst, ISecond, Implementation>().Default().FromConstructor();
+```
+
+## Unbind and Rebind
+
+- `Unbind<TApparent>()` removes all bindings registered for `TApparent` on the current `DiContainerBindings` (without affecting parent containers) and returns `DiContainerBindings` for chaining.
+- `Rebind<TConcrete>()` and `Rebind<TApparent1[, ...TApparent4], TConcrete>()` (concrete-only or 1 to 4 apparent types) unbind each specified apparent type (or `TConcrete`) and register a replacement binding. Useful in tests or feature overrides.
+
+```csharp
+// Remove all bindings for IInterface in the current container bindings
+b.Unbind<IInterface>();
+
+// Replace existing binding(s) for IInterface (or up to 4 apparent types)
+b.Rebind<IInterface, OtherImplementation>().Default().FromConstructor();
+b.Rebind<IFirst, ISecond, ReplacementImplementation>().Default().FromConstructor();
+```
+
 ## Default
 
 This source generated method is where most of the "magic" of the library happens.
 The source generator will inspect the `TConcrete` type and generate code to register `Inject`, `Initialize` and `InitializeAsync`** methods when available on the type.
-It will also inspect the type for `IDisposable` or `IAsyncDisposable`** and disable the automatic disposal behaviour when the type does not implement them.
 
 Think of this system as "duck typing" via source generation. When the type has a method that matches the expected contract, the container will invoke it.
 
 For detailed behavior on each of the registered methods, refer to the sections below.
 
 When there are multiple candidates for a given method:
-- public methods are preferred over internal ones.
-- in case multiple methods with the same visibility exist, the first one found top-to-bottom is selected.
+- `public` methods are preferred over `protected internal` and `internal` ones.
+- in case multiple methods with the same visibility exist, the first one found top-to-bottom is selected (emitting warning `MDI006` for ignored `Inject` overloads).
 
 ```csharp
 [ManualDi]
@@ -370,11 +398,19 @@ The `From` methods define the instantiation strategy the container should use fo
 
 ### Constructor
 
-This method is source generated ONLY when there is a single `public`/`internal` accessible constructor.
-
-The container creates the instance using the constructor of the `TConcrete` type. 
+The container creates the instance using the selected constructor of `TConcrete`.
 Any dependencies necessary on the constructor will get resolved from the container.
-Accessible `required` properties and fields are also resolved from the container via an object initializer (supporting nullable, collection, and `[Keyed]` dependencies), unless the selected constructor is decorated with `[SetsRequiredMembers]`. If a `required` member cannot be set from the generated extension class, `FromConstructor` is omitted while `Default` is still generated.
+
+When multiple accessible instance constructors exist, ManualDi selects the highest-accessibility constructor (`public` > `protected internal` > `internal`), breaking ties top-to-bottom, and emits analyzer warning `MDI005` for the ignored constructors.
+
+Accessible `required` properties and fields are also resolved from the container via an object initializer (supporting nullable, collection, and `[Keyed]` dependencies), unless the selected constructor is decorated with `[SetsRequiredMembers]`.
+
+`FromConstructor` is omitted (while `Default` is still generated) when:
+- `TConcrete` is `abstract`
+- `TConcrete` has no accessible (`public`, `protected internal`, or `internal`) instance constructor
+- `TConcrete` has an unresolvable or inaccessible `required` property or field (emitting warning `MDI009`, unless the selected constructor has `[SetsRequiredMembers]`)
+
+Because `FromConstructor` knows the exact concrete type being instantiated, the source generator inspects `TConcrete` for `IDisposable` (and `IAsyncDisposable`** in `ManualDi.Async`) and emits `.SkipDisposable()` automatically when neither is implemented, skipping the runtime disposal interface check.
 
 ```csharp
 b.Bind<T>().Default().FromConstructor();
@@ -524,7 +560,9 @@ The initialization can be used to hook into the object creation lifecycle and ru
 
 The initialization will not happen more than once for any instance.
 
-As stated on the `Default` section, calling that source generated method will handle the registration of the `Initialize` method automatically.
+Both `ManualDi.Sync` and `ManualDi.Async` provide `.Initialize(InitializeDelegate)` (`void (object o)`). `ManualDi.Async` also provides `.InitializeAsync(InitializeAsyncDelegate)` (`Task (object o, CancellationToken ct)`), which receives the container's `CancellationToken` and can be chained freely alongside `.Initialize(...)` (running in the order added).
+
+As stated on the `Default` section, calling that source generated method will handle the registration of the `Initialize` (and, in `ManualDi.Async`, `InitializeAsync`) method automatically.
 
 
 ```csharp
@@ -532,6 +570,11 @@ b.Bind<object>()
     .FromInstance(new object())
     .Initialize(o => Console.WriteLine("1"))  // When object is resolved this is called first
     .Initialize(o => Console.WriteLine("2")); // And then this is called
+
+// ManualDi.Async only
+b.Bind<SomeAsyncService>()
+    .FromConstructor()
+    .InitializeAsync((o, ct) => ((SomeAsyncService)o).InitializeAsync(ct));
 ```
 
 In the example below, `A.Initialize` will be invoked first and then `B.Initialize` given `B` depends on `A`
@@ -551,8 +594,8 @@ class B(A a)
 }
 
 //This is the manual implementation without Default
-b.Bind<A>().FromConstructor().Initialize(o => o.Initialize());
-b.Bind<B>().FromConstructor().Initialize(o => o.Initialize());
+b.Bind<A>().FromConstructor().Initialize(o => ((A)o).Initialize());
+b.Bind<B>().FromConstructor().Initialize(o => ((B)o).Initialize());
 
 //And this is the equivalent and simpler implementation with Default
 b.Bind<A>().Default().FromConstructor();
@@ -581,15 +624,16 @@ You may find further Link examples already present in the library [here](https:/
 
 When an object implements the `IDisposable` or `IAsyncDisposable`** interface, it doesn't need a manual `Dispose` call in the binding; it will be disposed of automatically.
 
-Using the `Default` source-generated method provides a slight optimization by skipping a runtime check for IDisposable and IAsyncDisposable.
+Using the source-generated `FromConstructor` method provides a slight optimization by automatically calling `SkipDisposable()` when `TConcrete` does not implement `IDisposable` (or `IAsyncDisposable`**), skipping the runtime interface check.
 
-The `Dispose` extension method allows defining behavior that will run when the object is disposed.
+The `Dispose` extension method (`DisposeDelegate`, `void (object o)`) and, in `ManualDi.Async`, `DisposeAsync`** (`DisposeAsyncDelegate`, `ValueTask (object o)`) allow defining behavior that will run when the object is disposed.
 The container will dispose of the objects when itself is disposed.
 The objects will be disposed in reverse creation order (dependents before their dependencies).
 
-Using the `Dispose` is fine when readability is preferred, however notice that this method is just a shorthand for calling `QueueDispose` within an `Inject` callback. Calling `QueueDispose` directly is preferred when you want performance. 
+- In `ManualDi.Sync`, `.Dispose(...)` is a shorthand for calling `c.QueueDispose(...)` within an `.Inject(...)` callback. Calling `QueueDispose` directly avoids an extra delegate allocation when performance is critical.
+- In `ManualDi.Async`, `.Dispose(...)` and `.DisposeAsync(...)` are hooked immediately after instance creation (during the creation phase, right after automatic `IAsyncDisposable`/`IDisposable` registration) so reverse-dependency disposal order is preserved even if a later binding fails during `Build`.
 
-The delegates registered on `Dispose`/`QueueDispose` methods will always be run regardless of `SkipDisposable` being used.
+The delegates registered via `Dispose`, `DisposeAsync`**, `QueueDispose`, and `QueueAsyncDispose`** will always be run regardless of `SkipDisposable` being used.
 
 ```csharp
 [ManualDi]
@@ -602,19 +646,22 @@ class A : IDisposable
 class B(A a)
 {
     public void DoCleanup() { }
+    public ValueTask DoCleanupAsync() => default;
 }
 
 b.Bind<A>().Default().FromConstructor(); // No need to call Dispose because the object is IDisposable
-b.Bind<B>().Default().FromConstructor().Dispose(o => o.DoCleanup());
+b.Bind<B>().Default().FromConstructor().Dispose(o => ((B)o).DoCleanup());
+// ManualDi.Async only:
+// b.Bind<B>().Default().FromConstructor().DisposeAsync(o => ((B)o).DoCleanupAsync());
 
-c.Dispose(); // B is the first object disposed, then A
+c.Dispose(); // B is the first object disposed, then A (in ManualDi.Async: await c.DisposeAsync())
 ```
 
 ### SkipDisposable
 
 When this extension method is used, the container skips the runtime check for `IDisposable` and `IAsyncDisposable`** during the disposal phase for the instance where it is used and, consequently, does not dispose the instance.
 
-Delegates registered using the `Dispose`/`QueueDispose` methods will still be invoked.
+Delegates registered via `Dispose`, `DisposeAsync`**, `QueueDispose`, and `QueueAsyncDispose`** will still be invoked.
 
 
 ## BindKeyed
@@ -922,10 +969,10 @@ b.Bind<object>().Default().FromInstance(new object());
 
 ## Collection
 
-The source generator will inject all bound instances of a type if the dependency declared is one of the following types `List<T>` `IList<T>` `IReadOnlyList<T>` `IEnumerable<T>`
-The resolved dependencies will be resolved using `ResolveAll<T>`
+The source generator will inject all bound instances of a type if the dependency declared is one of the following 7 types: `T[]` (single-dimensional arrays), `List<T>`, `IList<T>`, `ICollection<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, and `IEnumerable<T>`.
+The resolved dependencies will be resolved using `ResolveAll<T>()` (converting to an array with `.ToArray()` for `T[]`, and using `ResolveAllKeyed<T, TKey>()` when `[Keyed(typeof(TKey))]` is applied).
 
-If the collection itself is declared nullable (e.g., `List<T>?`), it will be `null` if no matching bindings are found. Otherwise (e.g. `List<T>`), an empty list will be injected if no matching bindings are found. In both cases, when matching bindings exist, the list will contain those instances found.
+If the collection itself is declared nullable (e.g., `List<T>?` or `T[]?`), it will be `null` if no matching bindings are found. Otherwise (e.g., `List<T>` or `T[]`), an empty collection/array will be injected if no matching bindings are found. In both cases, when matching bindings exist, the collection/array will contain those instances found.
 If the generic type argument `T` is nullable (e.g., `List<T?>`), the source generator will accommodate this. This is generally not recommended, as bindings are always expected to return non-null instances.
 
 
@@ -935,12 +982,16 @@ If the generic type argument `T` is nullable (e.g., `List<T?>`), the source gene
 public class A
 {
     public A(
+        object[] arrayObj,
         List<object> listObj,
         IList<string> iListString,
+        ICollection<object> iCollectionObj,
         IReadOnlyList<object> iReadOnlyListObj,
+        IReadOnlyCollection<string> iReadOnlyCollectionString,
         IEnumerable<string> iEnumerableString,
-        List<object>? nullableList, //Either null or Count > 0
-        List<object?> nullableGenericList //Valid but NOT recommended
+        List<object>? nullableList, // Either null or Count > 0
+        object[]? nullableArray, // Either null or Length > 0
+        List<object?> nullableGenericList // Valid but NOT recommended
         )
     {
     }
@@ -978,7 +1029,16 @@ SomeService? service = container.ResolveNullable<SomeService>();
 Resolve an instance from the container. Returns true if found and false if not.
 
 ```csharp
-bool found = container.TryResolve<SomeService>(out SomeService someService);
+bool found = container.TryResolve<SomeService>(out SomeService? someService);
+```
+
+## WouldResolve
+
+Checks whether a binding for the given apparent type is registered on the container or any parent container without resolving it. Both generic (`WouldResolve<T>()`) and non-generic (`WouldResolve(Type)`) overloads are available.
+
+```csharp
+bool isBound = container.WouldResolve<SomeService>();
+bool isBoundByType = container.WouldResolve(typeof(SomeService));
 ```
 
 ## ResolveAll
@@ -1032,6 +1092,44 @@ List<IStorage> primaryStorages = container.ResolveAllKeyed<IStorage, PrimaryKey>
 ```
 
 When calling `ResolveAllKeyed<T, TKey>()` inside a manual `FromMethod`/`FromMethodAsync` binding in `ManualDi.Async`, pair it with `.DependsOn(d => d.AllConstructorDependency<Keyed<T, TKey>>())` so all matching keyed bindings are created before the consumer.
+
+## InvokeDelegateUsingReflection
+
+Available in both `ManualDi.Sync` and `ManualDi.Async`, `InvokeDelegateUsingReflection` invokes an arbitrary `Delegate` dynamically by resolving its parameters from the container.
+
+> **Note:** This method (and `InvokeDelegateUsingReflectionAsync` below) **uses reflection** (`Delegate.DynamicInvoke` and parameter metadata inspection). Use it only for dynamic delegate invocation where source generation is not applicable.
+
+Parameter resolution behavior:
+- Reference-type services are resolved from the container, respecting C# nullable reference type (NRT) annotations across parameter, method, enclosing type, and module nullability contexts: unbound nullable parameters (`T?`) receive `null`, while unbound non-nullable (or nullable-oblivious) parameters throw `InvalidOperationException`.
+- `[Keyed(typeof(TKey))]` is supported on reference-type parameters (resolving `Keyed<T, TKey>` with the same nullability rules).
+- `IDiContainer` receives the container itself.
+- `CancellationToken` receives `container.CancellationToken`.
+- Other value types (including nullable value types like `int?`) are not supported and throw `InvalidOperationException`. Default parameter values are not used as fallbacks.
+- Closed extension-method delegates (bound to a receiver instance) automatically skip the bound `this` parameter and resolve the remaining parameters.
+- `TargetInvocationException` is unwrapped with the original exception type and stack trace preserved.
+
+```csharp
+object? result = container.InvokeDelegateUsingReflection(
+    (SomeService service, [Keyed(typeof(PrimaryKey))] IStorage? storage, CancellationToken ct) =>
+    {
+        return service.Run(storage, ct);
+    });
+```
+
+## InvokeDelegateUsingReflectionAsync
+
+Available in both `ManualDi.Sync` and `ManualDi.Async`, `InvokeDelegateUsingReflectionAsync` uses the same reflection-based parameter resolution rules as `InvokeDelegateUsingReflection`, and additionally handles asynchronous return values:
+- Awaits `Task`, `Task<T>`, `ValueTask`, and `ValueTask<T>` return values.
+- Returns `null` for `void`, `Task`, `ValueTask`, or `null` return values, and returns the unwrapped result for `Task<T>`, `ValueTask<T>`, or synchronous non-null return values.
+- Unwraps `TargetInvocationException` with the original exception type and stack trace preserved.
+
+```csharp
+object? result = await container.InvokeDelegateUsingReflectionAsync(
+    async (SomeService service, CancellationToken ct) =>
+    {
+        return await service.RunAsync(ct);
+    });
+```
 
 # On-Demand Injection (ManualDiInjector)
 
@@ -1220,7 +1318,7 @@ public class SomeFeatureInstaller : MonoBehaviourInstaller
         b.Bind<Toggle>().FromInstantiateComponent(TogglePrefab, canvasTransform);
         b.Bind<Image>().FromInstantiateGameObjectResourceGetComponent(ResourcePath);
         b.Bind<SomeFeature>().Default().FromGameObjectGetComponent(SomeGameObject);
-        b.Bind<SceneReferences>().Default().FromAddressablesLoadAssetAsyncGetComponent(SceneReference);
+        b.Bind<SceneReferences>().Default().FromAddressablesLoadSceneAsyncGetComponent(SceneReference); // ManualDi.Async only
     }
 }
 ```
@@ -1252,6 +1350,7 @@ Use the appropriate type depending on how you want to structure your application
 - `ScriptableObjectRootEntryPoint`
 
 ```csharp
+[ManualDi]
 public class Startup
 {
     public Startup(Dependency1 d1, Dependency2 d2) { ... }
@@ -1309,6 +1408,7 @@ Use the appropriate type depending on how you want to structure your application
 Note: MonoBehaviour ones will probably be the most common
 
 ```csharp
+[ManualDi]
 public class Startup
 {
     public Startup(Dependency1? d1, Dependency2 d2) { ... }
@@ -1328,6 +1428,7 @@ public class EntryPointData : IInstaller
     }
 }
 
+[ManualDi]
 public class Facade : MonoBehaviour
 {
     private Dependency1? _dependency1;
@@ -1373,6 +1474,7 @@ public class Data
     public string Name { get; set; }
 }
 
+[ManualDi]
 public class SceneFacade
 {
     private readonly Data _data;
@@ -1392,7 +1494,7 @@ public class SceneEntryPoint : MonoBehaviourSubordinateEntryPoint<Data, SceneFac
 {
     public override void Install(DiContainerBindings b)
     {
-        b.Bind<Data>().Default().FromInstance(Data);
+        b.Bind<Data>().FromInstance(Data!);
         b.Bind<SceneFacade>().Default().FromConstructor();
     }
 }
@@ -1490,19 +1592,29 @@ When `RootInjector.Inject(container)` is called:
 Link methods are a great way to interconnect different features right from the container.
 The library provides a few, but adding your own custom ones for your use cases is a great way to speed up development.
 
-- `LinkDontDestroyOnLoad`: The GameObject associated with the bound component will have `DontDestroyOnLoad` called on it when the container is bound. Behaviour can be customized with the optional parameters
+- `LinkDontDestroyOnLoad`: The GameObject associated with the bound component will have `DontDestroyOnLoad` called on it when the container is bound. Behaviour can be customized with the optional parameters.
+- `LinkButtonOnClick(Button button, Action<TConcrete, IDiContainer> onClick)`: Subscribes to `button.onClick` and automatically removes the listener when the container is disposed. *(Requires `com.unity.ugui`)*
+- `LinkToggleOnValueChanged(Toggle toggle, Action<TConcrete, IDiContainer, bool> onValueChanged)`: Subscribes to `toggle.onValueChanged` and automatically removes the listener when the container is disposed. *(Requires `com.unity.ugui`)*
+- `LinkSliderOnValueChanged(Slider slider, Action<TConcrete, IDiContainer, float> onValueChanged)`: Subscribes to `slider.onValueChanged` and automatically removes the listener when the container is disposed. *(Requires `com.unity.ugui`)*
 
 ```csharp
 class Installer : MonoBehaviourInstaller
 {
     public SomeService SomeService;
+    public Button SubmitButton;
+    public Toggle MuteToggle;
+    public Slider VolumeSlider;
 
     public override void Install(DiContainerBindings b)
     {
         b.Bind<SomeService>()
             .Default()
             .FromInstance(SomeService)
-            .LinkDontDestroyOnLoad();
+            .LinkDontDestroyOnLoad()
+            // uGUI extensions (require com.unity.ugui):
+            .LinkButtonOnClick(SubmitButton, (o, c) => o.OnSubmit())
+            .LinkToggleOnValueChanged(MuteToggle, (o, c, isOn) => o.SetMuted(isOn))
+            .LinkSliderOnValueChanged(VolumeSlider, (o, c, value) => o.SetVolume(value));
     }
 }
 ```

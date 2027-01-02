@@ -6,19 +6,50 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
     {
         readonly List<ITickable> _tickablesToAdd = new();
         readonly List<ITickable> _tickablesToRemove = new();
-
         readonly List<ITickable> _tickables = new();
+        bool _isTicking;
+        bool _clearRequested;
 
         public void Tick()
         {
-            ActuallyRemoveTickables();
-
-            foreach (ITickable tickable in _tickables)
+            _isTicking = true;
+            try
             {
-                tickable.Tick();
-            }
+                foreach (ITickable tickable in _tickables)
+                {
+                    if (_clearRequested)
+                    {
+                        break;
+                    }
 
-            ActuallyAddTickables();
+                    if (_tickablesToRemove.Count > 0 && _tickablesToRemove.Contains(tickable))
+                    {
+                        continue;
+                    }
+
+                    tickable.Tick();
+                }
+            }
+            finally
+            {
+                _isTicking = false;
+
+                if (_clearRequested)
+                {
+                    _clearRequested = false;
+                    _tickables.Clear();
+                    _tickablesToRemove.Clear();
+                }
+                else if (_tickablesToRemove.Count > 0)
+                {
+                    ActuallyRemoveTickables();
+                }
+
+                if (_tickablesToAdd.Count > 0)
+                {
+                    ActuallyAddTickables();
+                }
+            }
         }
 
         /// <summary>
@@ -27,6 +58,17 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
         /// <param name="tickable">The tickable object to add.</param>
         public void Add(ITickable tickable)
         {
+            if (!_isTicking)
+            {
+                _tickables.Add(tickable);
+                return;
+            }
+
+            if (_tickablesToRemove.Remove(tickable))
+            {
+                return;
+            }
+
             _tickablesToAdd.Add(tickable);
         }
 
@@ -36,12 +78,18 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
         /// <param name="tickable">The tickable object to remove.</param>
         public void Remove(ITickable tickable)
         {
+            if (!_isTicking)
+            {
+                _tickables.Remove(tickable);
+                return;
+            }
+
             if (_tickablesToAdd.Remove(tickable))
             {
                 return;
             }
 
-            if (_tickables.Contains(tickable))
+            if (!_clearRequested && _tickables.Contains(tickable) && !_tickablesToRemove.Contains(tickable))
             {
                 _tickablesToRemove.Add(tickable);
             }
@@ -52,9 +100,15 @@ namespace ManualDi.Async.Unity3d.Samples.Ticking
         /// </summary>
         public void Clear()
         {
+            if (!_isTicking)
+            {
+                _tickables.Clear();
+                return;
+            }
+
+            _clearRequested = true;
             _tickablesToAdd.Clear();
             _tickablesToRemove.Clear();
-            _tickables.Clear();
         }
 
         void ActuallyAddTickables()

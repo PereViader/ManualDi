@@ -10,6 +10,7 @@
         "Zenject",
         "Zenject-TestFramework",
         "ManualDi.Async",
+        "ManualDi.Async.Unity3d.Samples",
         "Unity.ResourceManager",
         "Unity.Addressables"
     ],

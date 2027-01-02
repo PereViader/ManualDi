@@ -26,6 +26,11 @@ namespace ManualDi.Sync.Unity3d.Samples.Ticking
             fixedUpdateTickable.Tick();
         }
 
+        void OnDestroy()
+        {
+            Clear();
+        }
+
         public void Add(ITickable tickable, TickType tickType)
         {
             switch (tickType)

@@ -9,7 +9,8 @@
         "Reflex",
         "Zenject",
         "Zenject-TestFramework",
-        "ManualDi.Sync"
+        "ManualDi.Sync",
+        "ManualDi.Sync.Unity3d.Samples"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -597,5 +597,272 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
             });
         }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_Resolves_WhenNotCancelled()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperationGetComponentInChildren(() =>
+                        Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab));
+                }).Build(ct);
+
+                var image = container.Resolve<Image>();
+                Assert.IsNotNull(image);
+                Assert.IsNotNull(image.transform.parent);
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_DisposesGameObject()
+        {
+            GameObject root = null;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperationGetComponentInChildren(() =>
+                        Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab));
+                }).Build(ct))
+                {
+                    var image = container.Resolve<Image>();
+                    Assert.IsNotNull(image);
+                    root = image.transform.parent.gameObject;
+                    Assert.IsNotNull(root);
+                }
+            });
+
+            yield return null;
+
+            Assert.That(root == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_WhenDestroyOnDisposeFalse_KeepsGameObjectOnDispose()
+        {
+            Image image = null!;
+            GameObject root = null!;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperationGetComponentInChildren(
+                        () => Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab),
+                        destroyOnDispose: false);
+                }).Build(ct))
+                {
+                    image = container.Resolve<Image>();
+                    Assert.IsNotNull(image);
+                    root = image.transform.parent.gameObject;
+                }
+            });
+
+            yield return null;
+
+            Assert.That(image != null, Is.True);
+            Assert.That(root != null, Is.True);
+            Object.Destroy(root);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_Cancelled_DisposesProperly()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        var binding = b.Bind<Image>()
+                            .FromAsyncInstantiateOperationGetComponentInChildren(() =>
+                                Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab));
+
+                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        binding.FromMethodAsync((c, token) =>
+                        {
+                            var task = fromDelegate(c, token);
+                            cts.Cancel();
+                            return task;
+                        });
+                    }).Build(cts.Token);
+
+                    Assert.Fail("Because it is cancelled during loading, this should never happen");
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            });
+
+            yield return null;
+
+            Assert.IsNull(Object.FindFirstObjectByType<Image>());
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_WhenMultipleObjectsInstantiated_ThrowsAndDestroysAllObjects()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var container = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<Image>().FromAsyncInstantiateOperationGetComponentInChildren(() =>
+                            Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab, 2));
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when instantiating more than 1 object");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            });
+
+            yield return null;
+            Assert.That(Object.FindObjectsByType<Image>(FindObjectsSortMode.None), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_WhenGameObjectAlreadyDestroyed_DoesNotThrowOnDispose()
+        {
+            IDiContainer container = null!;
+
+            yield return TestExtensions.Async(async ct =>
+            {
+                container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<Image>().FromAsyncInstantiateOperationGetComponentInChildren(() =>
+                        Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab));
+                }).Build(ct);
+            });
+
+            var image = container.Resolve<Image>();
+            Object.Destroy(image.transform.parent.gameObject);
+            yield return null;
+
+            yield return TestExtensions.Async(async _ => await container.DisposeAsync());
+        }
+
+        [UnityTest]
+        public IEnumerator FromAsyncInstantiateOperationGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<CanvasGroup>().FromAsyncInstantiateOperationGetComponentInChildren(() =>
+                            Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab));
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            });
+
+            yield return null;
+            Assert.That(Object.FindObjectsByType<CanvasGroup>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+
+            GameObject root = null!;
+            yield return TestExtensions.Async(async ct =>
+            {
+                await using var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<CanvasGroup>().FromAsyncInstantiateOperationGetComponentInChildren(
+                        () => Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab),
+                        includeInactive: true);
+                }).Build(ct);
+
+                var canvasGroup = container.Resolve<CanvasGroup>();
+                Assert.IsNotNull(canvasGroup);
+                Assert.That(canvasGroup.gameObject.activeSelf, Is.False);
+                Assert.IsNotNull(canvasGroup.transform.parent);
+                root = canvasGroup.transform.parent.gameObject;
+            });
+
+            yield return null;
+            Assert.That(root == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponentInChildren_WhenChildInactive_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<MeshFilter>().FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is inactive and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<MeshFilter>().FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName, includeInactive: true);
+                }).Build(ct))
+                {
+                    var meshFilter = container.Resolve<MeshFilter>();
+                    Assert.IsNotNull(meshFilter);
+                    Assert.That(meshFilter.gameObject.activeSelf, Is.False);
+                    Assert.IsNotNull(meshFilter.transform.parent);
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator FromLoadSceneAsyncGetComponentInChildren_WhenChildUnderInactiveRoot_RespectsIncludeInactive()
+        {
+            yield return TestExtensions.Async(async ct =>
+            {
+                try
+                {
+                    await using var _ = await new DiContainerBindings().Install(b =>
+                    {
+                        b.Bind<BoxCollider>().FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName);
+                    }).Build(ct);
+
+                    Assert.Fail("Expected InvalidOperationException when child is under an inactive root and includeInactive is omitted");
+                }
+                catch (InvalidOperationException)
+                {
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+
+                await using (var container = await new DiContainerBindings().Install(b =>
+                {
+                    b.Bind<BoxCollider>().FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName, includeInactive: true);
+                }).Build(ct))
+                {
+                    var boxCollider = container.Resolve<BoxCollider>();
+                    Assert.IsNotNull(boxCollider);
+                    Assert.That(boxCollider.gameObject.activeSelf, Is.False);
+                    Assert.That(boxCollider.gameObject.activeInHierarchy, Is.False);
+                    Assert.IsNotNull(boxCollider.transform.parent);
+                    Assert.That(boxCollider.transform.parent.gameObject.activeSelf, Is.False);
+                }
+
+                Assert.That(SceneManager.sceneCount, Is.EqualTo(1));
+            });
+        }
     }
 }

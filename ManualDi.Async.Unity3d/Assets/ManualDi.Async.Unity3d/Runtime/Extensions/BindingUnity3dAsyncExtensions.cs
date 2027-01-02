@@ -66,6 +66,33 @@ namespace ManualDi.Async.Unity3d
             });
             return binding;
         }
+
+        public static Binding<TConcrete> FromAsyncInstantiateOperationGetComponentInChildren<TConcrete>(
+            this Binding<TConcrete> binding,
+            Func<AsyncInstantiateOperation<GameObject>> asyncInstantiateOperationFunc,
+            bool destroyOnDispose = true,
+            bool includeInactive = false
+        )
+            where TConcrete : Component
+        {
+            binding.FromMethodAsync(async (c, ct) =>
+            {
+                var operation = asyncInstantiateOperationFunc.Invoke();
+                var result = await WaitAsyncInstantiateOperation<GameObject>(operation, c, destroyOnDispose, ct);
+                if (result.Length == 0)
+                {
+                    return null;
+                }
+
+                if (result.Length > 1)
+                {
+                    throw new InvalidOperationException($"Async Instantiate operation for {typeof(TConcrete).FullName} succeeded but loaded more than 1 element");
+                }
+
+                return result[0].GetComponentInChildren<TConcrete>(includeInactive);
+            });
+            return binding;
+        }
         
         private static async Task<T[]> WaitAsyncInstantiateOperation<T>(
             AsyncInstantiateOperation asyncInstantiateOperation,
@@ -195,7 +222,8 @@ namespace ManualDi.Async.Unity3d
         
         public static Binding<TConcrete> FromLoadSceneAsyncGetComponentInChildren<TConcrete>(
             this Binding<TConcrete> binding,
-            string sceneName
+            string sceneName,
+            bool includeInactive = false
         )
             where TConcrete : Component
         {
@@ -205,7 +233,7 @@ namespace ManualDi.Async.Unity3d
 
                 foreach (var gameObject in scene.GetRootGameObjects())
                 {
-                    var component = gameObject.GetComponentInChildren<TConcrete>();
+                    var component = gameObject.GetComponentInChildren<TConcrete>(includeInactive);
                     if (component != null)
                     {
                         return component;

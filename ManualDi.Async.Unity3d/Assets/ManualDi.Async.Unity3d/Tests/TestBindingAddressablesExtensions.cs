@@ -585,6 +585,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                 {
                     var boxCollider = container.Resolve<BoxCollider>();
                     Assert.IsNotNull(boxCollider);
+                    Assert.That(boxCollider.gameObject.activeSelf, Is.False);
                     Assert.That(boxCollider.gameObject.activeInHierarchy, Is.False);
                     Assert.IsNotNull(boxCollider.transform.parent);
                     Assert.That(boxCollider.transform.parent.gameObject.activeSelf, Is.False);

@@ -117,11 +117,6 @@ namespace ManualDi.Async.Unity3d
                 
                 foreach (var gameObject in sceneInstance.Scene.GetRootGameObjects())
                 {
-                    if (!includeInactive && !gameObject.activeInHierarchy)
-                    {
-                        continue;
-                    }
-
                     var component = gameObject.GetComponentInChildren<TConcrete>(includeInactive);
                     if (component != null)
                     {

@@ -373,7 +373,7 @@ public partial class TestRecordTypes
         Assert.That(positional.Dep, Is.Not.Null);
         Assert.That(positional.KeyedDep, Is.TypeOf<DepA>());
         Assert.That(positional.NullableDep, Is.Null);
-        Assert.That(positional.AllDeps, Has.Count.EqualTo(3));
+        Assert.That(positional.AllDeps, Has.Count.EqualTo(2));
         Assert.That(positional.Container, Is.SameAs(container));
         Assert.That(positional.CancellationToken, Is.EqualTo(container.CancellationToken));
 

@@ -1266,7 +1266,7 @@ namespace ManualDi.Sync.Tests
                         return new MultiApparentService("Two");
                     })
                     .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize((o, _) => ((MultiApparentService)o).InitializeCount++);
+                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
 
                 b.BindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, SecondaryKey>()
                     .FromMethod(_ =>
@@ -1275,7 +1275,7 @@ namespace ManualDi.Sync.Tests
                         return new MultiApparentService("Three");
                     })
                     .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize((o, _) => ((MultiApparentService)o).InitializeCount++);
+                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
 
                 b.BindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, TertiaryKey>()
                     .FromMethod(_ =>
@@ -1284,7 +1284,7 @@ namespace ManualDi.Sync.Tests
                         return new MultiApparentService("Four");
                     })
                     .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize((o, _) => ((MultiApparentService)o).InitializeCount++);
+                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
             }).Build())
             {
                 svc2 = (MultiApparentService)container.ResolveKeyed<IApparent1, PrimaryKey>();

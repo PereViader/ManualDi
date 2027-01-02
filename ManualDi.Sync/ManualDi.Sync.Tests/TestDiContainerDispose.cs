@@ -115,22 +115,22 @@ public class TestDiContainerDispose
     [Test]
     public void TestDisposeCustomOrder()
     {
-        var instance1 = new object();
-        var instance2 = new object();
-        var dispose1 = Substitute.For<DisposeDelegate>();
-        var dispose2 = Substitute.For<DisposeDelegate>();
+        var instance1 = Substitute.For<IA>();
+        var instance2 = Substitute.For<IB>();
+        var dispose1 = Substitute.For<DisposeDelegate<IA>>();
+        var dispose2 = Substitute.For<DisposeDelegate<IB>>();
 
         IDiContainer container = new DiContainerBindings().Install(b =>
         {
             b.Bind<IA>().FromMethod(c =>
             {
                 _ = c.Resolve<IB>();
-                return Substitute.For<IA>();
-            }).SkipDisposable().Dispose(_ => dispose1.Invoke(instance1));
+                return instance1;
+            }).SkipDisposable().Dispose(dispose1);
 
-            b.Bind<IB>().FromInstance(Substitute.For<IB>())
+            b.Bind<IB>().FromInstance(instance2)
                 .SkipDisposable()
-                .Dispose(_ => dispose2.Invoke(instance2));
+                .Dispose(dispose2);
         }).Build();
 
         container.Dispose();
@@ -146,7 +146,7 @@ public class TestDiContainerDispose
     public void TestDisposeCustom()
     {
         var instance = new object();
-        var disposeAction = Substitute.For<DisposeDelegate>();
+        var disposeAction = Substitute.For<DisposeDelegate<object>>();
 
         IDiContainer container = new DiContainerBindings().Install(b =>
         {

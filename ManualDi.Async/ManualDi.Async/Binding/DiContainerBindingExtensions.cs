@@ -283,7 +283,7 @@ namespace ManualDi.Async
             where TConfig : class
         {
             var binding = bindings.GetBinding(lookupType);
-            if (binding?.GetFrom() is TConfig instance)
+            if (binding is { FromKind: FromKind.Instance } && binding.GetNonSyncFrom() is TConfig instance)
             {
                 config = instance;
                 return true;

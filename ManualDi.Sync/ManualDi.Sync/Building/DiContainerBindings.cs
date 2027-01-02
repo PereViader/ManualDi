@@ -141,7 +141,7 @@ namespace ManualDi.Sync
             MarkAsBuilt();
             parentDiContainerBindings = null;
             binding.TryToDispose = false;
-            binding.FromDelegate = (FromDelegate)(c =>
+            return binding.FromMethod(c =>
             {
                 var subContainer = BuildInternal(withParent ? c : null);
                 try
@@ -163,7 +163,6 @@ namespace ManualDi.Sync
                     throw;
                 }
             });
-            return binding;
         }
 
         public IDiContainer Build()

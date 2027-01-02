@@ -43,7 +43,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                             .FromAsyncInstantiateOperationGetComponent(() => Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab));
 
                         //Intercept delegate and use it to cancel the token on the same frame after starting the load
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, ct) =>
                         {
                             var task = fromDelegate(c, ct);
@@ -105,7 +105,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         var binding = b.Bind<Image>().FromAsyncInstantiateOperation(() =>
                             Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentPrefab.GetComponent<Image>()));
 
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             var task = fromDelegate(c, token);
@@ -182,7 +182,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                             .FromLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneName);
 
                         //Intercept delegate and use it to cancel the token on the same frame after starting the load
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, ct) =>
                         {
                             containerToken = ct;
@@ -220,7 +220,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         var binding = b.Bind<Image>()
                             .FromLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneName);
 
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             containerToken = token;
@@ -293,7 +293,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                             .FromLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneName);
 
                         //Intercept delegate and use it to cancel the token on the same frame after starting the load
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, ct) =>
                         {
                             var task = fromDelegate(c, ct);
@@ -683,7 +683,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                             .FromAsyncInstantiateOperationGetComponentInChildren(() =>
                                 Object.InstantiateAsync(TestAssetReferences.Instance.GetComponentInChildrenPrefab));
 
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             var task = fromDelegate(c, token);

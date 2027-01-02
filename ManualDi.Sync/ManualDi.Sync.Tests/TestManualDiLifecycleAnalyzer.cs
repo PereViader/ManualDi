@@ -344,8 +344,8 @@ public class TestManualDiLifecycleAnalyzer
         Assert.That(genDiag2, Is.Empty);
         Assert.That(output2.GetDiagnostics(), Is.Empty);
         var gen2 = string.Join("\n", output2.SyntaxTrees.Skip(1).Select(t => t.ToString()));
-        Assert.That(gen2, Does.Contain("to.Inject("));
-        Assert.That(gen2, Does.Contain(").Initialize()"));
+        Assert.That(gen2, Does.Contain("o.Inject("));
+        Assert.That(gen2, Does.Contain("o.Initialize()"));
 
         var reasons = driver.GetRunResult().Results[0].TrackedOutputSteps.Values
             .SelectMany(steps => steps)

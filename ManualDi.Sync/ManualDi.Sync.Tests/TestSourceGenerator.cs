@@ -158,7 +158,7 @@ public class TestsSourceGenerator
         Assert.That(generatedTrees, Has.Count.EqualTo(1));
         var generatedText = generatedTrees[0].ToString();
         Assert.That(generatedText, Does.Contain("FromConstructor"));
-        Assert.That(generatedText, Does.Contain("to.Inject("));
+        Assert.That(generatedText, Does.Contain("o.Inject("));
     }
 
     [Test]
@@ -194,7 +194,7 @@ public class TestsSourceGenerator
         Assert.That(generatedTrees, Has.Count.EqualTo(1));
         var generatedText = generatedTrees[0].ToString();
         Assert.That(generatedText, Does.Contain("FromConstructor"));
-        Assert.That(generatedText, Does.Contain("to.Inject("));
+        Assert.That(generatedText, Does.Contain("o.Inject("));
     }
 
     [Test]

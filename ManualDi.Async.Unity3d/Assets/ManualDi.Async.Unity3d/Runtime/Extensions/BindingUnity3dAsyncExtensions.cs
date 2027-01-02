@@ -28,7 +28,7 @@ namespace ManualDi.Async.Unity3d
                 var result = await WaitAsyncInstantiateOperation<TConcrete>(operation, c, destroyOnDispose, ct);
                 if (result.Length == 0)
                 {
-                    return null;
+                    return null!;
                 }
 
                 if (result.Length > 1)
@@ -54,7 +54,7 @@ namespace ManualDi.Async.Unity3d
                 var result = await WaitAsyncInstantiateOperation<GameObject>(operation, c, destroyOnDispose, ct);
                 if (result.Length == 0)
                 {
-                    return null;
+                    return null!;
                 }
 
                 if (result.Length > 1)
@@ -81,7 +81,7 @@ namespace ManualDi.Async.Unity3d
                 var result = await WaitAsyncInstantiateOperation<GameObject>(operation, c, destroyOnDispose, ct);
                 if (result.Length == 0)
                 {
-                    return null;
+                    return null!;
                 }
 
                 if (result.Length > 1)
@@ -215,7 +215,7 @@ namespace ManualDi.Async.Unity3d
                     }
                 }
 
-                return null;
+                return null!;
             });
             return binding;
         }
@@ -240,7 +240,7 @@ namespace ManualDi.Async.Unity3d
                     }
                 }
 
-                return null;
+                return null!;
             });
             return binding;
         }

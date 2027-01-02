@@ -776,7 +776,7 @@ public class TestSubContainer
                 {
                     subCt = ct;
                     ct.ThrowIfCancellationRequested();
-                    return Task.FromResult<object?>(new object());
+                    return Task.FromResult(new object());
                 });
             });
         });

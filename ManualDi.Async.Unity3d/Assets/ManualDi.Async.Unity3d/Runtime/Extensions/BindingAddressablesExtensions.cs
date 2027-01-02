@@ -20,7 +20,7 @@ namespace ManualDi.Async.Unity3d
         )
             where TConcrete : UnityEngine.Object
         {
-            binding.FromMethodAsync(async (c, ct) => await InternalAddressablesLoadAssetAsync<TConcrete>(key, c, ct));
+            binding.FromMethodAsync((c, ct) => InternalAddressablesLoadAssetAsync<TConcrete>(key, c, ct));
             return binding;
         }
 
@@ -99,7 +99,7 @@ namespace ManualDi.Async.Unity3d
                     }
                 }
 
-                return null;
+                return null!;
             });
             return binding;
         }
@@ -124,7 +124,7 @@ namespace ManualDi.Async.Unity3d
                     }
                 }
 
-                return null;
+                return null!;
             });
             return binding;
         }
@@ -221,7 +221,7 @@ namespace ManualDi.Async.Unity3d
                     {
                         Addressables.ReleaseInstance(handle);
                     }
-                    return null;
+                    return null!;
                 }
                 return component;
             });
@@ -254,7 +254,7 @@ namespace ManualDi.Async.Unity3d
                     {
                         Addressables.ReleaseInstance(handle);
                     }
-                    return null;
+                    return null!;
                 }
                 return component;
             });

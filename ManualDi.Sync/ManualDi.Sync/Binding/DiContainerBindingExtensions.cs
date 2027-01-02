@@ -270,7 +270,7 @@ namespace ManualDi.Sync
             where TConfig : class
         {
             var binding = bindings.GetBinding(lookupType);
-            if (binding is { FromDelegate: TConfig instance })
+            if (binding is { Instance: TConfig instance })
             {
                 config = instance;
                 return true;

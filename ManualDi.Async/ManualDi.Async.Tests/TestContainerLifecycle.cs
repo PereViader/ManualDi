@@ -54,24 +54,24 @@ public class TestContainerLifecycle
             b.Bind<IChild1>()
                 .FromMethod(_ => child1)
                 .DependsOn(d => d.ConstructorDependency<IChild1Child>())
-                .Inject((o, c) => ((IChild1)o).Inject())
-                .Initialize(o => ((IChild1)o).Initialize());
+                .Inject((o, c) => o.Inject())
+                .Initialize(o => o.Initialize());
 
             b.Bind<IChild2Child>()
                 .FromInstance(child2Child)
-                .Inject((o, c) => ((IChild2Child)o).Inject())
-                .Initialize(o => ((IChild2Child)o).Initialize());
+                .Inject((o, c) => o.Inject())
+                .Initialize(o => o.Initialize());
 
             b.Bind<IChild1Child>()
                 .FromInstance(child1Child)
-                .Inject((o, c) => ((IChild1Child)o).Inject())
-                .InitializeAsync((o, _) => ((IChild1Child)o).InitializeAsync());
+                .Inject((o, c) => o.Inject())
+                .InitializeAsync((o, _) => o.InitializeAsync());
 
             b.Bind<IChild2>()
                 .FromInstance(child2)
                 .DependsOn(d => d.ConstructorDependency<IChild2Child>())
-                .Inject((o, c) => ((IChild2)o).Inject())
-                .InitializeAsync((o, _) => ((IChild2)o).InitializeAsync());
+                .Inject((o, c) => o.Inject())
+                .InitializeAsync((o, _) => o.InitializeAsync());
 
             b.Bind<IStartup>()
                 .FromInstance(startup)
@@ -80,8 +80,8 @@ public class TestContainerLifecycle
                     d.ConstructorDependency<IChild1>();
                     d.ConstructorDependency<IChild2>();
                 })
-                .Inject((o, c) => ((IStartup)o).Inject())
-                .InitializeAsync((o, _) => ((IStartup)o).InitializeAsync());
+                .Inject((o, c) => o.Inject())
+                .InitializeAsync((o, _) => o.InitializeAsync());
 
             
             b.QueueStartup<IStartup>(e => e.Run());

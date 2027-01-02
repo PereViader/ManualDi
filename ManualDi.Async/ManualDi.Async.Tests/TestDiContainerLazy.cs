@@ -10,7 +10,7 @@ public class TestDiContainerLazy
     [Test]
     public async Task TestNonLazy_FromMethod()
     {
-        var builderFunc = Substitute.For<FromDelegate>();
+        var builderFunc = Substitute.For<FromDelegate<object>>();
         builderFunc.Invoke(Arg.Any<IDiContainer>()).Returns(new object());
 
         await using var _ = await new DiContainerBindings().Install(b =>
@@ -24,10 +24,10 @@ public class TestDiContainerLazy
     [Test]
     public async Task TestNonLazy_FromMethodAsync()
     {
-        var builderFunc = Substitute.For<FromAsyncDelegate>();
+        var builderFunc = Substitute.For<FromAsyncDelegate<object>>();
         builderFunc
             .Invoke(Arg.Any<IDiContainer>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<object?>(new object()));
+            .Returns(Task.FromResult(new object()));
 
         await using var _ = await new DiContainerBindings().Install(b =>
         {

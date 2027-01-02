@@ -301,7 +301,7 @@ public class TestAccessibility
         Assert.That(directFile, Does.Contain("internal static class ManualDi_TestNs_PublicOuter_DirectProtectedInternal_Extensions"));
         Assert.That(directFile, Does.Contain("internal static global::ManualDi.Sync.Binding<global::TestNs.PublicOuter.DirectProtectedInternal> FromConstructor"));
         Assert.That(directFile, Does.Contain("internal static global::ManualDi.Sync.Binding<global::TestNs.PublicOuter.DirectProtectedInternal> Default("));
-        Assert.That(directFile, Does.Contain("to.Inject("));
+        Assert.That(directFile, Does.Contain("o.Inject("));
         Assert.That(directFile, Does.Contain(".Initialize()"));
 
         var leafFile = diFiles.Single(f => f.Contains("PublicLeaf_Extensions"));
@@ -377,12 +377,12 @@ public class TestAccessibility
 
         var protIntFile = diFiles.Single(f => f.Contains("PreferProtIntOverInternal_Extensions")).Replace("\r\n", "\n");
         Assert.That(protIntFile, Does.Contain("new global::TestNs.PreferProtIntOverInternal(\n                c.Resolve<global::TestNs.DepProtInt>())"));
-        Assert.That(protIntFile, Does.Contain("to.Inject(\n                        c.Resolve<global::TestNs.DepProtInt>())"));
+        Assert.That(protIntFile, Does.Contain("o.Inject(\n                        c.Resolve<global::TestNs.DepProtInt>())"));
         Assert.That(protIntFile, Does.Contain(".Initialize()"));
 
         var publicFile = diFiles.Single(f => f.Contains("PreferPublicOverProtInt_Extensions")).Replace("\r\n", "\n");
         Assert.That(publicFile, Does.Contain("new global::TestNs.PreferPublicOverProtInt(\n                c.Resolve<global::TestNs.DepPublic>())"));
-        Assert.That(publicFile, Does.Contain("to.Inject(\n                        c.Resolve<global::TestNs.DepPublic>())"));
+        Assert.That(publicFile, Does.Contain("o.Inject(\n                        c.Resolve<global::TestNs.DepPublic>())"));
 
         var skippedFile = diFiles.Single(f => f.Contains("ProtectedAndPrivateProtectedMembersSkipped_Extensions"));
         Assert.That(skippedFile, Does.Not.Contain("FromConstructor"));

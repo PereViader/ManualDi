@@ -11,15 +11,5 @@ namespace ManualDi.Sync
             binding.TryToDispose = false;
             return binding;
         }
-
-        public static TBinding Dispose<TBinding>(
-            this TBinding binding,
-            DisposeDelegate disposeDelegate
-            )
-            where TBinding : Binding
-        {
-            binding.Inject((o, c) => c.QueueDispose(() => disposeDelegate.Invoke(o)));
-            return binding;
-        }
     }
 }

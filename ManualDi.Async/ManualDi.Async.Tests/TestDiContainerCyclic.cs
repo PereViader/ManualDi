@@ -39,7 +39,7 @@ public class TestDiContainerCyclic
         {
             b.Bind<B>()
                 .FromMethod(c => new B())
-                .Inject((o, c) => ((B)o).Inject(c.Resolve<A>()))
+                .Inject((o, c) => o.Inject(c.Resolve<A>()))
                 .DependsOn(d => d.InjectionDependency<A>());
             
             b.Bind<A>()

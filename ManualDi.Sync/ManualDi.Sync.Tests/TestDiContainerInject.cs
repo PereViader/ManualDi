@@ -9,7 +9,7 @@ public class TestDiContainerInject
     public void TestInject()
     {
         var instance = new object();
-        var injectMethod = Substitute.For<InjectDelegate>();
+        var injectMethod = Substitute.For<InjectDelegate<object>>();
 
         var container = new DiContainerBindings().Install(b =>
         {

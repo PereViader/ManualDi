@@ -69,8 +69,8 @@ public class TestDiContainerBindings
                         createCount++;
                         return new MultiInterfaceService();
                     })
-                    .Inject((o, _) => ((MultiInterfaceService)o).InjectCount++)
-                    .Initialize(o => ((MultiInterfaceService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
             }).Build(CancellationToken.None))
             {
                 instance = container.Resolve<MultiInterfaceService>();
@@ -489,7 +489,7 @@ public class TestDiContainerBindings
                 items[i] = item;
                 b.Bind<IInterface1, NumberedItem>()
                     .FromInstance(item)
-                    .InitializeAsync((o, ct) => ((NumberedItem)o).InitializeAsync(ct));
+                    .InitializeAsync((o, ct) => o.InitializeAsync(ct));
             }
         }).Build(CancellationToken.None);
 
@@ -841,5 +841,50 @@ public class TestDiContainerBindings
 
         await using var container = await bindings.Build(CancellationToken.None);
         VisitAll256Pairs(new StressVerifyVisitor(container));
+    }
+
+    [Test]
+    public void TestBindingFieldsAreInternal()
+    {
+        var publicFields = typeof(Binding).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static);
+        Assert.That(publicFields, Is.Empty);
+
+        var genericPublicFields = typeof(Binding<>).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.FlattenHierarchy);
+        Assert.That(genericPublicFields, Is.Empty);
+
+        var expectedBindingInternalFields = new[]
+        {
+            "Dependencies",
+            "FromDelegate",
+            "Instance",
+            "TryToDispose",
+            "WireState",
+            "DependenciesVisited",
+            "FromKind",
+            "HasInjection",
+            "HasInitialization",
+            "IsAsyncInitialization",
+            "HasExtraData"
+        };
+
+        foreach (var fieldName in expectedBindingInternalFields)
+        {
+            var field = typeof(Binding).GetField(fieldName, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+            Assert.That(field, Is.Not.Null, $"Expected field {fieldName} on Binding");
+            Assert.That(field!.IsAssembly, Is.True, $"Expected field {fieldName} to be internal");
+        }
+
+        var expectedGenericInternalFields = new[]
+        {
+            "InjectionDelegate",
+            "InitializationDelegate"
+        };
+
+        foreach (var fieldName in expectedGenericInternalFields)
+        {
+            var field = typeof(Binding<>).GetField(fieldName, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+            Assert.That(field, Is.Not.Null, $"Expected field {fieldName} on Binding<>");
+            Assert.That(field!.IsAssembly, Is.True, $"Expected field {fieldName} to be internal");
+        }
     }
 }

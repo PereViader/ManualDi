@@ -142,8 +142,8 @@ public class TestDiContainerDispose
     [Test]
     public async Task TestDisposeCustomOrder()
     {
-        var dispose1 = Substitute.For<DisposeDelegate>();
-        var dispose2 = Substitute.For<DisposeAsyncDelegate>();
+        var dispose1 = Substitute.For<DisposeDelegate<IA>>();
+        var dispose2 = Substitute.For<DisposeAsyncDelegate<IAsyncB>>();
         var a = Substitute.For<IA>();
         var bInstance = Substitute.For<IAsyncB>();
 
@@ -174,7 +174,7 @@ public class TestDiContainerDispose
     public async Task TestDisposeCustom()
     {
         var instance = new object();
-        var disposeAction = Substitute.For<DisposeDelegate>();
+        var disposeAction = Substitute.For<DisposeDelegate<object>>();
 
         IDiContainer container = await new DiContainerBindings().Install(b =>
         {
@@ -882,8 +882,8 @@ public class TestDiContainerDispose
     [Test]
     public async Task TestGetFromDelegateNullableHelpers_WorkWithCustomDisposeBeforeOrAfterFromMethod()
     {
-        FromDelegate syncFactory = _ => new NonDisposableA();
-        FromAsyncDelegate asyncFactory = (_, _) => Task.FromResult<object?>(new NonDisposableB());
+        FromDelegate<NonDisposableA> syncFactory = _ => new NonDisposableA();
+        FromAsyncDelegate<NonDisposableB> asyncFactory = (_, _) => Task.FromResult(new NonDisposableB());
 
         var bindings = new DiContainerBindings().Install(b =>
         {

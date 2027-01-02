@@ -90,7 +90,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                             .FromAddressablesLoadSceneAsyncGetComponent(TestAssetReferences.Instance.SceneAssetReference);
 
                         //Intercept delegate and use it to cancel the token on the same frame after starting the load
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, ct) =>
                         {
                             var task = fromDelegate(c, ct);
@@ -152,7 +152,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                             .FromAddressablesLoadAssetAsync(TestAssetReferences.Instance.GetComponentAssetReference);
 
                         //Intercept delegate and use it to cancel the token on the same frame after starting the load
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<GameObject> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, ct) =>
                         {
                             var task = fromDelegate(c, ct);
@@ -251,7 +251,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         var binding = b.Bind<CanvasGroup>()
                             .FromAddressablesLoadSceneAsyncGetComponentInChildren(TestAssetReferences.Instance.SceneAssetReference);
 
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<CanvasGroup> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             var task = fromDelegate(c, token);
@@ -314,7 +314,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         var binding = b.Bind<Image>()
                             .FromAddressablesLoadAssetAsyncGetComponent(TestAssetReferences.Instance.GetComponentAssetReference);
 
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             var task = fromDelegate(c, token);
@@ -367,7 +367,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                         var binding = b.Bind<Image>()
                             .FromAddressablesLoadAssetAsyncGetComponentInChildren(TestAssetReferences.Instance.GetComponentInChildrenAssetReference);
 
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<Image> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             var task = fromDelegate(c, token);
@@ -1334,7 +1334,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                     await using var container = await new DiContainerBindings().Install(b =>
                     {
                         var binding = bind(b);
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<T> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             containerToken = token;
@@ -1369,7 +1369,7 @@ namespace ManualDi.Async.Unity3d.Tests.PlayMode
                     await using var container = await new DiContainerBindings().Install(b =>
                     {
                         var binding = bind(b);
-                        FromAsyncDelegate fromDelegate = binding.GetFromAsyncDelegateNullable()!;
+                        FromAsyncDelegate<T> fromDelegate = binding.GetFromAsyncDelegateNullable()!;
                         binding.FromMethodAsync((c, token) =>
                         {
                             containerToken = token;

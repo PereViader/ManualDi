@@ -13,7 +13,7 @@ public class TestDiContainerAsync
     {
         await using var container = await new DiContainerBindings().Install(b =>
         {
-            b.Bind<string>().FromMethodAsync((_, _) => Task.FromResult<object?>("1"));
+            b.Bind<string>().FromMethodAsync((_, _) => Task.FromResult("1"));
         }).Build(CancellationToken.None);
 
         var value = container.Resolve<string>();
@@ -23,10 +23,10 @@ public class TestDiContainerAsync
     [Test]
     public async Task TestAsyncSingleCalledOnce()
     {
-        var createDelegate = Substitute.For<FromAsyncDelegate>();
+        var createDelegate = Substitute.For<FromAsyncDelegate<string>>();
         createDelegate
             .Invoke(Arg.Any<IDiContainer>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<object?>("1"));
+            .Returns(Task.FromResult("1"));
         
         await using var container = await new DiContainerBindings().Install(b =>
         {
@@ -39,10 +39,10 @@ public class TestDiContainerAsync
     [Test]
     public async Task TestAsyncDifferentApparentAndConcrete()
     {
-        var createDelegate = Substitute.For<FromAsyncDelegate>();
+        var createDelegate = Substitute.For<FromAsyncDelegate<string>>();
         createDelegate
             .Invoke(Arg.Any<IDiContainer>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<object?>("1"));
+            .Returns(Task.FromResult("1"));
         
         await using var container = await new DiContainerBindings().Install(b =>
         {
@@ -56,17 +56,17 @@ public class TestDiContainerAsync
     [Test]
     public async Task TestAsyncBindingOrder()
     {
-        var createDelegate = Substitute.For<FromAsyncDelegate>();
+        var createDelegate = Substitute.For<FromAsyncDelegate<string>>();
         createDelegate
             .Invoke(Arg.Any<IDiContainer>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<object?>("1"));
-        var injectDelegate1 = Substitute.For<InjectDelegate>();
-        var injectDelegate2 = Substitute.For<InjectDelegate>();
-        var initializeDelegate1 = Substitute.For<InitializeDelegate>();
-        var initializeDelegate2 = Substitute.For<InitializeDelegate>();
-        var initializeAsyncDelegate = Substitute.For<InitializeAsyncDelegate>();
-        var disposeDelegate = Substitute.For<DisposeDelegate>();
-        var disposeAsyncDelegate = Substitute.For<DisposeAsyncDelegate>();
+            .Returns(Task.FromResult("1"));
+        var injectDelegate1 = Substitute.For<InjectDelegate<string>>();
+        var injectDelegate2 = Substitute.For<InjectDelegate<string>>();
+        var initializeDelegate1 = Substitute.For<InitializeDelegate<string>>();
+        var initializeDelegate2 = Substitute.For<InitializeDelegate<string>>();
+        var initializeAsyncDelegate = Substitute.For<InitializeAsyncDelegate<string>>();
+        var disposeDelegate = Substitute.For<DisposeDelegate<string>>();
+        var disposeAsyncDelegate = Substitute.For<DisposeAsyncDelegate<string>>();
         
         var container = await new DiContainerBindings().Install(b =>
         {

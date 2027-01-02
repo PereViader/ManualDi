@@ -301,7 +301,7 @@ public class TestGeneratorIncrementalCaching
 
         Assert.That(gen1, Does.Not.Contain(".Inject("));
         Assert.That(gen2, Does.Contain(".Inject("));
-        Assert.That(gen2, Does.Contain("to.Inject("));
+        Assert.That(gen2, Does.Contain("o.Inject("));
         Assert.That(GetOutputReasons(runResult), Has.Some.Matches<IncrementalStepRunReason>(r => r is IncrementalStepRunReason.Modified or IncrementalStepRunReason.New));
     }
 

@@ -68,17 +68,9 @@ namespace ManualDi.Generators
             stringBuilder.AppendLine(data.TypeParameterConstraints);
             stringBuilder.AppendLine("        {");
 
-            if (variant.UsesDependsOn)
-            {
-                stringBuilder.AppendLine("            return binding");
-                stringBuilder.Append(methodIndent);
-                stringBuilder.Append(".FromMethod(static c =>");
-            }
-            else
-            {
-                stringBuilder.Append(methodIndent);
-                stringBuilder.Append("return binding.FromMethod(static c =>");
-            }
+            stringBuilder.Append("            return ");
+            stringBuilder.Append(variant.GlobalNamespacePrefix);
+            stringBuilder.Append("BindingFromExtensions.FromMethod(binding, static c =>");
 
             if (hasRefParams)
             {
@@ -233,17 +225,13 @@ namespace ManualDi.Generators
             if (data.HasInitializeMethod)
             {
                 stringBuilder.AppendLine();
-                stringBuilder.Append("                .Initialize(static o => ((");
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.Append(")o).Initialize())");
+                stringBuilder.Append("                .Initialize(static o => o.Initialize())");
             }
 
             if (variant.SupportsInitializeAsync && data.HasInitializeAsyncMethod)
             {
                 stringBuilder.AppendLine();
-                stringBuilder.Append("                .InitializeAsync(static (o, ct) => ((");
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.Append(")o).InitializeAsync(ct))");
+                stringBuilder.Append("                .InitializeAsync(static (o, ct) => o.InitializeAsync(ct))");
             }
 
             if (data.InjectMethodParameters.HasValue)
@@ -251,13 +239,8 @@ namespace ManualDi.Generators
                 stringBuilder.AppendLine();
                 stringBuilder.AppendLine("                .Inject(static (o, c) =>");
                 stringBuilder.AppendLine("                {");
-                stringBuilder.Append("                    ");
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.Append(" to = (");
-                stringBuilder.Append(data.ClassName);
-                stringBuilder.AppendLine(")o;");
                 EmitterHelpers.AppendRefLocals(stringBuilder, data.InjectMethodParameters, "                    ", "c");
-                stringBuilder.Append("                    to.Inject(");
+                stringBuilder.Append("                    o.Inject(");
                 EmitterHelpers.AppendArguments(stringBuilder, data.InjectMethodParameters, "                        ", "c");
                 stringBuilder.AppendLine(");");
                 stringBuilder.Append("                })");

@@ -8,7 +8,7 @@ public class TestDiContainerLazy
     [Test]
     public void TestNonLazy()
     {
-        var builderFunc = Substitute.For<FromDelegate>();
+        var builderFunc = Substitute.For<FromDelegate<object>>();
         builderFunc.Invoke(Arg.Any<IDiContainer>()).Returns(new object());
 
         using var _ = new DiContainerBindings().Install(b =>

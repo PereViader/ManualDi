@@ -390,7 +390,7 @@ public class TestDiContainerBindingsError
                     stringBinding.FromMethodAsync(async (_, _) =>
                     {
                         await Task.Yield();
-                        return null;
+                        return null!;
                     });
                 }
             });

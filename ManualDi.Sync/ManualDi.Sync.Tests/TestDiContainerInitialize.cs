@@ -10,7 +10,7 @@ public class TestDiContainerInitialize
     public void TestInitialize()
     {
         var instance = new object();
-        var initializationDelegate = Substitute.For<InitializeDelegate>();
+        var initializationDelegate = Substitute.For<InitializeDelegate<object>>();
 
         var container = new DiContainerBindings().Install(b =>
         {

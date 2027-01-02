@@ -33,6 +33,8 @@ namespace ManualDi.Async
         private CancellationTokenRegistration cancellationTokenRegistration;
         private readonly List<object> disposables;
         private bool disposedValue;
+        private bool hasAnyInjection;
+        private bool hasAnyInitialization;
         
         public CancellationToken CancellationToken => cancellationTokenSource.Token;
         public Binding? InjectedBinding => injectedBinding;
@@ -86,104 +88,232 @@ namespace ManualDi.Async
             bindings.Capacity = 0;
         }
         
-        internal async ValueTask InitializeCreate()
+        internal ValueTask InitializeCreate()
         {
-            var ct = CancellationToken;
-
-            var count = bindings.Count;
+            var bindingsList = bindings;
+            var count = bindingsList.Count;
+            bool anyInjection = false;
+            bool anyInitialization = false;
             for (int i = 0; i < count; i++)
             {
-                injectedBinding = bindings[i];
-                
-                var from = injectedBinding.FromDelegate;
-                InjectDelegate? disposeDelegate = null;
-                if (from is FromWithDispose fromWithDispose)
-                {
-                    from = fromWithDispose.From;
-                    disposeDelegate = fromWithDispose.DisposeDelegate;
-                    injectedBinding.FromDelegate = from;
-                }
+                var binding = bindingsList[i];
+                injectedBinding = binding;
 
-                if (from is null)
+                var fromDelegate = binding.FromDelegate;
+                if (fromDelegate is not null)
                 {
-                    ThrowHelper.ThrowFromDelegateIsNull(injectedBinding);
-                }
-
-                object? instance;
-                if (from is FromAsyncDelegate fromAsyncDelegate)
-                {
-                    instance = await fromAsyncDelegate.Invoke(this, ct);
-                    if (instance is null)
+                    var created = fromDelegate.Invoke(this);
+                    if (created is null)
                     {
-                        ThrowHelper.ThrowCouldNotCreateObject(injectedBinding);
+                        ThrowHelper.ThrowCouldNotCreateObject(binding);
+                    }
+
+                    binding.Instance = created;
+                    if (binding.TryToDispose)
+                    {
+                        QueueDisposable(created);
+                    }
+                    if (binding.HasExtraData)
+                    {
+                        InvokeCustomDispose(binding, created);
                     }
                 }
-                else if (from is FromDelegate fromDelegate)
+                else if (TryCreateNonSyncBinding(binding, i, out var pendingTask))
                 {
-                    instance = fromDelegate.Invoke(this);
-                    if (instance is null)
+                    hasAnyInjection = true;
+                    hasAnyInitialization = true;
+                    return pendingTask;
+                }
+
+                anyInjection |= binding.HasInjection;
+                anyInitialization |= binding.HasInitialization;
+            }
+
+            hasAnyInjection = anyInjection;
+            hasAnyInitialization = anyInitialization;
+            return default;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryCreateNonSyncBinding(Binding binding, int index, out ValueTask pendingTask)
+        {
+            if (binding.FromKind == FromKind.Instance)
+            {
+                FinishCreate(binding, binding.GetNonSyncFrom()!);
+                pendingTask = default;
+                return false;
+            }
+
+            if (binding.FromKind == FromKind.Async)
+            {
+                var ct = CancellationToken;
+                var createTask = binding.StartFromAsync(this, binding.GetNonSyncFrom()!, ct);
+                if (!createTask.IsCompletedSuccessfully)
+                {
+                    pendingTask = InitializeCreateAsync(index, createTask, ct);
+                    return true;
+                }
+
+                FinishCreate(binding, binding.ExtractFromAsyncResult(createTask));
+                pendingTask = default;
+                return false;
+            }
+
+            ThrowHelper.ThrowFromDelegateIsNull(binding);
+            pendingTask = default;
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void FinishCreate(Binding binding, object instance)
+        {
+            binding.Instance = instance;
+
+            if (binding.TryToDispose)
+            {
+                QueueDisposable(instance);
+            }
+
+            if (binding.HasExtraData)
+            {
+                InvokeCustomDispose(binding, instance);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void InvokeCustomDispose(Binding binding, object instance)
+        {
+            ((ExtraBindingData)binding.Dependencies!).DisposeDelegate?.Invoke(instance, this);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void QueueDisposable(object instance)
+        {
+            switch (instance)
+            {
+                case IAsyncDisposable asyncDisposable:
+                    QueueAsyncDispose(asyncDisposable);
+                    break;
+                case IDisposable disposable:
+                    QueueDispose(disposable);
+                    break;
+            }
+        }
+
+        private async ValueTask InitializeCreateAsync(int index, Task pendingCreateTask, CancellationToken ct)
+        {
+            await pendingCreateTask;
+            var binding = bindings[index];
+            FinishCreate(binding, binding.ExtractFromAsyncResult(pendingCreateTask));
+
+            var count = bindings.Count;
+            for (int i = index + 1; i < count; i++)
+            {
+                binding = bindings[i];
+                injectedBinding = binding;
+
+                object instance;
+                var fromDelegate = binding.FromDelegate;
+                if (fromDelegate is not null)
+                {
+                    var created = fromDelegate.Invoke(this);
+                    if (created is null)
                     {
-                        ThrowHelper.ThrowCouldNotCreateObject(injectedBinding);
+                        ThrowHelper.ThrowCouldNotCreateObject(binding);
                     }
+                    instance = created;
+                }
+                else if (binding.FromKind == FromKind.Instance)
+                {
+                    instance = binding.GetNonSyncFrom()!;
+                }
+                else if (binding.FromKind == FromKind.Async)
+                {
+                    var createTask = binding.StartFromAsync(this, binding.GetNonSyncFrom()!, ct);
+                    if (!createTask.IsCompletedSuccessfully)
+                    {
+                        await createTask;
+                    }
+                    instance = binding.ExtractFromAsyncResult(createTask);
                 }
                 else
                 {
-                    instance = from;
+                    ThrowHelper.ThrowFromDelegateIsNull(binding);
+                    return;
                 }
 
-                injectedBinding.Instance = instance;
-                
-                if (injectedBinding.TryToDispose)
-                {
-                    switch (instance)
-                    {
-                        case IAsyncDisposable asyncDisposable:
-                            QueueAsyncDispose(asyncDisposable);
-                            break;
-                        case IDisposable disposable:
-                            QueueDispose(disposable);
-                            break;
-                    }
-                }
-
-                disposeDelegate?.Invoke(instance, this);
+                FinishCreate(binding, instance);
             }
         }
 
         internal void InitializeInject()
         {
-            var count = bindings.Count;
+            if (!hasAnyInjection)
+            {
+                return;
+            }
+
+            var bindingsList = bindings;
+            var count = bindingsList.Count;
             for (int i = 0; i < count; i++)
             {
-                injectedBinding = bindings[i];
-                injectedBinding.InjectionDelegate?.Invoke(injectedBinding.Instance!, this);
+                var binding = bindingsList[i];
+                if (binding.HasInjection)
+                {
+                    injectedBinding = binding;
+                    binding.InvokeInject(this);
+                }
             }
         }
 
-        internal async ValueTask InitializeInitialize()
+        internal ValueTask InitializeInitialize()
         {
+            if (!hasAnyInitialization)
+            {
+                injectedBinding = null;
+                return default;
+            }
+
             var ct = CancellationToken;
-            var count = bindings.Count;
+            var bindingsList = bindings;
+            var count = bindingsList.Count;
             for (int i = 0; i < count; i++)
             {
-                injectedBinding = bindings[i];
-                
-                switch (injectedBinding.InitializationDelegate)
+                var binding = bindingsList[i];
+                if (binding.HasInitialization)
                 {
-                    case InitializeAsyncDelegate initializeAsyncDelegate:
+                    injectedBinding = binding;
+                    var initTask = binding.InvokeInitialize(ct);
+                    if (initTask is not null && !initTask.IsCompletedSuccessfully)
                     {
-                        await initializeAsyncDelegate.Invoke(injectedBinding.Instance!, ct);
-                        break;
-                    }
-
-                    case InitializeDelegate initializeDelegate:
-                    {
-                        initializeDelegate.Invoke(injectedBinding.Instance!);
-                        break;
+                        return InitializeInitializeAsync(i, initTask, ct);
                     }
                 }
             }
-            
+
+            injectedBinding = null;
+            return default;
+        }
+
+        private async ValueTask InitializeInitializeAsync(int index, Task pendingInitTask, CancellationToken ct)
+        {
+            await pendingInitTask;
+
+            var count = bindings.Count;
+            for (int i = index + 1; i < count; i++)
+            {
+                var binding = bindings[i];
+                if (binding.HasInitialization)
+                {
+                    injectedBinding = binding;
+                    var initTask = binding.InvokeInitialize(ct);
+                    if (initTask is not null && !initTask.IsCompletedSuccessfully)
+                    {
+                        await initTask;
+                    }
+                }
+            }
+
             injectedBinding = null;
         }
 
@@ -196,7 +326,7 @@ namespace ManualDi.Async
                 {
                     binding.WireState = WireState.Wiring;
                     injectedBinding = binding;
-                    binding.Dependencies?.Invoke(this);
+                    binding.GetDependencies()?.Invoke(this);
                     binding.WireState = WireState.Wired;
                     bindings.Add(binding);
                 }
@@ -209,7 +339,7 @@ namespace ManualDi.Async
                     {
                         binding.WireState = WireState.Wiring;
                         injectedBinding = binding;
-                        binding.Dependencies?.Invoke(this);
+                        binding.GetDependencies()?.Invoke(this);
                         binding.WireState = WireState.Wired;
                         bindings.Add(binding);
                     }
@@ -269,22 +399,32 @@ namespace ManualDi.Async
             parentDependencyResolver?.AllConstructorDependency<T>();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void WireDependencyBinding(Binding binding, Type apparentType)
+        {
+            if (binding.WireState == WireState.Wired)
+            {
+                return;
+            }
+
+            WireDependencyBindingSlow(binding, apparentType);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void WireDependencyBindingSlow(Binding binding, Type apparentType)
         {
             if (binding.WireState == WireState.Wiring)
             {
                 ThrowHelper.ThrowCircularDependency(apparentType, injectedBinding);
             }
-            else if (binding.WireState == WireState.Unwired)
-            {
-                binding.WireState = WireState.Wiring;
-                var previousInjectedBinding = injectedBinding;
-                injectedBinding = binding;
-                binding.Dependencies?.Invoke(this);
-                injectedBinding = previousInjectedBinding;
-                binding.WireState = WireState.Wired;
-                bindings.Add(binding);
-            }
+
+            binding.WireState = WireState.Wiring;
+            var previousInjectedBinding = injectedBinding;
+            injectedBinding = binding;
+            binding.GetDependencies()?.Invoke(this);
+            injectedBinding = previousInjectedBinding;
+            binding.WireState = WireState.Wired;
+            bindings.Add(binding);
         }
 
         void IDependencyResolver.InjectionDependency<T>()

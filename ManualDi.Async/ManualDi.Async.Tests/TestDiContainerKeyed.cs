@@ -1089,11 +1089,11 @@ namespace ManualDi.Async.Tests
                         createCountA++;
                         return new LifecycleTrackingStorage("Primary");
                     })
-                    .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
+                    .Inject((o, _) => o.InjectCount++)
                     .InitializeAsync(async (o, _) =>
                     {
                         await Task.Yield();
-                        ((LifecycleTrackingStorage)o).InitializeCount++;
+                        o.InitializeCount++;
                     });
 
                 b.BindKeyed<IStorage, LifecycleTrackingStorage, SecondaryKey>()
@@ -1102,8 +1102,8 @@ namespace ManualDi.Async.Tests
                         createCountB++;
                         return new LifecycleTrackingStorage("Secondary");
                     })
-                    .Inject((o, _) => ((LifecycleTrackingStorage)o).InjectCount++)
-                    .Initialize(o => ((LifecycleTrackingStorage)o).InitializeCount++)
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++)
                     .SkipDisposable();
             }).Build(CancellationToken.None);
 
@@ -1167,19 +1167,17 @@ namespace ManualDi.Async.Tests
                     .Inject((o, _) =>
                     {
                         events.Add("Inject:Consumer");
-                        var consumer = (OrderedKeyedConsumer)o;
-                        consumer.DependenciesInjectedBeforeConsumerInject =
-                            ((OrderedStorage)consumer.Primary).IsInjected &&
-                            ((OrderedStorage)consumer.Secondary).IsInjected;
+                        o.DependenciesInjectedBeforeConsumerInject =
+                            ((OrderedStorage)o.Primary).IsInjected &&
+                            ((OrderedStorage)o.Secondary).IsInjected;
                     })
                     .InitializeAsync(async (o, _) =>
                     {
                         await Task.Yield();
                         events.Add("Init:Consumer");
-                        var consumer = (OrderedKeyedConsumer)o;
-                        consumer.DependenciesInitializedBeforeConsumerInit =
-                            ((OrderedStorage)consumer.Primary).IsInitialized &&
-                            ((OrderedStorage)consumer.Secondary).IsInitialized;
+                        o.DependenciesInitializedBeforeConsumerInit =
+                            ((OrderedStorage)o.Primary).IsInitialized &&
+                            ((OrderedStorage)o.Secondary).IsInitialized;
                     })
                     .DependsOn(d =>
                     {
@@ -1197,13 +1195,13 @@ namespace ManualDi.Async.Tests
                     .Inject((o, _) =>
                     {
                         events.Add("Inject:Primary");
-                        ((OrderedStorage)o).IsInjected = true;
+                        o.IsInjected = true;
                     })
                     .InitializeAsync(async (o, _) =>
                     {
                         await Task.Yield();
                         events.Add("Init:Primary");
-                        ((OrderedStorage)o).IsInitialized = true;
+                        o.IsInitialized = true;
                     });
 
                 b.BindKeyed<IStorage, OrderedStorage, SecondaryKey>()
@@ -1216,13 +1214,13 @@ namespace ManualDi.Async.Tests
                     .Inject((o, _) =>
                     {
                         events.Add("Inject:Secondary");
-                        ((OrderedStorage)o).IsInjected = true;
+                        o.IsInjected = true;
                     })
                     .InitializeAsync(async (o, _) =>
                     {
                         await Task.Yield();
                         events.Add("Init:Secondary");
-                        ((OrderedStorage)o).IsInitialized = true;
+                        o.IsInitialized = true;
                     });
             }).Build(CancellationToken.None);
 
@@ -1278,13 +1276,11 @@ namespace ManualDi.Async.Tests
                         .FromMethod(c => new SubContainerConsumer(c.ResolveKeyed<IStorage, SecondaryKey>()))
                         .Inject((o, _) =>
                         {
-                            var consumer = (SubContainerConsumer)o;
-                            consumer.WasDependencyInjectedBeforeConsumerInject = ((OrderedStorage)consumer.Secondary).IsInjected;
+                            o.WasDependencyInjectedBeforeConsumerInject = ((OrderedStorage)o.Secondary).IsInjected;
                         })
                         .Initialize(o =>
                         {
-                            var consumer = (SubContainerConsumer)o;
-                            consumer.WasDependencyInitializedBeforeConsumerInit = ((OrderedStorage)consumer.Secondary).IsInitialized;
+                            o.WasDependencyInitializedBeforeConsumerInit = ((OrderedStorage)o.Secondary).IsInitialized;
                         })
                         .DependsOn(d => d.ConstructorDependency<Keyed<IStorage, SecondaryKey>>());
                 });
@@ -1298,11 +1294,11 @@ namespace ManualDi.Async.Tests
                         await Task.Yield();
                         return new OrderedStorage("Secondary");
                     })
-                    .Inject((o, _) => ((OrderedStorage)o).IsInjected = true)
+                    .Inject((o, _) => o.IsInjected = true)
                     .InitializeAsync(async (o, _) =>
                     {
                         await Task.Yield();
-                        ((OrderedStorage)o).IsInitialized = true;
+                        o.IsInitialized = true;
                     });
             }).Build(CancellationToken.None);
 
@@ -1647,7 +1643,7 @@ namespace ManualDi.Async.Tests
                             ? c.ResolveAllKeyed<IOrderedStorage, SecondaryKey>()
                             : null,
                         c.Resolve<LifecycleLog>()))
-                    .InitializeAsync((o, ct) => ((OrderedStorageCollectionConsumer)o).InitializeAsync(ct))
+                    .InitializeAsync((o, ct) => o.InitializeAsync(ct))
                     .DependsOn(d =>
                     {
                         d.AllConstructorDependency<Keyed<IOrderedStorage, PrimaryKey>>();
@@ -2244,8 +2240,8 @@ namespace ManualDi.Async.Tests
                         createCount2++;
                         return new MultiApparentService("Two");
                     })
-                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
 
                 b.BindKeyed<IApparent1, IApparent2, IApparent3, MultiApparentService, SecondaryKey>()
                     .FromMethod(_ =>
@@ -2253,8 +2249,8 @@ namespace ManualDi.Async.Tests
                         createCount3++;
                         return new MultiApparentService("Three");
                     })
-                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
 
                 b.BindKeyed<IApparent1, IApparent2, IApparent3, IApparent4, MultiApparentService, TertiaryKey>()
                     .FromMethod(_ =>
@@ -2262,8 +2258,8 @@ namespace ManualDi.Async.Tests
                         createCount4++;
                         return new MultiApparentService("Four");
                     })
-                    .Inject((o, _) => ((MultiApparentService)o).InjectCount++)
-                    .Initialize(o => ((MultiApparentService)o).InitializeCount++);
+                    .Inject((o, _) => o.InjectCount++)
+                    .Initialize(o => o.InitializeCount++);
             }).Build(CancellationToken.None);
 
             svc2 = (MultiApparentService)container.ResolveKeyed<IApparent1, PrimaryKey>();

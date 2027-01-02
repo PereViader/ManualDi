@@ -172,6 +172,169 @@ namespace ManualDi.Async.Unity3d
             return sceneInstance;
         }
         #endregion
+
+        #region From Addressables Instantiate Async
+        public static Binding<GameObject> FromAddressablesInstantiateAsync(
+            this Binding<GameObject> binding,
+            object key,
+            Transform? parent = null,
+            bool worldPositionStays = false,
+            bool destroyOnDispose = true
+        )
+        {
+            binding.FromMethodAsync(async (c, ct) =>
+            {
+                var (gameObject, _) = await InternalAddressablesInstantiateAsync(
+                    key,
+                    parent,
+                    worldPositionStays,
+                    destroyOnDispose,
+                    c,
+                    ct);
+                return gameObject;
+            });
+            return binding;
+        }
+
+        public static Binding<TConcrete> FromAddressablesInstantiateAsyncGetComponent<TConcrete>(
+            this Binding<TConcrete> binding,
+            object key,
+            Transform? parent = null,
+            bool worldPositionStays = false,
+            bool destroyOnDispose = true
+        )
+            where TConcrete : Component
+        {
+            binding.FromMethodAsync(async (c, ct) =>
+            {
+                var (gameObject, handle) = await InternalAddressablesInstantiateAsync(
+                    key,
+                    parent,
+                    worldPositionStays,
+                    destroyOnDispose,
+                    c,
+                    ct);
+                var component = gameObject.GetComponent<TConcrete>();
+                if (component == null)
+                {
+                    if (handle.IsValid())
+                    {
+                        Addressables.ReleaseInstance(handle);
+                    }
+                    return null;
+                }
+                return component;
+            });
+            return binding;
+        }
+
+        public static Binding<TConcrete> FromAddressablesInstantiateAsyncGetComponentInChildren<TConcrete>(
+            this Binding<TConcrete> binding,
+            object key,
+            Transform? parent = null,
+            bool worldPositionStays = false,
+            bool destroyOnDispose = true,
+            bool includeInactive = false
+        )
+            where TConcrete : Component
+        {
+            binding.FromMethodAsync(async (c, ct) =>
+            {
+                var (gameObject, handle) = await InternalAddressablesInstantiateAsync(
+                    key,
+                    parent,
+                    worldPositionStays,
+                    destroyOnDispose,
+                    c,
+                    ct);
+                var component = gameObject.GetComponentInChildren<TConcrete>(includeInactive);
+                if (component == null)
+                {
+                    if (handle.IsValid())
+                    {
+                        Addressables.ReleaseInstance(handle);
+                    }
+                    return null;
+                }
+                return component;
+            });
+            return binding;
+        }
+
+        private static async Task<(GameObject GameObject, AsyncOperationHandle<GameObject> Handle)> InternalAddressablesInstantiateAsync(
+            object key,
+            Transform? parent,
+            bool worldPositionStays,
+            bool destroyOnDispose,
+            IDiContainer c,
+            CancellationToken ct
+        )
+        {
+            ct.ThrowIfCancellationRequested();
+
+            AsyncOperationHandle<GameObject> handle = Addressables.InstantiateAsync(
+                key,
+                parent,
+                worldPositionStays,
+                trackHandle: true);
+
+            if (destroyOnDispose)
+            {
+                QueueAddressablesReleaseInstance(c, handle);
+            }
+
+            GameObject gameObject;
+            try
+            {
+                gameObject = await handle.Task.WithCancellation(ct);
+            }
+            catch
+            {
+                if (!destroyOnDispose)
+                {
+                    QueueAddressablesReleaseInstance(c, handle);
+                }
+                throw;
+            }
+
+            if (handle.Status != AsyncOperationStatus.Succeeded || gameObject == null)
+            {
+                if (!destroyOnDispose)
+                {
+                    QueueAddressablesReleaseInstance(c, handle);
+                }
+                throw handle.OperationException ?? new InvalidOperationException($"Failed to instantiate addressable asset with key '{key}'");
+            }
+
+            return (gameObject, handle);
+        }
+
+        private static void QueueAddressablesReleaseInstance(
+            IDiContainer c,
+            AsyncOperationHandle<GameObject> handle
+        )
+        {
+            c.QueueAsyncDispose(async () =>
+            {
+                if (!handle.IsValid())
+                {
+                    return;
+                }
+
+                if (!handle.IsDone)
+                {
+                    await handle.Task;
+                }
+
+                if (!handle.IsValid())
+                {
+                    return;
+                }
+
+                Addressables.ReleaseInstance(handle);
+            });
+        }
+        #endregion
     }
 }
 #endif
